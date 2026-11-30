@@ -1,0 +1,113 @@
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql;
+
+namespace NordicEvents.Web.Data;
+
+// The database is the shared schema made by the Node app (prisma/schema.prisma in nordic-events): EF Core
+// maps onto it and never changes it (no migrations here). Tables are named after the model ("Event", "Task"),
+// columns are camelCase, enums are Postgres enum types, times are "timestamp(3)" holding UTC.
+public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Brand> Brands => Set<Brand>();
+    public DbSet<Venue> Venues => Set<Venue>();
+    public DbSet<Event> Events => Set<Event>();
+    public DbSet<EventBrand> EventBrands => Set<EventBrand>();
+    public DbSet<EventTask> Tasks => Set<EventTask>();
+    public DbSet<TaskOwner> TaskOwners => Set<TaskOwner>();
+    public DbSet<EventAccess> EventAccess => Set<EventAccess>();
+    public DbSet<EventStaff> EventStaff => Set<EventStaff>();
+    public DbSet<Session> Sessions => Set<Session>();
+    public DbSet<Attendee> Attendees => Set<Attendee>();
+    public DbSet<Activity> Activities => Set<Activity>();
+    public DbSet<Asset> Assets => Set<Asset>();
+    public DbSet<BudgetLine> BudgetLines => Set<BudgetLine>();
+
+    // One shared translator: EF Core compares options between DbContexts, and a new instance per request
+    // would make it build a new internal service provider every time (it refuses after 20)
+    private static readonly UpperSnakeNameTranslator Translator = new();
+
+    // Every enum the database knows, with its type name there
+    public static void MapEnums(Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.NpgsqlDbContextOptionsBuilder o)
+    {
+        var t = Translator;
+        o.MapEnum<Role>("Role", nameTranslator: t);
+        o.MapEnum<EventType>("EventType", nameTranslator: t);
+        o.MapEnum<EventStatus>("EventStatus", nameTranslator: t);
+        o.MapEnum<EventPhase>("EventPhase", nameTranslator: t);
+        o.MapEnum<TaskStatus>("TaskStatus", nameTranslator: t);
+        o.MapEnum<Priority>("Priority", nameTranslator: t);
+        o.MapEnum<AssetStatus>("AssetStatus", nameTranslator: t);
+        o.MapEnum<PersonGroup>("PersonGroup", nameTranslator: t);
+        o.MapEnum<AttendanceStatus>("AttendanceStatus", nameTranslator: t);
+        o.MapEnum<PaymentStatus>("PaymentStatus", nameTranslator: t);
+        o.MapEnum<RegistrationStatus>("RegistrationStatus", nameTranslator: t);
+        o.MapEnum<YesNoTbc>("YesNoTbc", nameTranslator: t);
+        o.MapEnum<SessionType>("SessionType", nameTranslator: t);
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder b)
+    {
+        // Stored without a zone, always UTC: read back as UTC, written as the UTC wall time
+        b.Properties<DateTime>().HaveColumnType("timestamp(3) without time zone").HaveConversion<UtcConverter>();
+        b.Properties<DateTime?>().HaveColumnType("timestamp(3) without time zone").HaveConversion<NullableUtcConverter>();
+    }
+
+    protected override void OnModelCreating(ModelBuilder m)
+    {
+        m.Entity<EventTask>().ToTable("Task");
+        m.Entity<EventBrand>().HasKey(x => new { x.EventId, x.BrandId });
+        m.Entity<TaskOwner>().HasKey(x => new { x.TaskId, x.UserId });
+        m.Entity<EventTask>().HasMany(x => x.Owners).WithOne().HasForeignKey(x => x.TaskId);
+        m.Entity<Event>().HasMany(x => x.Brands).WithOne().HasForeignKey(x => x.EventId);
+        m.Entity<Event>().HasMany(x => x.Tasks).WithOne(x => x.Event).HasForeignKey(x => x.EventId);
+        m.Entity<Event>().HasMany(x => x.Attendees).WithOne().HasForeignKey(x => x.EventId);
+        m.Entity<Event>().HasMany(x => x.Sessions).WithOne().HasForeignKey(x => x.EventId);
+        m.Entity<Event>().HasMany(x => x.Staff).WithOne().HasForeignKey(x => x.EventId);
+        m.Entity<Event>().HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerId);
+        m.Entity<Event>().HasOne(x => x.Venue).WithMany().HasForeignKey(x => x.VenueId);
+        m.Entity<EventAccess>().Property(x => x.Areas).HasColumnType("jsonb");
+
+        foreach (var entity in m.Model.GetEntityTypes())
+        {
+            entity.SetTableName(entity.ClrType == typeof(EventTask) ? "Task" : entity.ClrType.Name);
+            foreach (var p in entity.GetProperties()) p.SetColumnName(Camel(p.Name));
+        }
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken ct = default)
+    {
+        // @updatedAt is kept by the application in the shared schema
+        foreach (var e in ChangeTracker.Entries().Where(e => e.State is EntityState.Modified or EntityState.Added))
+            if (e.Metadata.FindProperty("UpdatedAt") is not null) e.Property("UpdatedAt").CurrentValue = DateTime.UtcNow;
+        return base.SaveChangesAsync(ct);
+    }
+
+    private static string Camel(string s) => char.ToLowerInvariant(s[0]) + s[1..];
+
+    private class UtcConverter() : ValueConverter<DateTime, DateTime>(
+        v => DateTime.SpecifyKind(v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : v, DateTimeKind.Unspecified),
+        v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+    private class NullableUtcConverter() : ValueConverter<DateTime?, DateTime?>(
+        v => v.HasValue ? DateTime.SpecifyKind(v.Value.Kind == DateTimeKind.Local ? v.Value.ToUniversalTime() : v.Value, DateTimeKind.Unspecified) : v,
+        v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+}
+
+// PostEvent ↔ POST_EVENT, EventStatus stays EventStatus
+public class UpperSnakeNameTranslator : INpgsqlNameTranslator
+{
+    public string TranslateTypeName(string clrName) => clrName;
+    public string TranslateMemberName(string clrName)
+    {
+        var sb = new StringBuilder();
+        for (var i = 0; i < clrName.Length; i++)
+        {
+            if (i > 0 && char.IsUpper(clrName[i])) sb.Append('_');
+            sb.Append(char.ToUpperInvariant(clrName[i]));
+        }
+        return sb.ToString();
+    }
+}

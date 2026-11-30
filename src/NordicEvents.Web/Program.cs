@@ -1,0 +1,79 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using NordicEvents.Web.Data;
+
+// Local development reads DATABASE_URL from a .env file at the solution root (never committed)
+DotEnv.Load(Path.Combine(Directory.GetCurrentDirectory(), ".env"), Path.Combine(Directory.GetCurrentDirectory(), "..", "..", ".env"));
+
+var builder = WebApplication.CreateBuilder(args);
+
+var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL") ?? builder.Configuration.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("Set DATABASE_URL (see .env.example)");
+builder.Services.AddDbContext<AppDb>(o => o.UseNpgsql(DotEnv.ToNpgsql(databaseUrl), AppDb.MapEnums));
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>
+{
+    o.Cookie.Name = "nge_razor_session";
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Lax;
+    o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    o.ExpireTimeSpan = TimeSpan.FromDays(7);
+    o.SlidingExpiration = true;
+    o.LoginPath = "/login";
+    o.LogoutPath = "/logout";
+    o.AccessDeniedPath = "/login";
+});
+// Login is required on every page unless the page says [AllowAnonymous]
+builder.Services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+builder.Services.AddRazorPages();
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment()) app.UseExceptionHandler("/Error");
+app.UseStatusCodePagesWithReExecute("/status/{0}");
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapStaticAssets();
+app.MapGet("/health", () => Results.Json(new { ok = true, service = "nordic-events-razor", time = DateTime.UtcNow })).AllowAnonymous();
+app.MapRazorPages().WithStaticAssets();
+app.Run();
+
+// Lets the integration tests start the app (WebApplicationFactory<Program>)
+public partial class Program;
+
+static class DotEnv
+{
+    public static void Load(params string[] paths)
+    {
+        foreach (var path in paths.Where(File.Exists).Take(1))
+            foreach (var line in File.ReadAllLines(path))
+            {
+                var t = line.Trim();
+                if (t.Length == 0 || t.StartsWith('#') || !t.Contains('=')) continue;
+                var key = t[..t.IndexOf('=')].Trim();
+                var value = t[(t.IndexOf('=') + 1)..].Trim().Trim('"');
+                if (Environment.GetEnvironmentVariable(key) is null) Environment.SetEnvironmentVariable(key, value);
+            }
+    }
+
+    // postgresql://user:pass@host:port/db → an Npgsql connection string (a plain connection string passes through)
+    public static string ToNpgsql(string url)
+    {
+        if (!url.StartsWith("postgres", StringComparison.OrdinalIgnoreCase)) return url;
+        var uri = new Uri(url);
+        var userInfo = uri.UserInfo.Split(':', 2);
+        return new NpgsqlConnectionStringBuilder
+        {
+            Host = uri.Host,
+            Port = uri.Port > 0 ? uri.Port : 5432,
+            Username = Uri.UnescapeDataString(userInfo[0]),
+            Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : null,
+            Database = uri.AbsolutePath.TrimStart('/'),
+            SslMode = SslMode.Prefer,
+            KeepAlive = 30, // Railway's public proxy drops idle connections
+        }.ConnectionString;
+    }
+}

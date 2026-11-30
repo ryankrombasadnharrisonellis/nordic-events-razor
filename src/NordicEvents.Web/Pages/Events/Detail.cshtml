@@ -1,0 +1,220 @@
+@page "/events/{id}"
+@model NordicEvents.Web.Pages.Events.DetailModel
+@using TaskStatus = NordicEvents.Web.Data.TaskStatus
+@{
+    var e = Model.Event;
+    var tz = e.Timezone;
+    var lead = EventView.LeadBrand(e);
+    ViewData["Title"] = e.Name;
+    ViewData["Subtitle"] = string.Join(" · ", new[] { Fmt.Range(e.StartDate, e.EndDate), EventView.Where(e) }.Where(s => s.Length > 0));
+    ViewData["Theme"] = EventView.Theme(e);
+    var days = (int)Math.Ceiling((e.StartDate - DateTime.UtcNow).TotalDays);
+    var done = Model.Tasks.Count(t => t.Status == TaskStatus.Done);
+    string Here(string tab, string? view = null) => $"?tab={tab}" + (view is null ? "" : $"&view={view}");
+    var today = AppPage.TodayUtc;
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/events">← All events</a>
+}
+@section HeroExtra {
+    <div class="hero-tiles">
+        <div class="hero-tile static"><b>@(days > 0 ? days.ToString() : Fmt.Label(e.Status))</b><small>@(days > 0 ? "days to go" : "status")</small></div>
+        @if (Model.Tabs.Any(t => t.Key == "tasks"))
+        {
+            <a class="hero-tile" href="@Here("tasks")"><b>@done/@Model.Tasks.Count</b><small>tasks done</small></a>
+        }
+        @if (Model.Tabs.Any(t => t.Key == "attendees"))
+        {
+            <a class="hero-tile" href="@Here("attendees")"><b>@Model.AttendeeCount</b><small>@Model.Paid paid · @Model.Pending pending</small></a>
+        }
+    </div>
+}
+
+<nav class="tabs" aria-label="Event sections">
+    @foreach (var (key, text) in Model.Tabs)
+    {
+        <a class="tab@(Model.Tab == key ? " active" : "")" href="@Here(key)" aria-current="@(Model.Tab == key ? "page" : null)">@text</a>
+    }
+    <span class="tab muted small" title="Staff & travel, agenda, food, materials, budget, pricing, post-event and files follow in the next increments">More tabs coming next</span>
+</nav>
+
+@if (Model.Tab == "overview")
+{
+    <div class="grid-2 wide-left">
+        <section class="card">
+            <div class="card-head"><h3>About this event</h3></div>
+            <dl class="dl">
+                <dt>When</dt>
+                <dd>@Fmt.Date(Tz.Local(e.StartDate, tz), "ddd d MMM yyyy HH:mm") → @Fmt.Date(Tz.Local(e.EndDate, tz), "ddd d MMM yyyy HH:mm") <span class="muted small">(@Tz.City(tz) time)</span></dd>
+                <dt>Where</dt><dd>@(EventView.Where(e).Length > 0 ? EventView.Where(e) : "Venue to be set")</dd>
+                <dt>Type</dt><dd>@Fmt.Label(e.Type)</dd>
+                <dt>Status</dt><dd><span class="badge @Fmt.Tone(e.Status)">@Fmt.Label(e.Status)</span></dd>
+                <dt>Event lead</dt><dd>@(e.Owner?.Name ?? "-")</dd>
+                <dt>Brands</dt><dd>@string.Join(", ", e.Brands.OrderByDescending(b => b.IsLead).Select(b => b.Brand.Name))</dd>
+                @if (e.ExpectedAttendees is not null)
+                {
+                    <dt>Expected</dt><dd>@e.ExpectedAttendees people</dd>
+                }
+                @if (Model.Rights.Money && e.BudgetTotal is not null)
+                {
+                    <dt>Budget</dt><dd>@Fmt.Money(e.BudgetTotal, e.Currency)</dd>
+                }
+            </dl>
+            @if (!string.IsNullOrWhiteSpace(e.Description))
+            {
+                <p>@e.Description</p>
+            }
+            @if (!string.IsNullOrWhiteSpace(e.Objectives))
+            {
+                <p><strong>Objectives:</strong> @e.Objectives</p>
+            }
+        </section>
+        <div class="col-stack">
+            <section class="card">
+                <div class="card-head"><h3>Needs attention</h3></div>
+                @if (Model.Warnings.Count == 0)
+                {
+                    <p class="muted">Nothing needs attention.</p>
+                }
+                <ul class="list">
+                    @foreach (var (text, href) in Model.Warnings)
+                    {
+                        <li><a href="@href">@text →</a></li>
+                    }
+                </ul>
+            </section>
+            @if (e.Venue is { } v)
+            {
+                <section class="card">
+                    <div class="card-head"><h3>Venue</h3></div>
+                    <dl class="dl">
+                        <dt>Venue</dt><dd>@v.Name@(v.Address is null ? "" : $", {v.Address}"), @v.City</dd>
+                        @if (v.ContactName is not null) { <dt>Contact</dt><dd>@v.ContactName</dd> }
+                        @if (v.ContactPhone is not null) { <dt>Phone</dt><dd><a href="tel:@v.ContactPhone.Replace(" ", "")">@v.ContactPhone</a></dd> }
+                        @if (v.ContactEmail is not null) { <dt>Email</dt><dd><a href="mailto:@v.ContactEmail">@v.ContactEmail</a></dd> }
+                        @if (v.WifiInfo is not null) { <dt>Wi-fi</dt><dd>@v.WifiInfo</dd> }
+                    </dl>
+                </section>
+            }
+        </div>
+    </div>
+}
+else if (Model.Tab == "tasks")
+{
+    var view = Model.View ?? "open";
+    var shown = Model.ShownTasks().ToList();
+    <section class="card">
+        <form class="toolbar wrap" method="get" role="search">
+            <input type="hidden" name="tab" value="tasks" />
+            <input type="hidden" name="view" value="@view" />
+            <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search tasks, areas or owners" aria-label="Search tasks" />
+            <button class="btn-ghost small" type="submit">Search</button>
+        </form>
+        <nav class="seg" aria-label="Which tasks">
+            @foreach (var (key, text) in NordicEvents.Web.Pages.Events.DetailModel.TaskViews)
+            {
+                <a href="@Here("tasks", key)" class="@(view == key ? "active" : "")" aria-current="@(view == key ? "page" : null)">@text</a>
+            }
+        </nav>
+        <ul class="list task-list">
+            @foreach (var t in shown)
+            {
+                var isDone = t.Status == TaskStatus.Done;
+                var late = !isDone && t.DueDate < today;
+                <li id="task-@t.Id">
+                    <div class="row gap">
+                        @if (Model.CanTick(t))
+                        {
+                            <form method="post" asp-page-handler="Task" class="inline-form">
+                                <input type="hidden" name="taskId" value="@t.Id" />
+                                <input type="hidden" name="done" value="@((!isDone).ToString().ToLowerInvariant())" />
+                                <input type="hidden" name="view" value="@view" />
+                                <input type="hidden" name="q" value="@Model.Q" />
+                                <button type="submit" class="tick-btn" aria-label="@(isDone ? "Open again" : "Mark done"): @t.Title" title="@(isDone ? "Open again" : "Mark done")">@(isDone ? "☑" : "☐")</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span class="tick-btn" aria-hidden="true">@(isDone ? "☑" : "☐")</span>
+                        }
+                        <div>
+                            <span class="@(isDone ? "muted strike" : "strong")">@t.Title</span>
+                            <div class="muted small">@string.Join(" · ", new[] { t.Category, Fmt.Label(t.Phase) }.Where(s => !string.IsNullOrEmpty(s)))</div>
+                        </div>
+                    </div>
+                    <span class="row gap wrap">
+                        @if (t.Priority is Priority.High or Priority.Urgent) { <span class="badge @Fmt.Tone(t.Priority)">@Fmt.Label(t.Priority)</span> }
+                        <partial name="_Owners" model="(t.Owners, Model.Me.Id, 22)" />
+                        <span class="badge @(late ? "red" : isDone ? "green" : "grey")">@(isDone ? "Done" : t.DueDate is null ? "No due date" : (late ? "Overdue · " : "Due ") + Fmt.DayMonth(t.DueDate))</span>
+                    </span>
+                </li>
+            }
+        </ul>
+        @if (shown.Count == 0)
+        {
+            <p class="muted">No tasks in this list.</p>
+        }
+    </section>
+}
+else if (Model.Tab == "attendees")
+{
+    var view = Model.View ?? "all";
+    var shown = Model.ShownAttendees().ToList();
+    <section class="card">
+        <form class="toolbar wrap" method="get" role="search">
+            <input type="hidden" name="tab" value="attendees" />
+            <input type="hidden" name="view" value="@view" />
+            <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Name, email, clinic or order number" aria-label="Find a delegate" />
+            <button class="btn-ghost small" type="submit">Search</button>
+        </form>
+        <nav class="seg" aria-label="Which delegates">
+            @foreach (var (key, text) in NordicEvents.Web.Pages.Events.DetailModel.AttendeeViews)
+            {
+                <a href="@Here("attendees", key)" class="@(view == key ? "active" : "")" aria-current="@(view == key ? "page" : null)">@text</a>
+            }
+        </nav>
+        <p class="muted small">Check-in times in @Tz.City(tz) time. The Event desk (scanning, badges, offline queue) is coming next in this version.</p>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Delegate</th><th>Ticket</th><th>Order</th><th>Payment</th>@if (Model.Rights.Money) { <th class="right">Paid</th> }<th>Dietary</th><th>Check-in</th></tr></thead>
+                <tbody>
+                    @foreach (var a in shown)
+                    {
+                        <tr id="a-@a.Id">
+                            <td><span class="strong">@a.FirstName @a.LastName</span>@if (a.IsWalkIn) { <span class="badge amber">Walk-in</span> }<div class="muted small">@string.Join(" · ", new[] { a.Organisation, a.PractitionerType }.Where(s => !string.IsNullOrEmpty(s)))</div></td>
+                            <td class="small">@a.TicketType</td>
+                            <td class="small"><code>@(a.OrderNo ?? "-")</code></td>
+                            <td><span class="badge @Fmt.Tone(a.Payment)">@Fmt.Label(a.Payment)</span></td>
+                            @if (Model.Rights.Money) { <td class="right">@(a.Total is null ? "-" : Fmt.Money(a.Total, a.Currency ?? e.Currency))</td> }
+                            <td class="small">@a.Dietary</td>
+                            <td>
+                                @if (a.Status == RegistrationStatus.CheckedIn)
+                                {
+                                    <span class="text-green small">✓ @Tz.Time(a.CheckedInAt, tz)@(a.CheckedInBy is null ? "" : $" · {a.CheckedInBy}")</span>
+                                }
+                                else if (Model.CanRunDesk && Access.CanEdit(Model.Me.Role) && NordicEvents.Web.Pages.Events.DetailModel.Checkable(a))
+                                {
+                                    <form method="post" asp-page-handler="CheckIn" class="inline-form">
+                                        <input type="hidden" name="attendeeId" value="@a.Id" />
+                                        <input type="hidden" name="view" value="@view" />
+                                        <input type="hidden" name="q" value="@Model.Q" />
+                                        <button type="submit" class="btn small" aria-label="Check in @a.FirstName @a.LastName">Check in</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="badge @Fmt.Tone(a.Status)">@Fmt.Label(a.Status)</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (shown.Count == 0)
+                    {
+                        <tr><td colspan="7" class="muted center">No delegates match.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small">@shown.Count of @Model.Attendees.Count delegates</p>
+    </section>
+}

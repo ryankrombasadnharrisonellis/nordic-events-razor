@@ -1,0 +1,48 @@
+@page "/events"
+@model NordicEvents.Web.Pages.Events.IndexModel
+@{
+    ViewData["Title"] = "Events";
+    ViewData["Subtitle"] = "All Nordic Group events, past and future";
+    string Link(string view) => $"?view={view}" + (string.IsNullOrWhiteSpace(Model.Q) ? "" : $"&q={Uri.EscapeDataString(Model.Q)}");
+}
+
+<form class="toolbar wrap" method="get" role="search">
+    <input type="hidden" name="view" value="@Model.View" />
+    <input class="search" type="search" name="q" value="@Model.Q" placeholder="Search events…" aria-label="Search events by name or city" />
+    <button class="btn-ghost small" type="submit">Search</button>
+    <nav class="seg" aria-label="Filter events">
+        @foreach (var f in NordicEvents.Web.Pages.Events.IndexModel.Filters)
+        {
+            <a href="@Link(f)" class="@(Model.View == f ? "active" : "")" aria-current="@(Model.View == f ? "page" : null)">@NordicEvents.Web.Pages.Events.IndexModel.FilterLabel(f) <span class="tab-count">@Model.All.Count(e => Model.Matches(f, e))</span></a>
+        }
+    </nav>
+</form>
+
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr><th>Event</th><th>Dates</th><th>Where</th><th>Type</th><th>Status</th><th>Owner</th><th class="right">Staff</th><th class="right">Registered</th><th class="right">Budget</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var e in Model.Rows)
+            {
+                var money = Model.Rights(e.Id).Money;
+                <tr>
+                    <td><a class="strong" href="/events/@e.Id"><span class="dot" style="background: @EventView.Accent(e)"></span>@e.Name</a></td>
+                    <td>@Fmt.Range(e.StartDate, e.EndDate)</td>
+                    <td>@(e.IsVirtual ? "Online" : string.Join(", ", new[] { e.City, e.Country }.Where(s => !string.IsNullOrEmpty(s))))</td>
+                    <td>@Fmt.Label(e.Type)</td>
+                    <td><span class="badge @Fmt.Tone(e.Status)">@Fmt.Label(e.Status)</span></td>
+                    <td>@e.Owner?.Name</td>
+                    <td class="right">@Model.StaffCounts.GetValueOrDefault(e.Id)</td>
+                    <td class="right">@Model.AttendeeCounts.GetValueOrDefault(e.Id)</td>
+                    <td class="right">@(money ? Fmt.Money(e.BudgetTotal, e.Currency) : "-")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (Model.Rows.Count == 0)
+    {
+        <p class="muted">No events match.</p>
+    }
+</div>

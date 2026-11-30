@@ -1,0 +1,23 @@
+# CLAUDE.md - Nordic Events (Razor Pages version)
+
+Read this first. This repo is the ASP.NET Core Razor Pages rebuild of **Nordic Events**, the Nordic Group events
+team's event management system. The behaviour to copy lives in the Node app at `~/Projects/nordic-events` (read its
+CLAUDE.md for the product, design rules and branding - they all apply here). Progress and order: [PORTING.md](PORTING.md).
+
+**Separate projects:** this is not the Nordic Health supplements website or its Razor port
+(`~/Projects/nordic-health-site`, `~/Projects/nordic-health-razor`). Never read from, write to or share code with them.
+
+## Rules
+- Port whole screens, one increment at a time; update PORTING.md (status + what was verified) after each.
+- Same rules on the server as the Node app: access via `Security/Access.cs` (mirror of `server/lib/access.js`),
+  money hidden when budget is hidden, refused actions → 403, every write logs an `Activity` row, conditional updates
+  where two people may act at once.
+- Branding: only the tokens in `wwwroot/css/tokens.css` / `brand-tokens.css`; additions in `razor.css`. Colours from
+  the database (avatar, event accent) only as `#hex` (checked).
+- Plain English labels, every list searchable and filterable, every number links to its rows, no dead buttons
+  (unported screens are marked "coming next").
+- Times: stored UTC, shown in the event's `Timezone` (`Lib/Fmt.cs` → `Tz`). Money: `Fmt.Money` (same output as the Node app).
+- Database: never point `.env` at the live demo database. `nordic_events_razor` on the dev server is this app's own.
+  The schema is the Node app's Prisma schema; don't add EF migrations until schema ownership moves here.
+- Check every increment: `dotnet build` (no warnings), `dotnet test`, then the browser + parity script described
+  in PORTING.md. Commit with clear messages; nothing deploys from this repo yet.

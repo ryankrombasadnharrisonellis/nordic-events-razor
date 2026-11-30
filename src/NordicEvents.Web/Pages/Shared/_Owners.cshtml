@@ -1,0 +1,20 @@
+@model (List<TaskOwner> Owners, string MeId, int Size)
+@* Task owners as avatars (the Node app's <Owners>) *@
+@if (Model.Owners.Count == 0)
+{
+    <span class="badge amber" title="Nobody owns this task yet">No owner</span>
+}
+else
+{
+    var names = string.Join(", ", Model.Owners.Select(o => o.UserId == Model.MeId ? "You" : o.User.Name));
+    <span class="owner-stack" title="Owner@(Model.Owners.Count > 1 ? "s" : ""): @names" aria-label="Owners: @names">
+        @foreach (var o in Model.Owners.Take(3))
+        {
+            <partial name="_Avatar" model="(o.User.Name, o.User.AvatarColor, Model.Size)" />
+        }
+        @if (Model.Owners.Count > 3)
+        {
+            <span class="owner-more">+@(Model.Owners.Count - 3)</span>
+        }
+    </span>
+}

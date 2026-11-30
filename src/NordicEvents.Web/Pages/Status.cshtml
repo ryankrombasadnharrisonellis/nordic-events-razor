@@ -1,0 +1,19 @@
+@page "/status/{code:int}"
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@{
+    // Shown for error status codes (Program.cs: UseStatusCodePagesWithReExecute). The original code is kept.
+    var code = (int)(RouteData.Values["code"] is string s && int.TryParse(s, out var c) ? c : 404);
+    if (HttpContext.Response.StatusCode == 200) HttpContext.Response.StatusCode = code;
+    ViewData["Title"] = code switch { 404 => "Page not found", 403 => "Not allowed", 400 => "That didn't work", _ => "Something went wrong" };
+    var text = code switch
+    {
+        404 => "There is no page here. It may have moved, or the link is wrong.",
+        403 => "Your login can't do that on this event. Ask the event's admin if you need access.",
+        400 => "The form had expired or was incomplete. Go back, reload the page and try again.",
+        _ => "Try again, or go back to the dashboard.",
+    };
+}
+<section class="card">
+    <p>@text</p>
+    <a class="btn" href="/">Back to dashboard</a>
+</section>

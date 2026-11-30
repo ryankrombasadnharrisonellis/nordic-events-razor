@@ -1,0 +1,133 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Dashboard";
+    ViewData["Subtitle"] = DateTime.UtcNow.ToString("dddd d MMMM", System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
+    var f = Model.Featured;
+    var today = AppPage.TodayUtc;
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/events">All events</a>
+}
+
+<div class="dashboard-top">
+    @if (f is null)
+    {
+        <section class="card dashboard-empty-feature">
+            <div class="card-head"><h3>Next event</h3></div>
+            <p class="muted">There are no upcoming events on the calendar.</p>
+            <a href="/events">Browse events →</a>
+        </section>
+    }
+    else
+    {
+        var (done, total) = Model.Progress.GetValueOrDefault(f.Id);
+        <section class="dashboard-feature" data-theme="@EventView.Theme(f)">
+            <div class="dashboard-feature-heading">
+                <span class="dashboard-feature-label">@(Model.FeaturedIsNow ? "Happening now" : "Next event")</span>
+                <span class="badge @Fmt.Tone(f.Status)">@Fmt.Label(f.Status)</span>
+            </div>
+            <div class="dashboard-feature-main">
+                <time datetime="@f.StartDate.ToString("yyyy-MM-dd")" class="dashboard-date-block">
+                    <span>@f.StartDate.ToString("MMM", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))</span>
+                    <strong>@f.StartDate.Day</strong>
+                </time>
+                <div>
+                    <h2><a href="/events/@f.Id">@f.Name</a></h2>
+                    <p>@string.Join(" · ", new[] { EventView.Where(f), Fmt.Range(f.StartDate, f.EndDate) }.Where(s => s.Length > 0))</p>
+                </div>
+            </div>
+            <div class="dashboard-feature-foot">
+                <div class="dashboard-feature-progress">
+                    <span>@(total > 0 ? $"{done} of {total} tasks complete" : "No tasks added yet")</span>
+                    @if (total > 0)
+                    {
+                        <div class="progress" title="@done/@total"><div class="progress-bar" style="width: @(Math.Min(100, done * 100 / total))%"></div></div>
+                    }
+                </div>
+                <a href="/events/@f.Id" class="btn">Open event →</a>
+            </div>
+        </section>
+    }
+    <div class="dashboard-metrics">
+        <a href="/events?view=upcoming" class="dashboard-metric"><strong>@Model.UpcomingEvents</strong><span>Upcoming events</span><span aria-hidden="true">↗</span></a>
+        <a href="?queue=open#task-queue" class="dashboard-metric"><strong>@Model.OpenTasks</strong><span>Open tasks</span><span aria-hidden="true">↗</span></a>
+        <a href="?queue=overdue#task-queue" class="dashboard-metric@(Model.OverdueTasks > 0 ? " due" : "")"><strong>@Model.OverdueTasks</strong><span>Overdue tasks</span><span aria-hidden="true">↗</span></a>
+        <div class="dashboard-metric" title="The Box tracker is coming next in this version"><strong>@Model.BoxesMoving</strong><span>Boxes on the move</span><span class="muted small">Box tracker coming next</span></div>
+    </div>
+</div>
+
+<div class="dashboard-work">
+    <section class="dashboard-schedule" aria-labelledby="dashboard-schedule-heading">
+        <div class="dashboard-section-heading">
+            <h2 id="dashboard-schedule-heading">Event schedule</h2>
+        </div>
+        <div class="dashboard-lineup">
+            @if (Model.Upcoming.Count == 0)
+            {
+                <p class="muted">No upcoming events.</p>
+            }
+            @foreach (var e in Model.Upcoming.Take(6))
+            {
+                <a class="dashboard-event-link" href="/events/@e.Id">
+                    <time datetime="@e.StartDate.ToString("yyyy-MM-dd")">@Fmt.DayMonth(e.StartDate)</time>
+                    <span><strong>@e.Name</strong><small>@EventView.Where(e)</small></span>
+                    <span class="badge @Fmt.Tone(e.Status)">@Fmt.Label(e.Status)</span>
+                </a>
+            }
+            <a class="dashboard-section-link" href="/events?view=upcoming">View all @Model.UpcomingEvents upcoming events →</a>
+        </div>
+    </section>
+
+    <section id="task-queue" class="dashboard-task-section" aria-labelledby="dashboard-task-heading">
+        <section class="card dashboard-task-card">
+            <div class="card-head"><h3 id="dashboard-task-heading">Task queue</h3></div>
+            <nav class="seg" aria-label="Task queue">
+                @foreach (var (key, text, _) in IndexModel.Queues)
+                {
+                    var count = Model.CountFor(key);
+                    <a href="?queue=@key#task-queue" class="@(Model.Queue == key ? "active" : "")" aria-current="@(Model.Queue == key ? "page" : null)">@text <span class="muted">@count</span></a>
+                }
+            </nav>
+            @if (Model.QueueTasks.Count == 0)
+            {
+                <p class="muted dashboard-queue-empty">@IndexModel.Queues.First(q => q.Key == Model.Queue).Empty</p>
+            }
+            <ul class="list dashboard-task-list">
+                @foreach (var t in Model.QueueTasks)
+                {
+                    <li>
+                        <div>
+                            <a class="strong" href="/events/@t.EventId?tab=tasks#task-@t.Id">@t.Title</a>
+                            <div class="muted small">@t.Event.Name</div>
+                        </div>
+                        <span class="row gap">
+                            <partial name="_Owners" model="(t.Owners, Model.Me.Id, 22)" />
+                            <span class="badge @(t.DueDate < today ? "red" : "grey")">@(t.DueDate is null ? "No due date" : Fmt.DayMonth(t.DueDate))</span>
+                        </span>
+                    </li>
+                }
+            </ul>
+            @if (Model.QueueCount > Model.QueueTasks.Count)
+            {
+                <p class="muted small">Showing @Model.QueueTasks.Count of @Model.QueueCount - each task opens on its event's Tasks tab (the all-tasks page is coming next).</p>
+            }
+        </section>
+    </section>
+</div>
+
+<div class="dashboard-secondary">
+    <section class="card">
+        <div class="card-head"><h3>Recent activity</h3></div>
+        @if (Model.Activity.Count == 0)
+        {
+            <p class="muted">No activity recorded yet.</p>
+        }
+        <ul class="list">
+            @foreach (var a in Model.Activity)
+            {
+                <li><div>@a.Summary<div class="muted small">@string.Join(" · ", new[] { a.User?.Name, a.Event?.Name }.Where(s => !string.IsNullOrEmpty(s)))</div></div></li>
+            }
+        </ul>
+    </section>
+</div>

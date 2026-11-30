@@ -1,0 +1,6 @@
+@model (string Name, string? Color, int Size)
+@* Initials in the person's colour (avatarColor comes from the database: only a #hex colour is used) *@
+@{
+    var color = Model.Color is not null && System.Text.RegularExpressions.Regex.IsMatch(Model.Color, "^#[0-9a-fA-F]{3,8}$") ? Model.Color : "var(--c-primary)";
+}
+<span class="avatar" title="@Model.Name" style="background: @color; width: @(Model.Size)px; height: @(Model.Size)px; font-size: @(Math.Round(Model.Size * 0.38))px">@Fmt.Initials(Model.Name)</span>

@@ -1,0 +1,17 @@
+// The database's own enum types (made by the Node app's Prisma schema: "EventStatus" with values like
+// "POST_EVENT"). C# members are PascalCase; UpperSnakeNameTranslator maps PostEvent ↔ POST_EVENT.
+namespace NordicEvents.Web.Data;
+
+public enum Role { Admin, EventManager, Staff, Finance, Viewer }
+public enum EventType { Conference, Exhibition, TradeShow, Workshop, Masterclass, Training, Webinar, ClinicDay, Social, Internal }
+public enum EventStatus { Idea, Planning, Confirmed, Live, PostEvent, Closed, Cancelled }
+public enum EventPhase { PreEvent, OnSite, PostEvent }
+public enum TaskStatus { Todo, InProgress, Blocked, Done }
+public enum Priority { Low, Medium, High, Urgent }
+public enum AssetStatus { InStorage, Reserved, InTransit, AtEvent, Returning, InRepair, Lost, Retired }
+public enum PersonGroup { Staff, Speaker, Vip, Guest, SalesRep, Clinical, Videographer }
+public enum AttendanceStatus { Invited, Confirmed, Tentative, Declined, Attended }
+public enum PaymentStatus { Paid, Pending, Foc, Cancelled, RecordingsOnly }
+public enum RegistrationStatus { Invited, Registered, Waitlisted, CheckedIn, NoShow, Cancelled }
+public enum YesNoTbc { Yes, No, Tbc }
+public enum SessionType { Keynote, Talk, Panel, Workshop, Demo, Break, Meal, Networking, Registration, Setup, Breakdown }

@@ -1,0 +1,120 @@
+@*
+  The app shell (same markup and CSS classes as the Node app's Layout.jsx + Page): white top bar with the
+  Nordic Laboratories + dnalife lockup, sidebar, then each page's teal hero band ending in a wave.
+  Pages set ViewData["Title"], ViewData["Subtitle"], optional ViewData["Theme"] ("dnalife"), and the sections
+  HeroActions (buttons in the hero) and HeroExtra (tiles under the title).
+*@
+@{
+    var me = User.Identity?.IsAuthenticated == true ? CurrentUser.From(User) : null;
+    var path = Context.Request.Path.Value ?? "/";
+    var title = ViewData["Title"] as string ?? "Nordic Events";
+    // Only pages that work are links; the rest are marked "coming next"
+    var sections = new (string Heading, (string Href, string Text, bool Ready)[] Links)[]
+    {
+        ("Planning", [("/", "Dashboard", true), ("/events", "Events", true), ("/tasks", "Tasks", false), ("/staff", "Staff & travel", false), ("/speakers", "Speakers", false)]),
+        ("Materials", [("/catalogue", "Catalogue & warehouse", false), ("/boxes", "Box tracker", false), ("/shipping", "Shipping", false), ("/design", "Design requests", false)]),
+        ("Business", [("/pricing", "Pricing", false), ("/suppliers", "Suppliers & venues", false), ("/reports", "Reports & ROI", false)]),
+    };
+    bool Active(string href) => href == "/" ? path == "/" : path.StartsWith(href, StringComparison.OrdinalIgnoreCase);
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@title · Nordic Events</title>
+    <link rel="icon" href="/brand/nordic-labs.png" type="image/png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/razor.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="shell">
+        <a class="shell-skip" href="#main-content">Skip to content</a>
+        <header class="topbar">
+            <button type="button" class="btn-ghost small shell-nav-toggle" aria-controls="site-navigation" aria-expanded="false" data-nav-toggle>Menu</button>
+            <a href="/" class="brand">
+                <img class="brand-mark" src="/brand/nordic-dnalife.png" alt="Nordic Laboratories and dnalife" />
+                <span>
+                    <span class="brand-title">Nordic Events</span>
+                    <span class="brand-sub">Nordic Group · events team</span>
+                </span>
+            </a>
+            @if (me is not null)
+            {
+                <div class="shell-account">
+                    <span class="mode-pill" title="People, prices and customers use fictional data">Demo data</span>
+                    <div class="menu-wrap" data-menu>
+                        <button type="button" class="user-btn" aria-label="Account" aria-expanded="false" data-menu-toggle>
+                            <partial name="_Avatar" model="(me.Name, me.AvatarColor, 32)" />
+                        </button>
+                        <div class="menu right" hidden data-menu-panel>
+                            <div class="menu-head"><div class="strong">@me.Name</div><div class="muted small">@Fmt.Label(me.Role)</div></div>
+                            <form method="post" asp-page="/Logout"><button type="submit" class="menu-item">Log out</button></form>
+                        </div>
+                    </div>
+                </div>
+            }
+        </header>
+        <div class="shell-workspace">
+            <aside class="shell-sidebar" data-nav>
+                <nav id="site-navigation" aria-label="Main navigation">
+                    @foreach (var (heading, links) in sections)
+                    {
+                        <section>
+                            <h2>@heading</h2>
+                            @foreach (var link in links)
+                            {
+                                if (link.Ready)
+                                {
+                                    <a href="@link.Href" class="shell-link@(Active(link.Href) ? " active" : "")" aria-current="@(Active(link.Href) ? "page" : null)">@link.Text</a>
+                                }
+                                else
+                                {
+                                    <span class="shell-link soon" title="Not in the Razor Pages version yet">@link.Text <small>coming next</small></span>
+                                }
+                            }
+                        </section>
+                    }
+                </nav>
+            </aside>
+            <main id="main-content" class="main" tabindex="-1">
+                <div class="page" data-theme="@(ViewData["Theme"] as string)">
+                    <section class="hero">
+                        <div class="hero-inner">
+                            <div class="hero-text">
+                                <h1>@title</h1>
+                                @if (ViewData["Subtitle"] is string subtitle && subtitle.Length > 0)
+                                {
+                                    <p>@subtitle</p>
+                                }
+                            </div>
+                            @if (IsSectionDefined("HeroActions"))
+                            {
+                                <div class="hero-actions">@await RenderSectionAsync("HeroActions")</div>
+                            }
+                        </div>
+                        @if (IsSectionDefined("HeroExtra"))
+                        {
+                            <div class="hero-extra">@await RenderSectionAsync("HeroExtra")</div>
+                        }
+                        <svg class="wave" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0,30 C320,70 720,-10 1080,25 C1260,42 1380,38 1440,30 L1440,60 L0,60 Z" /></svg>
+                    </section>
+                    <div class="page-body">
+                        @if (TempData["Flash"] is string flash)
+                        {
+                            <p class="flash" role="status">@flash</p>
+                        }
+                        @RenderBody()
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

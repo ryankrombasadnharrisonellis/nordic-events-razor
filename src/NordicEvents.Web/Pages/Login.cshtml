@@ -1,0 +1,47 @@
+@page "/login"
+@model LoginModel
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign in · Nordic Events</title>
+    <link rel="icon" href="/brand/nordic-labs.png" type="image/png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="login">
+        <section class="login-brand">
+            <span class="ring" aria-hidden="true"></span><span class="ring two" aria-hidden="true"></span>
+            <svg class="login-wave" viewBox="0 0 60 1440" preserveAspectRatio="none" aria-hidden="true"><path d="M30,0 C70,320 -10,720 25,1080 C42,1260 38,1380 30,1440 L60,1440 L60,0 Z" /></svg>
+            <div>
+                <h1 class="login-title"><span class="thin">Every event,</span><span class="medium">one place.</span></h1>
+                <p>Plan, run and close out every Nordic Group event - staff, travel, kit, speakers, budgets and leads.</p>
+            </div>
+            <div class="small-print">Nordic Events · 360 Brain</div>
+        </section>
+        <div class="login-form-wrap">
+            <form class="login-card" method="post">
+                <img class="logo" src="/brand/nordic-dnalife.png" alt="Nordic Laboratories and dnalife" />
+                <h2><span class="thin">Sign in to </span>Nordic Events</h2>
+                <label>Username or email<input asp-for="Username" autofocus autocomplete="username" /></label>
+                <label>Password<input asp-for="Password" type="password" autocomplete="current-password" /></label>
+                <input type="hidden" asp-for="ReturnUrl" />
+                @if (Model.Error is not null)
+                {
+                    <div class="error-box" role="alert">@Model.Error</div>
+                }
+                <button class="btn" type="submit">Sign in</button>
+                <p class="muted small center">Demo: <code>demo</code> / <code>demo1234</code></p>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

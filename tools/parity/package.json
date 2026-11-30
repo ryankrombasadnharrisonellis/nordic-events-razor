@@ -1,0 +1,7 @@
+{
+  "name": "nordic-events-razor-parity",
+  "private": true,
+  "description": "Browser + parity checks: the Razor app (:5080) against the Node API (:3002) on the same database. See PORTING.md.",
+  "scripts": { "parity": "node parity.cjs" },
+  "devDependencies": { "playwright": "1.61.0" }
+}

@@ -1,0 +1,51 @@
+using System.Net;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace NordicEvents.Tests;
+
+// The app itself, without a database round trip: health, login required everywhere, safe logout
+public class AppTests : IClassFixture<WebApplicationFactory<Program>>
+{
+    private readonly WebApplicationFactory<Program> _factory;
+
+    public AppTests(WebApplicationFactory<Program> factory)
+    {
+        // Startup needs a connection string, not a connection: these requests never reach the database
+        Environment.SetEnvironmentVariable("DATABASE_URL", Environment.GetEnvironmentVariable("DATABASE_URL") ?? "Host=localhost;Database=unused");
+        _factory = factory;
+    }
+
+    private HttpClient Client() => _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+    [Fact] public async Task HealthIsOpen()
+    {
+        var r = await Client().GetAsync("/health");
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Contains("nordic-events-razor", await r.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/events")]
+    [InlineData("/events/anything?tab=attendees")]
+    public async Task EveryPageNeedsALogin(string path)
+    {
+        var r = await Client().GetAsync(path);
+        Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+        Assert.StartsWith("/login", r.Headers.Location!.PathAndQuery, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact] public async Task LoginPageIsOpenAndBranded()
+    {
+        var html = await (await Client().GetAsync("/login")).Content.ReadAsStringAsync();
+        Assert.Contains("Sign in to", html);
+        Assert.Contains("/brand/nordic-dnalife.png", html);
+        Assert.Contains("__RequestVerificationToken", html);
+    }
+
+    [Fact] public async Task PostsWithoutTheFormTokenAreRefused()
+    {
+        var r = await Client().PostAsync("/login", new FormUrlEncodedContent(new Dictionary<string, string> { ["Username"] = "demo", ["Password"] = "demo1234" }));
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+    }
+}

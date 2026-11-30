@@ -1,0 +1,40 @@
+/* Nordic Group Design - brand tokens (copied from the "Nordic Group Design" design system, project/tokens.css).
+   Source of truth for colour and type. The app uses these via client/src/styles/brand-tokens.css. */
+:root, [data-theme="nordic"] {
+  --paper: #ffffff;                 /* Page background. Most pieces sit on white. */
+  --ink: #0d0d0d;                   /* Body text (95% black, pure neutral). Never solid black. */
+  --on-brand: #ffffff;              /* Text and one-colour logos on a blue fill */
+  --headline: #00769f;              /* Nordic Blue - headlines, panels, boxes. dnalife theme: #0097c8 */
+  --tint-85: #268bad;
+  --tint-75: #4098b7;
+  --tint-60: #66adc5;
+  --tint-50: #80bacf;
+  --tint-40: #99c8d9;
+  --tint-25: #bfdde7;
+  --tint-10: #e6f1f5;
+  --special-offer-orange: #f28e5b;  /* Offers/flashes, white text in capitals. Not a text colour on white. */
+  --grey-10: #e6e6e6;               /* Light grey strip behind a standout line */
+  /* Nordic Health ring (colour coding allowed; never the lead colour) */
+  --health-turquoise: #00aca8; --health-dark-green: #21994d; --health-green: #8fc14e; --health-yellow: #fbbc43;
+  --health-orange: #ee7330; --health-red: #ae0f0a; --health-dark-pink: #d7215b; --health-dark-purple: #70286a;
+  --health-light-purple: #bb7cb3; --health-sky-blue: #4bc2f1; --health-light-blue: #007fc7; --health-dark-blue: #00499a;
+  --health-smoothie-purple: #a64767; --health-light-pink: #d74b8c; --health-dusty-pink: #ea797c; --health-dusty-orange: #f18f58;
+  /* Events 2026 accents: city name + ring on a Nordic Blue card */
+  --event-dubai-yellow: #fad860; --event-amsterdam-green: #b6e2c1; --event-frankfurt-green: #a0b974; --event-copenhagen-pink: #f07d80;
+  /* dnalife */
+  --dnalife-grey: #8c8c8b;
+  --test-dna-active-grey: #3d4148; --test-dna-diet-green: #85be57; --test-dna-gut-purple: #921c81; --test-dna-health-blue: #769ed3;
+  --test-dna-hormones-green: #90b793; --test-dna-mind-blue: #4bc0e4; --test-dna-pain-blue: #79b3cb; --test-dna-resilience-green: #6bbfa3;
+  --test-dna-risk-red: #b8144c; --test-dna-skin-purple: #a5b7df; --test-dna-smile-blue: #56afe3; --test-dna-sport-orange: #f59e4c;
+  --test-growbaby-green: #b0b34c; --test-medcheck-blue: #4ebed3; --test-medcheck-red: #e84138;
+}
+[data-theme="dnalife"] {
+  --headline: #0097c8;
+  --tint-85: #26a7d0; --tint-75: #40b1d6; --tint-60: #66c1de; --tint-50: #80cbe4;
+  --tint-40: #99d5e9; --tint-25: #bfe5f1; --tint-10: #e6f5fa;
+}
+:root {
+  /* Outfit (stand-in for Atyp BL Text - never name Atyp BL in a stack) for anything 14pt+; Open Sans below */
+  --font-display: Outfit, sans-serif;
+  --font-body: "Open Sans", system-ui, sans-serif;
+}
