@@ -32,8 +32,9 @@ builder.Services.AddScoped<NordicEvents.Web.Services.EventWriter>();
 builder.Services.AddScoped<NordicEvents.Web.Services.AccessWriter>();
 builder.Services.AddScoped<NordicEvents.Web.Services.TaskService>();
 builder.Services.AddScoped<NordicEvents.Web.Services.MaterialsService>();
+builder.Services.AddScoped<NordicEvents.Web.Services.DeskService>();
 builder.Services.AddScoped<NordicEvents.Web.Records.RecordService>();
-builder.Services.AddRazorPages(o => o.Conventions.AddPageRoute("/Events/Edit", "/events/new"));
+builder.Services.AddRazorPages(o => { o.Conventions.AddPageRoute("/Events/Edit", "/events/new"); o.Conventions.AddPageRoute("/Speakers/Edit", "/speakers/new"); });
 
 // Behind Railway's proxy: trust X-Forwarded-Proto so the app knows the page is https (secure cookies)
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -54,10 +55,36 @@ app.UseAuthorization();
 app.MapStaticAssets().AllowAnonymous(); // styles, logos and scripts load on the sign-in page too
 app.MapGet("/health", () => Results.Json(new { ok = true, service = "nordic-events-razor", time = DateTime.UtcNow })).AllowAnonymous();
 app.MapRazorPages().WithStaticAssets();
+
+// Event desk (JSON, sent by the desk page's offline queue). Login required like every page; the anti-forgery token
+// comes in the RequestVerificationToken header.
+var desk = app.MapGroup("/events/{id}/desk").AddEndpointFilter(async (ctx, next) =>
+{
+    try { await ctx.HttpContext.RequestServices.GetRequiredService<Microsoft.AspNetCore.Antiforgery.IAntiforgery>().ValidateRequestAsync(ctx.HttpContext); }
+    catch (Microsoft.AspNetCore.Antiforgery.AntiforgeryValidationException) { return Results.Json(new { error = "The page is out of date - reload the Event desk" }, statusCode: 400); }
+    return await next(ctx);
+});
+desk.MapPost("", async (string id, NordicEvents.Web.Services.DeskService.DeskRequest body, HttpContext http, NordicEvents.Web.Services.DeskService service) =>
+{
+    var (status, answer) = await service.HandleAsync(id, body, NordicEvents.Web.Security.CurrentUser.From(http.User));
+    return Results.Json(answer, NordicEvents.Web.Lib.Json.Options, statusCode: status);
+});
+desk.MapDelete("/sessions/{sessionId}/attendees/{attendeeId}", async (string id, string sessionId, string attendeeId, HttpContext http, NordicEvents.Web.Services.DeskService service) =>
+{
+    var (status, answer) = await service.RemoveFromSessionAsync(id, sessionId, attendeeId, NordicEvents.Web.Security.CurrentUser.From(http.User));
+    return Results.Json(answer, NordicEvents.Web.Lib.Json.Options, statusCode: status);
+});
+desk.MapPost("/badges-printed", async (string id, BadgeIds body, HttpContext http, NordicEvents.Web.Services.DeskService service) =>
+{
+    var (status, answer) = await service.BadgesPrintedAsync(id, body.Ids ?? [], NordicEvents.Web.Security.CurrentUser.From(http.User));
+    return Results.Json(answer, NordicEvents.Web.Lib.Json.Options, statusCode: status);
+});
 app.Run();
 
 // Lets the integration tests start the app (WebApplicationFactory<Program>)
 public partial class Program;
+
+record BadgeIds(List<string>? Ids);
 
 static class DotEnv
 {

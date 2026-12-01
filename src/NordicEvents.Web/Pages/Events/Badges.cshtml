@@ -1,0 +1,58 @@
+@page "/events/{id}/badges"
+@model NordicEvents.Web.Pages.Events.BadgesModel
+@{
+    var e = Model.Event;
+    ViewData["Title"] = "Name badges";
+    ViewData["Subtitle"] = e.Name;
+    ViewData["Theme"] = EventView.Theme(e);
+    var when = Fmt.Range(e.StartDate, e.EndDate);
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/events/@e.Id/desk">← Event desk</a>
+    <button type="button" class="btn" data-print data-print-count>Print picked badges</button>
+}
+<div class="badge-print">
+    <section class="card no-print">
+        <nav class="seg" aria-label="Which badges">
+            @if (Model.Picked.Count > 0) { <a href="?@string.Join("&", Model.Picked.Select(i => "ids=" + Uri.EscapeDataString(i)))&view=picked" class="@(Model.View == "picked" ? "active" : "")">Picked</a> }
+            @foreach (var (k, t) in NordicEvents.Web.Pages.Events.BadgesModel.Views) { <a href="?view=@k" class="@(Model.View == k ? "active" : "")" aria-current="@(Model.View == k ? "page" : null)">@t</a> }
+        </nav>
+        <form method="get" class="toolbar wrap" role="search">
+            <input type="hidden" name="view" value="@Model.View" />
+            <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Name, clinic or email" aria-label="Find a delegate" />
+            <button type="submit" class="btn-ghost small">Search</button>
+            <button type="button" class="btn-ghost small" data-pick-all>Pick all @Model.Rows.Count</button>
+            <button type="button" class="btn-ghost small" data-pick-none>Clear</button>
+        </form>
+        <p class="muted small"><span data-picked-count>@Model.Picked.Count</span> picked · prints A6 badges, four to an A4 sheet (cut on the dashed lines). Only picked badges print.</p>
+        @if (Model.CanMark)
+        {
+            <p class="small">After printing: <button type="submit" form="badge-form" formaction="?handler=Printed" formmethod="post" class="btn small">Mark picked as printed</button></p>
+        }
+    </section>
+    <form method="post" id="badge-form">
+        <div class="badge-sheet">
+            @foreach (var a in Model.Rows)
+            {
+                var picked = Model.Picked.Contains(a.Id);
+                <article class="name-badge@(picked ? " picked" : "")">
+                    <label class="nb-pick no-print"><input type="checkbox" name="ids" value="@a.Id" checked="@picked" data-badge-pick aria-label="Print badge for @a.FirstName @a.LastName" /></label>
+                    <img class="nb-logo" src="/brand/nordic-dnalife.png" alt="Nordic Laboratories and dnalife" />
+                    <div class="nb-event">@e.Name</div>
+                    <div class="nb-first">@(a.BadgeName ?? a.FirstName)</div>
+                    @if (a.BadgeName is null) { <div class="nb-last">@a.LastName</div> }
+                    @if (a.Organisation is not null) { <div class="nb-org">@a.Organisation</div> }
+                    @if (a.TicketType is not null) { <span class="nb-ticket">@a.TicketType</span> }
+                    <div class="nb-foot">
+                        <div><span class="nb-qr" role="img" aria-label="QR code @a.BadgeCode">@Html.Raw(NordicEvents.Web.Pages.Events.BadgesModel.Qr(a.BadgeCode!))</span><div class="nb-code">@a.BadgeCode</div></div>
+                        <div class="nb-when">@when<br />@e.City</div>
+                    </div>
+                </article>
+            }
+        </div>
+    </form>
+    @if (Model.Rows.Count == 0) { <p class="muted">No badges in this list.</p> }
+</div>
+@section Scripts {
+    <script src="~/js/badges.js" asp-append-version="true"></script>
+}

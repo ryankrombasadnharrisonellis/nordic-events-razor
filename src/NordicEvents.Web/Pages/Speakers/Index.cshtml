@@ -1,0 +1,41 @@
+@page "/speakers"
+@model NordicEvents.Web.Pages.Speakers.IndexModel
+@{
+    ViewData["Title"] = "Speakers";
+    ViewData["Subtitle"] = "Speaker directory across all events";
+}
+@section HeroActions {
+    @if (Model.CanEdit) { <a class="btn" href="/speakers/new">+ Add speaker</a> }
+}
+<form method="get" class="toolbar" role="search">
+    <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search name, organisation, topic or event" aria-label="Search speakers" />
+    <button type="submit" class="btn-ghost small">Search</button>
+    <span class="muted small">@Model.Shown.Count of @Model.All.Count speakers</span>
+</form>
+@if (Model.Shown.Count == 0) { <p class="muted">No speakers match.@if (Model.CanEdit) { <text> </text><a href="/speakers/new">Add a speaker</a> }</p> }
+<div class="speaker-grid">
+    @foreach (var r in Model.Shown)
+    {
+        var s = r.Speaker;
+        <section class="card" id="sp-@s.Id">
+            <div class="row gap">
+                @if (NordicEvents.Web.Pages.Speakers.IndexModel.Photo(s) is { } photo) { <img src="@photo" alt="" class="speaker-photo" /> }
+                else { <partial name="_Avatar" model="(s.Name, (string?)null, 44)" /> }
+                <div class="grow">
+                    @if (Model.CanEdit) { <a class="strong" href="/speakers/@s.Id">@s.Name</a> } else { <div class="strong">@s.Name</div> }
+                    <div class="muted small">@string.Join(" · ", new[] { s.Title, s.Organisation }.Where(x => !string.IsNullOrEmpty(x)))@if (s.IsInternal) { <text> · Nordic speaker</text> }</div>
+                </div>
+            </div>
+            @if (s.Bio is not null) { <p class="small">@s.Bio</p> }
+            @if (s.Topics is not null) { <div class="muted small">Topics: @s.Topics</div> }
+            @if (s.Email is not null || s.Phone is not null) { <div class="muted small">@string.Join(" · ", new[] { s.Email, s.Phone }.Where(x => !string.IsNullOrEmpty(x)))</div> }
+            <div class="chips">
+                @if (r.Events.Count == 0) { <span class="muted small">Not on an event yet</span> }
+                @foreach (var (e, st) in r.Events)
+                {
+                    <a class="chip" href="/events/@e.Id?tab=agenda">@string.Join(' ', e.Name.Split(' ').Take(3)) · @Fmt.Date(e.StartDate, "MMM yy") <span class="badge @Fmt.Tone(st)">@Fmt.Label(st)</span></a>
+                }
+            </div>
+        </section>
+    }
+</div>

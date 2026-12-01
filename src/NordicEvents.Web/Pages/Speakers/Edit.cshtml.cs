@@ -1,0 +1,116 @@
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using NordicEvents.Web.Data;
+using NordicEvents.Web.Lib;
+using NordicEvents.Web.Records;
+using NordicEvents.Web.Security;
+
+namespace NordicEvents.Web.Pages.Speakers;
+
+// Add, change or remove one speaker in the directory (Node: /speakers routes in api.js). A speaker who is on an event
+// stays until they're taken off that event - removing them would also take them out of its plan.
+public class EditModel(AppDb db) : AppPage(db)
+{
+    [BindProperty(SupportsGet = true)] public string? Id { get; set; }
+    public Speaker? Speaker { get; private set; }
+    public List<string> OnEvents { get; private set; } = [];
+    public string FormId { get; private set; } = Ids.New();
+    public Dictionary<string, string[]> Values { get; private set; } = [];
+    public Dictionary<string, string> Errors { get; private set; } = [];
+    public string? Problem { get; private set; }
+
+    public static readonly Field[] Fields =
+    [
+        new() { Name = "name", Label = "Name", Required = true, Wide = true },
+        new() { Name = "title", Label = "Job title", Placeholder = "e.g. Functional medicine doctor" },
+        new() { Name = "organisation", Label = "Organisation" },
+        new() { Name = "email", Label = "Email" },
+        new() { Name = "phone", Label = "Phone" },
+        new() { Name = "topics", Label = "Topics", Wide = true, Placeholder = "e.g. Gut health, hormones, nutrigenomics" },
+        new() { Name = "bio", Label = "Short bio", Type = FieldType.Textarea, Wide = true },
+        new() { Name = "linkedin", Label = "LinkedIn or website", Wide = true },
+        new() { Name = "photoUrl", Label = "Photo link", Wide = true, Placeholder = "https://…" },
+        new() { Name = "isInternal", Label = "Nordic speaker", Type = FieldType.Bool, CheckLabel = "Works for Nordic Group" },
+    ];
+    public HashSet<string> Names => Fields.Select(f => f.Name).ToHashSet();
+
+    private async Task<IActionResult?> LoadAsync()
+    {
+        if (!Access.CanEdit(Me.Role)) return StatusCode(StatusCodes.Status403Forbidden);
+        if (string.IsNullOrEmpty(Id)) return null;
+        Speaker = await Db.Speakers.FirstOrDefaultAsync(s => s.Id == Id);
+        if (Speaker is null) return NotFound();
+        OnEvents = await (from p in Db.EventStaff join e in Db.Events on p.EventId equals e.Id where p.SpeakerId == Speaker.Id select e.Name).ToListAsync();
+        return null;
+    }
+
+    public async Task<IActionResult> OnGetAsync()
+    {
+        if (await LoadAsync() is { } stop) return stop;
+        foreach (var f in Fields) Values[f.Name] = Speaker is null ? [] : RecordService.FormValue(f, RecordService.Get(Speaker, f), new Event());
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostAsync(string? formId)
+    {
+        if (await LoadAsync() is { } stop) return stop;
+        var data = new Dictionary<string, object?>();
+        foreach (var f in Fields)
+        {
+            var v = RecordService.ParseValue(f, Request.Form[f.Name].Select(x => x ?? "").ToArray(), new Event());
+            if (v is string str) v = str[..Math.Min(str.Length, f.Name == "bio" ? 4000 : 300)];
+            data[f.Name] = v;
+        }
+        if (data["name"] is null) Errors["name"] = "Give the speaker a name";
+        if (data["email"] is string mail && !Regex.IsMatch(mail, @"^[^\s@]+@[^\s@]+\.[^\s@]+$")) Errors["email"] = "That email address doesn't look right";
+        if (Errors.Count > 0)
+        {
+            foreach (var f in Fields) Values[f.Name] = Request.Form[f.Name].Select(x => x ?? "").ToArray();
+            if (formId is not null) FormId = formId;
+            return Page();
+        }
+        if (Speaker is null)
+        {
+            // The form's id becomes the speaker's id: sending the form twice adds one speaker
+            var id = formId is not null && Regex.IsMatch(formId, "^c[0-9a-z]{24}$") ? formId : Ids.New();
+            if (await Db.Speakers.AnyAsync(s => s.Id == id)) return Redirect($"/speakers#sp-{id}");
+            var s = new Speaker { Id = id };
+            RecordService.Apply(s, data);
+            Db.Speakers.Add(s);
+            Db.Activities.Add(new Activity { UserId = Me.Id, Action = "created", Entity = "Speaker", EntityId = id, Summary = $"Added speaker {s.Name}" });
+            await Db.SaveChangesAsync();
+            Flash("Speaker added. Add them to an event on its Agenda & speakers tab.");
+            return Redirect($"/speakers#sp-{id}");
+        }
+        var before = RecordService.Snapshot(Speaker);
+        RecordService.Apply(Speaker, data);
+        if (RecordService.Snapshot(Speaker).Any(kv => !Equals(kv.Value, before.GetValueOrDefault(kv.Key))))
+        {
+            Db.Activities.Add(new Activity { UserId = Me.Id, Action = "updated", Entity = "Speaker", EntityId = Speaker.Id, Summary = $"Updated speaker {Speaker.Name}" });
+            await Db.SaveChangesAsync();
+            Flash("Speaker saved.");
+        }
+        else Flash("Nothing to change.");
+        return Redirect($"/speakers#sp-{Speaker.Id}");
+    }
+
+    public async Task<IActionResult> OnPostDeleteAsync()
+    {
+        if (await LoadAsync() is { } stop) return stop;
+        if (Speaker is null) return NotFound();
+        if (OnEvents.Count > 0)
+        {
+            TempData["Problem"] = $"{Speaker.Name} is on {string.Join(", ", OnEvents)}. Take them off {(OnEvents.Count > 1 ? "those events" : "that event")} first.";
+            return Redirect($"/speakers/{Speaker.Id}");
+        }
+        if (await Db.Speakers.Where(s => s.Id == Speaker.Id).ExecuteDeleteAsync() > 0)
+        {
+            Db.Activities.Add(new Activity { UserId = Me.Id, Action = "deleted", Entity = "Speaker", EntityId = Speaker.Id, Summary = $"Removed speaker {Speaker.Name}" });
+            Db.Entry(Speaker).State = EntityState.Detached;
+            await Db.SaveChangesAsync();
+            Flash($"{Speaker.Name} removed from the directory.");
+        }
+        return Redirect("/speakers");
+    }
+}

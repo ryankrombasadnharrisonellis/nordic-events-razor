@@ -56,6 +56,7 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
     public List<Asset> Assets { get; private set; } = [];
     public List<Shipment> Shipments { get; private set; } = [];
     public List<Supplier> Suppliers { get; private set; } = [];
+    public Dictionary<string, double> Cpd { get; private set; } = [];
 
     // This page as it is now (forms come back here)
     public string Here => Request.Path + Request.QueryString;
@@ -83,7 +84,7 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
             .Include(x => x.Attendees).Include(x => x.Staff).ThenInclude(p => p.Speaker).Include(x => x.Hotels).Include(x => x.TravelLegs)
             .Include(x => x.Kit).ThenInclude(k => k.CatalogueItem).Include(x => x.Exhibitors).Include(x => x.StockLines).ThenInclude(s => s.Product)
             .Include(x => x.BudgetLines).ThenInclude(b => b.Supplier)
-            .Include(x => x.Sessions).ThenInclude(s => s.Speakers).ThenInclude(sp => sp.Speaker)
+            .Include(x => x.Sessions).ThenInclude(s => s.Speakers).ThenInclude(sp => sp.Speaker).Include(x => x.Sessions).ThenInclude(s => s.Attendance)
             .Include(x => x.Catering).ThenInclude(c => c.Supplier).Include(x => x.Comments).ThenInclude(c => c.User).Include(x => x.Documents)
             .Include(x => x.Offers).ThenInclude(o => o.Product).Include(x => x.Orders).ThenInclude(o => o.Attendee)
             .Include(x => x.Leads).Include(x => x.Feedback).Include(x => x.Reviews).ThenInclude(r => r.Supplier)
@@ -110,7 +111,15 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
 
         // What this person may see: hidden areas are emptied before the page is built
         if (Rights.Sees("tasks")) Tasks = e.Tasks.OrderBy(t => t.DueDate == null).ThenBy(t => t.DueDate).ThenBy(t => t.SortOrder).ToList();
-        if (Rights.Sees("attendees")) Attendees = e.Attendees.OrderBy(a => a.LastName).ThenBy(a => a.FirstName).ToList();
+        if (Rights.Sees("attendees"))
+        {
+            Attendees = e.Attendees.OrderBy(a => a.LastName).ThenBy(a => a.FirstName).ToList();
+            // CPD points from the sessions each delegate was scanned into at the door
+            Cpd = e.Sessions.Where(x => x.CpdPoints is > 0).SelectMany(x => x.Attendance.Select(at => (at.AttendeeId, Points: x.CpdPoints!.Value)))
+                .GroupBy(x => x.AttendeeId).ToDictionary(g => g.Key, g => g.Sum(x => x.Points));
+        }
+        // Who sat in which session is attendee data, even though sessions belong to the agenda
+        else foreach (var x in e.Sessions) x.Attendance = [];
         if (!Rights.Sees("staff")) { e.Staff = []; e.Hotels = []; e.TravelLegs = []; }
         if (!Rights.Sees("agenda")) e.Sessions = [];
         if (!Rights.Sees("food")) e.Catering = [];

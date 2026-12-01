@@ -96,3 +96,41 @@ public class RecordTests
         Assert.Null(AccessPresets.Of(new EventAccess { Areas = AccessPresets.ToJson(team.Areas), CanChangeStatus = true })); // custom
     }
 }
+
+// Event desk rules (desk.js), without a database
+public class DeskTests
+{
+    [Theory]
+    [InlineData("NE-ABC123-DEF456", "ABC123DEF456")]
+    [InlineData("ne:abc 123 def 456", "ABC123DEF456")]
+    [InlineData("ABC123DEF456", "ABC123DEF456")]
+    public void BadgeCodesAreNormalised(string scanned, string code) => Assert.Equal(code, NordicEvents.Web.Services.DeskService.NormaliseCode(scanned));
+
+    [Fact] public void ScanTimeIsTheDevicesUnlessItsClockIsWrong()
+    {
+        var now = new DateTime(2027, 1, 15, 9, 30, 0, DateTimeKind.Utc);
+        Assert.Equal(now.AddMinutes(-29), NordicEvents.Web.Services.DeskService.ScanTime("2027-01-15T09:01:00Z", now));
+        Assert.Equal(now, NordicEvents.Web.Services.DeskService.ScanTime("2027-01-15T10:00:00Z", now)); // in the future
+        Assert.Equal(now, NordicEvents.Web.Services.DeskService.ScanTime("2027-01-10T09:00:00Z", now)); // days old
+        Assert.Equal(now, NordicEvents.Web.Services.DeskService.ScanTime("nonsense", now));
+    }
+
+    [Fact] public void CancelledAndRecordingOnlyTicketsDontComeIn()
+    {
+        Assert.Equal("cancelled", NordicEvents.Web.Services.DeskService.Blocked(new Attendee { Payment = PaymentStatus.Cancelled })?.Outcome);
+        Assert.Equal("recordings", NordicEvents.Web.Services.DeskService.Blocked(new Attendee { Payment = PaymentStatus.RecordingsOnly })?.Outcome);
+        Assert.Equal("waitlist", NordicEvents.Web.Services.DeskService.Blocked(new Attendee { Status = RegistrationStatus.Waitlisted, Payment = PaymentStatus.Paid })?.Outcome);
+        Assert.Null(NordicEvents.Web.Services.DeskService.Blocked(new Attendee { Status = RegistrationStatus.Registered, Payment = PaymentStatus.Pending }));
+    }
+
+    [Fact] public void WhoMayRunTheDesk()
+    {
+        var staff = new CurrentUser("s", "S", Role.Staff, null);
+        var finance = new CurrentUser("f", "F", Role.Finance, null);
+        var viewer = new CurrentUser("v", "V", Role.Viewer, null);
+        Assert.Null(NordicEvents.Web.Services.DeskService.Refused(staff, Access.From(Role.Staff, null)));
+        Assert.NotNull(NordicEvents.Web.Services.DeskService.Refused(finance, Access.From(Role.Finance, null)));
+        Assert.NotNull(NordicEvents.Web.Services.DeskService.Refused(viewer, Access.From(Role.Viewer, null)));
+        Assert.NotNull(NordicEvents.Web.Services.DeskService.Refused(staff, Access.From(Role.Staff, new EventAccess { Areas = "{\"attendees\":\"view\"}" })));
+    }
+}

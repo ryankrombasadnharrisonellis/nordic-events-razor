@@ -1,0 +1,28 @@
+@page "/speakers/{id}"
+@model NordicEvents.Web.Pages.Speakers.EditModel
+@{
+    var s = Model.Speaker;
+    ViewData["Title"] = s?.Name ?? "Add a speaker";
+    ViewData["Subtitle"] = s is null ? "Then add them to an event on its Agenda & speakers tab" : Model.OnEvents.Count > 0 ? $"On {string.Join(", ", Model.OnEvents)}" : "Not on an event yet";
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/speakers">← Speakers</a>
+}
+<section class="card record-form">
+    @if (Model.Errors.Count > 0) { <div class="error-box" role="alert">Check the highlighted fields: @string.Join(" · ", Model.Errors.Values.Distinct())</div> }
+    <form method="post" novalidate data-record-form>
+        <input type="hidden" name="formId" value="@Model.FormId" />
+        <partial name="~/Pages/Shared/_FieldGrid.cshtml" model="new NordicEvents.Web.Records.FieldGrid(NordicEvents.Web.Pages.Speakers.EditModel.Fields, Model.Names, Model.Values, Model.Errors)" />
+        <div class="form-bar">
+            <button type="submit" class="btn">@(s is null ? "Add speaker" : "Save changes")</button>
+            <a class="btn-ghost" href="/speakers">Cancel</a>
+        </div>
+    </form>
+    @if (s is not null)
+    {
+        <form method="post" action="/speakers/@s.Id?handler=Delete" asp-antiforgery="true" class="delete-bar">
+            <button type="submit" class="btn-ghost danger-text" data-confirm="Remove this speaker from the directory?">Remove speaker</button>
+            @if (Model.OnEvents.Count > 0) { <span class="muted small">On an event: take them off it first.</span> }
+        </form>
+    }
+</section>

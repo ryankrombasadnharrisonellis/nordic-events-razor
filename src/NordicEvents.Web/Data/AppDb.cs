@@ -49,6 +49,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<AssetMovement> AssetMovements => Set<AssetMovement>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<DesignJob> DesignJobs => Set<DesignJob>();
+    public DbSet<DeskScan> DeskScans => Set<DeskScan>();
+    public DbSet<SessionAttendance> SessionAttendance => Set<SessionAttendance>();
 
     // One shared translator: EF Core compares options between DbContexts, and a new instance per request
     // would make it build a new internal service provider every time (it refuses after 20)
@@ -117,6 +119,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<EventStaff>().Property(x => x.Nights).HasColumnType("jsonb");
         m.Entity<Event>().Property(x => x.FxRates).HasColumnType("jsonb");
         m.Entity<EventOrder>().Property(x => x.Lines).HasColumnType("jsonb");
+        m.Entity<DeskScan>().HasKey(x => x.Ref);
+        m.Entity<DeskScan>().Property(x => x.Result).HasColumnType("jsonb");
+        m.Entity<Session>().HasMany(x => x.Attendance).WithOne().HasForeignKey(x => x.SessionId);
         m.Entity<Event>().HasOne(x => x.Report).WithOne().HasForeignKey<EventReport>(r => r.EventId);
         m.Entity<Shipment>().HasMany(x => x.Parcels).WithOne().HasForeignKey(x => x.ShipmentId);
 

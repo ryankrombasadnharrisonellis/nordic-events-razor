@@ -1,0 +1,171 @@
+@page "/events/{id}/desk"
+@model NordicEvents.Web.Pages.Events.DeskModel
+@using NordicEvents.Web.Planning
+@{
+    var e = Model.Event;
+    var tz = e.Timezone;
+    var v = e.Venue;
+    ViewData["Title"] = "Event desk";
+    ViewData["Subtitle"] = $"{e.Name} · {PlanCalculator.DayName(Model.Day!, "dddd d MMMM")}";
+    ViewData["Theme"] = EventView.Theme(e);
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/events/@e.Id?tab=attendees">← Attendee planning</a>
+    <a class="btn-ghost" href="/events/@e.Id/badges">Print badges</a>
+    @if (Model.CanAct) { <button type="button" class="btn" data-walkin-open>+ Walk-in</button> }
+}
+
+<div class="toolbar wrap desk-bar">
+    <form method="get" class="row gap">
+        <label class="row gap" for="desk-day">Day</label>
+        <select id="desk-day" name="day" data-autosubmit>
+            @foreach (var k in Model.Days) { <option value="@k" selected="@(k == Model.Day)">@PlanCalculator.DayName(k, "dddd d MMMM")@(k == Model.Today ? " (today)" : "")</option> }
+        </select>
+        <noscript><button type="submit" class="btn-ghost small">Show</button></noscript>
+    </form>
+    <div class="seg" role="group" aria-label="What the desk is doing">
+        <button type="button" class="active" aria-pressed="true" data-mode="arrivals">Arrivals</button>
+        <button type="button" aria-pressed="false" data-mode="session">Session attendance</button>
+    </div>
+    <label class="row gap" data-session-pick hidden>Session
+        <select data-session-select></select>
+    </label>
+    <span class="desk-status online" role="status" data-net>Online</span>
+    <a class="btn-ghost small" href="?day=@Model.Day">Refresh lists</a>
+</div>
+
+<noscript><p class="error-box">The Event desk needs JavaScript (it saves scans on this device when the connection drops). Use the Attendees tab to check people in without it.</p></noscript>
+
+<div class="grid-2 wide-left">
+    <div class="col-stack">
+        <section class="card">
+            <div class="card-head"><h3 data-scan-title>Check in</h3></div>
+            @if (Model.CanAct)
+            {
+                <form class="scan-form" data-scan-form>
+                    <input type="search" class="search grow scan-input" data-scan-input autofocus autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
+                           aria-label="Scan a badge, type the badge code or a name" placeholder="Scan a badge, or type a code or name" />
+                    <button type="submit" class="btn" data-scan-button>Check in</button>
+                    <button type="button" class="btn-ghost" aria-pressed="false" data-camera-toggle>Use camera</button>
+                </form>
+                <div class="camera-box" data-camera hidden>
+                    <video playsinline muted data-camera-video></video>
+                    <p class="muted small" data-camera-note>Point the camera at a badge's QR code.</p>
+                </div>
+            }
+            else
+            {
+                <input type="search" class="search grow" data-scan-input aria-label="Find a delegate" placeholder="Name, email, clinic or order number" />
+                <p class="muted small">You can look people up here; checking in needs the event team's rights.</p>
+            }
+            <p class="desk-result" role="status" data-result hidden></p>
+            <p class="muted small" data-session-info hidden></p>
+        </section>
+
+        <section class="card" data-queue-card hidden>
+            <div class="card-head"><h3 data-queue-title>On this device</h3><button type="button" class="btn-ghost small" data-queue-flush>Send now</button></div>
+            <ul class="list" data-queue-list></ul>
+        </section>
+
+        <section class="card">
+            <div class="card-head"><h3 data-list-title>Arrivals</h3></div>
+            <div class="seg" role="group" aria-label="Arrival status" data-arrival-views>
+                <button type="button" class="active" aria-pressed="true" data-view="expected">Expected <span class="muted" data-count="expected"></span></button>
+                <button type="button" aria-pressed="false" data-view="arrived">Checked in <span class="muted" data-count="arrived"></span></button>
+                <button type="button" aria-pressed="false" data-view="all">Everyone <span class="muted" data-count="all"></span></button>
+            </div>
+            <ul class="list" data-people></ul>
+            <p class="muted small" data-people-note></p>
+        </section>
+    </div>
+
+    <div class="col-stack">
+        @if (Model.Rights.Sees("agenda"))
+        {
+            <section class="card">
+                <div class="card-head"><h3>Run of show</h3><a class="small" href="/events/@e.Id?tab=agenda">Full agenda →</a></div>
+                <p class="muted small">Times in @Tz.City(tz) time</p>
+                <ul class="list">
+                    @foreach (var s in Model.DaySessions)
+                    {
+                        <li><div><strong>@s.Title</strong><div class="muted small">@string.Join(" · ", new[] { s.Room }.Concat(s.Speakers.Select(x => x.Speaker?.Name)).Where(x => !string.IsNullOrEmpty(x)))</div>
+                            @if (s.Attendance.Count > 0) { <div class="muted small">@s.Attendance.Count scanned in@(s.CpdPoints is { } cpd ? $" · {cpd:0.#} CPD" : "")</div> }</div>
+                            <span class="small nowrap">@(s.TimeLabel ?? $"{Tz.Time(s.StartsAt, tz)}–{Tz.Time(s.EndsAt, tz)}")</span></li>
+                    }
+                </ul>
+                @if (Model.DaySessions.Count == 0) { <p class="muted">Nothing is scheduled for this day.</p> }
+            </section>
+        }
+        <section class="card">
+            <div class="card-head"><h3>Venue & contacts</h3></div>
+            @if (v is not null)
+            {
+                var mapQuery = v.Lat is not null && v.Lng is not null ? $"{v.Lat},{v.Lng}" : $"{v.Name} {v.Address} {v.City}";
+                <dl class="dl">
+                    <dt>Venue</dt><dd>@v.Name@(v.Address is null ? "" : $", {v.Address}"), @v.City@(v.Postcode is null ? "" : $" {v.Postcode}") · <a href="https://www.google.com/maps/search/?api=1&query=@Uri.EscapeDataString(mapQuery)" target="_blank" rel="noreferrer">Map</a></dd>
+                    @if (e.VenueRooms is not null) { <dt>Rooms</dt><dd>@e.VenueRooms</dd> }
+                    @if (v.ContactName is not null) { <dt>Venue contact</dt><dd>@v.ContactName</dd> }
+                    @if (v.ContactPhone is not null) { <dt>Phone</dt><dd><a href="tel:@v.ContactPhone.Replace(" ", "")">@v.ContactPhone</a></dd> }
+                    @if (v.ContactEmail is not null) { <dt>Email</dt><dd><a href="mailto:@v.ContactEmail">@v.ContactEmail</a></dd> }
+                    @if (v.WifiInfo is not null) { <dt>Wi-fi</dt><dd>@v.WifiInfo</dd> }
+                    @if (v.LoadingInfo is not null) { <dt>Loading</dt><dd>@v.LoadingInfo</dd> }
+                    @if (e.HotelCheckInTime is not null) { <dt>Hotel check-in</dt><dd>From @e.HotelCheckInTime@(e.HotelCheckOutTime is null ? "" : $" · out by {e.HotelCheckOutTime}")</dd> }
+                    @if (e.Owner is not null) { <dt>Event lead</dt><dd>@e.Owner.Name</dd> }
+                    @if (v.Notes is not null) { <dt>Notes</dt><dd>@v.Notes</dd> }
+                </dl>
+                @if (v.ContactName is null && v.ContactPhone is null) { <p class="muted small">No venue contact saved yet.</p> }
+            }
+            else { <p class="muted">@(e.IsVirtual ? "Online event - no venue." : "No venue picked yet.")</p> }
+        </section>
+        @if (Model.Rights.Sees("staff"))
+        {
+            <section class="card">
+                <div class="card-head"><h3>Team arriving · @Model.Arriving.Count</h3></div>
+                <p class="muted small">Arrival times in @Tz.City(tz) time</p>
+                <ul class="list">
+                    @foreach (var (l, name) in Model.Arriving)
+                    {
+                        <li><div><strong>@name</strong><div class="muted small">@string.Join(" · ", new[] { l.FromLocation is { Length: > 0 } f ? $"from {f}" : null, l.Carrier, l.ServiceNo }.Where(x => !string.IsNullOrEmpty(x)))</div></div><span class="small nowrap">@Tz.Time(l.ArriveAt, tz)</span></li>
+                    }
+                </ul>
+                @if (Model.Arriving.Count == 0) { <p class="muted">No team travel arrives this day.</p> }
+            </section>
+        }
+        @if (Model.Meals.Count > 0)
+        {
+            <section class="card">
+                <div class="card-head"><h3>Food this day</h3></div>
+                <ul class="list">@foreach (var c in Model.Meals) { <li><div><strong>@Fmt.Label(c.MealType)</strong><div class="muted small">@string.Join(" · ", new[] { c.Supplier?.Name, $"{c.Headcount} people" }.Where(x => !string.IsNullOrEmpty(x)))</div></div></li> }</ul>
+            </section>
+        }
+    </div>
+</div>
+
+@if (Model.CanAct)
+{
+    <dialog class="walkin-dialog" data-walkin>
+        <form method="dialog" data-walkin-form class="form-grid">
+            <h3 class="wide">Walk-in at the desk</h3>
+            <p class="muted small wide">Registers them and checks them in straight away. Saved on this device first, so it works offline too.</p>
+            <label class="field"><span class="field-label">First name<span class="req" aria-hidden="true"> *</span></span><input name="firstName" required maxlength="80" /></label>
+            <label class="field"><span class="field-label">Last name<span class="req" aria-hidden="true"> *</span></span><input name="lastName" required maxlength="80" /></label>
+            <label class="field"><span class="field-label">Email</span><input name="email" type="email" maxlength="200" /></label>
+            <label class="field"><span class="field-label">Phone</span><input name="phone" maxlength="40" /></label>
+            <label class="field"><span class="field-label">Clinic / practice</span><input name="organisation" maxlength="200" /></label>
+            <label class="field"><span class="field-label">Practitioner type</span><input name="practitionerType" maxlength="80" list="pt-list" /><datalist id="pt-list">@foreach (var p in NordicEvents.Web.Records.Kinds.PractitionerTypes) { <option value="@p"></option> }</datalist></label>
+            <label class="field"><span class="field-label">Payment</span><select name="payment"><option value="PAID">Paid</option><option value="PENDING">Pending</option><option value="FOC">Foc</option></select></label>
+            @if (Model.Rights.Money) { <label class="field"><span class="field-label">Paid incl. VAT (@e.Currency)</span><input name="total" type="number" min="0" step="0.01" /><span class="field-hint">MobilePay / card at the desk</span></label> }
+            <label class="field"><span class="field-label">Dietary needs</span><input name="dietary" maxlength="200" /></label>
+            <label class="check field"><input type="checkbox" name="marketingConsent" value="true" /> Happy to hear from us</label>
+            <p class="error-box wide" data-walkin-error hidden></p>
+            <div class="wide form-bar"><button type="submit" class="btn" value="save">Check in</button><button type="button" class="btn-ghost" data-walkin-close>Cancel</button></div>
+        </form>
+    </dialog>
+}
+
+<script type="application/json" id="desk-data">@Html.Raw(Model.DataJson)</script>
+<input type="hidden" id="desk-token" value="@Model.Token" />
+@section Scripts {
+    <script src="~/lib/jsQR.js" asp-append-version="true"></script>
+    <script src="~/js/desk.js" asp-append-version="true"></script>
+}

@@ -41,9 +41,11 @@ src/NordicEvents.Web/
   Security/Access.cs    per-event access (hidden / view / edit per tab, money) - same rules as server/lib/access.js
   Lib/                  Fmt (labels, dates, money), Tz (event time zones), AppPage base class, EventView
   Records/              every record inside an event: fields, role / area rules and checks (Kinds*.cs), saving (RecordService)
-  Services/             EventWriter, AccessWriter (team access), TaskService, MaterialBookings (stock by date), MaterialsService
-  Pages/                Login, Logout, Index (dashboard), Tasks, Events/Index, Events/Detail (+ Tabs/ partials),
-                        Events/Record (add / edit form), Events/Access (team access), Events/Catalogue (add materials), Status, Error
+  Services/             EventWriter, AccessWriter (team access), TaskService, MaterialBookings (stock by date), MaterialsService, DeskService
+  Pages/                Login, Logout, Index (dashboard), Tasks, Checklists, Staff, Speakers, Events/Index, Events/Detail (+ Tabs/ partials),
+                        Events/Record (add / edit form), Events/Access (team access), Events/Settings, Events/Catalogue (add materials),
+                        Events/Desk (Event desk) and Events/Badges, Status, Error
+  wwwroot/js/desk.js    the Event desk's scanning, lists and offline queue; wwwroot/lib/jsQR.js camera fallback (Apache-2.0)
   wwwroot/              css (brand tokens + app.css + razor.css), js/site.js, brand/ logos
 tests/NordicEvents.Tests/  xUnit: time zones, access, naming, money, ids, login and anti-forgery
 ```

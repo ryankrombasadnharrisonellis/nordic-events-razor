@@ -18,6 +18,7 @@ public class User
     public string? AvatarColor { get; set; }
     public string? Department { get; set; }
     public string? Dietary { get; set; }
+    public string? HomeCountry { get; set; }
     public bool Active { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
@@ -247,6 +248,7 @@ public class Session
     public bool IsPublic { get; set; } = true;
     public string? Notes { get; set; }
     public List<SessionSpeaker> Speakers { get; set; } = [];
+    public List<SessionAttendance> Attendance { get; set; } = [];
 }
 
 public class SessionSpeaker
@@ -264,6 +266,12 @@ public class Speaker
     public string? Title { get; set; }
     public string? Organisation { get; set; }
     public string? Email { get; set; }
+    public string? Phone { get; set; }
+    public string? Bio { get; set; }
+    public string? Topics { get; set; }
+    public string? Linkedin { get; set; }
+    public string? PhotoUrl { get; set; }
+    public bool IsInternal { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
@@ -678,4 +686,28 @@ public class DesignJob
     public string? RequestedById { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// One desk action, by the reference the device made: the first time it's done and the answer saved;
+// the same reference again (a retry, the offline queue resending) gets the saved answer and changes nothing
+public class DeskScan
+{
+    public string Ref { get; set; } = "";
+    public string EventId { get; set; } = "";
+    public string Kind { get; set; } = ""; // checkin | session | walkin
+    public string? AttendeeId { get; set; }
+    [JsonConverter(typeof(RawJson))] public string Result { get; set; } = "{}"; // jsonb
+    public string? UserId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// Who was in which session (scanned at the door): gives the CPD points, separate from arriving at the event
+public class SessionAttendance
+{
+    public string Id { get; set; } = Ids.New();
+    public string SessionId { get; set; } = "";
+    public string AttendeeId { get; set; } = "";
+    public DateTime ScannedAt { get; set; }
+    public string? ScannedBy { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
