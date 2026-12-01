@@ -1,0 +1,17 @@
+# Nordic Events (Razor Pages) - container for Railway. Railway sets PORT; DATABASE_URL comes from its Postgres service.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY NordicEvents.slnx ./
+COPY src/NordicEvents.Web/NordicEvents.Web.csproj src/NordicEvents.Web/
+COPY tests/NordicEvents.Tests/NordicEvents.Tests.csproj tests/NordicEvents.Tests/
+RUN dotnet restore NordicEvents.slnx
+COPY . .
+RUN dotnet test tests/NordicEvents.Tests -c Release --no-restore \
+ && dotnet publish src/NordicEvents.Web -c Release --no-restore -o /app
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=build /app .
+ENV ASPNETCORE_ENVIRONMENT=Production DOTNET_CLI_TELEMETRY_OPTOUT=1
+EXPOSE 8080
+CMD ["sh", "-c", "ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8080} exec dotnet NordicEvents.Web.dll"]
