@@ -31,8 +31,8 @@ a.hero-tile { text-decoration: none; }
 .swatch-pick:has(input:checked) .swatch { box-shadow: 0 0 0 2px var(--c-primary); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .form-bar { display: flex; gap: var(--space-2); align-items: center; padding: var(--space-3) 0 var(--space-6); }
-.status-form { display: inline-flex; gap: var(--space-2); align-items: center; }
-.status-form select { min-width: 0; }
+.status-form { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; max-width: 100%; }
+.status-form select { min-width: 0; max-width: 100%; flex: 1 1 160px; }
 @media (max-width: 760px) { .event-form .form-grid { grid-template-columns: 1fr; } }
 /* Team access */
 .access-presets { margin: var(--space-3) 0 0; padding-left: var(--space-4); display: grid; gap: 2px; }
@@ -56,3 +56,5 @@ a.hero-tile { text-decoration: none; }
 .tab-extra { margin: 0 0 var(--space-4); padding: var(--space-3); background: var(--c-surface-2); border-radius: var(--radius-sm); }
 .tab-extra > summary { cursor: pointer; font-family: var(--font-head); font-weight: 600; font-size: var(--fs-sm); color: var(--c-primary); }
 .tab-extra[open] > summary { margin-bottom: var(--space-3); }
+.check-chip { position: relative; }
+@media (max-width: 760px) { .record-form .form-grid, .tab-extra .form-grid { grid-template-columns: 1fr; } }

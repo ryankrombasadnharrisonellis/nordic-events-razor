@@ -1,0 +1,153 @@
+@page "/tasks"
+@model NordicEvents.Web.Pages.Tasks.IndexModel
+@using TaskStatus = NordicEvents.Web.Data.TaskStatus
+@{
+    ViewData["Title"] = "Tasks";
+    ViewData["Subtitle"] = Model.Manager ? "Every task on every event. Pick an owner to delegate - they see it under My tasks." : "The tasks given to you, and everything else on the events you work on.";
+    var back = Model.Link();
+    var view = Model.CurrentView;
+    var filtered = !string.IsNullOrEmpty(Model.EventId) || !string.IsNullOrEmpty(Model.Owner) || !string.IsNullOrEmpty(Model.Area) || !string.IsNullOrEmpty(Model.Q);
+}
+@section HeroActions {
+    @if (Model.AddTo.Count > 0)
+    {
+        <form method="get" class="status-form">
+            <input type="hidden" name="handler" value="New" />
+            <input type="hidden" name="back" value="@back" />
+            <label class="sr-only" for="add-to">Event for the new task</label>
+            <select id="add-to" name="addTo" required>
+                <option value="">Add a task to…</option>
+                @foreach (var e in Model.AddTo) { <option value="@e.Id" selected="@(e.Id == Model.EventId)">@e.Name · @Fmt.DayMonth(e.StartDate)</option> }
+            </select>
+            <button type="submit" class="btn">+ Add task</button>
+        </form>
+    }
+}
+@section HeroExtra {
+    <div class="hero-tiles">
+        <a class="hero-tile" href="@Model.Link("mine")"><b>@Model.Counts["mine"]</b><small>my open tasks</small></a>
+        <a class="hero-tile@(Model.Counts["overdue"] > 0 ? " neg" : "")" href="@Model.Link("overdue")"><b>@Model.Counts["overdue"]</b><small>overdue</small></a>
+        <a class="hero-tile" href="@Model.Link("week")"><b>@Model.Counts["week"]</b><small>due in the next 7 days</small></a>
+        <a class="hero-tile" href="@Model.Link("noowner")"><b>@Model.Counts["noowner"]</b><small>without an owner</small></a>
+    </div>
+}
+
+<form method="get" class="toolbar" role="search">
+    <input type="hidden" name="view" value="@view" />
+    <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search tasks, events or people…" aria-label="Search tasks" />
+    <select name="event" aria-label="Event">
+        <option value="">All events</option>
+        @foreach (var e in Model.Events) { <option value="@e.Id" selected="@(e.Id == Model.EventId)">@e.Name</option> }
+    </select>
+    <select name="owner" aria-label="Owner">
+        <option value="">Any owner</option>
+        @foreach (var u in Model.People) { <option value="@u.Id" selected="@(u.Id == Model.Owner)">@u.Name</option> }
+        <option value="none" selected="@(Model.Owner == "none")">No owner</option>
+    </select>
+    <select name="area" aria-label="Area">
+        <option value="">All areas</option>
+        @foreach (var a in Model.Areas) { <option selected="@(a == Model.Area)">@a</option> }
+    </select>
+    <button type="submit" class="btn-ghost small">Filter</button>
+    @if (filtered) { <a class="btn-ghost small" href="/tasks?view=@view">Clear filters</a> }
+</form>
+<nav class="seg task-views" aria-label="Which tasks">
+    @foreach (var (key, text) in NordicEvents.Web.Pages.Tasks.IndexModel.Views)
+    {
+        <a href="@Model.Link(key)" class="@(view == key ? "active" : "")" aria-current="@(view == key ? "page" : null)">@text <span class="muted">@Model.Counts[key]</span></a>
+    }
+</nav>
+
+@if (Model.Assignable)
+{
+    <form method="post" asp-page-handler="Assign" id="bulk" class="bulk-bar" aria-label="Delegate the ticked tasks">
+        <input type="hidden" name="back" value="@back" />
+        <strong data-picked-count>Tick tasks to delegate them</strong>
+        <label class="sr-only" for="bulk-mode">How</label>
+        <select id="bulk-mode" name="mode">
+            <option value="add">Add as an owner</option>
+            <option value="replace">Make the only owner</option>
+            <option value="remove">Take off as owner</option>
+        </select>
+        <label class="sr-only" for="bulk-person">Person</label>
+        <select id="bulk-person" name="person" required>
+            <option value="">Choose a person…</option>
+            @foreach (var u in Model.People.Where(u => u.Role != Role.Viewer)) { <option value="@u.Id">@u.Name</option> }
+            <option value="none">Nobody (remove all owners)</option>
+        </select>
+        <button type="submit" class="btn small">Apply to ticked tasks</button>
+    </form>
+}
+
+<section class="card task-table-card">
+    @if (Model.Shown.Count == 0)
+    {
+        <p class="muted center task-empty">@(view == "mine" ? "Nothing is assigned to you here. " : "No tasks match. ")@if (filtered) { <a href="/tasks?view=@view">Clear filters</a> }</p>
+    }
+    else
+    {
+        <div class="table-wrap" role="region" aria-label="Tasks" tabindex="0">
+            <table class="table task-table">
+                <thead>
+                    <tr>
+                        @if (Model.Assignable) { <th class="col-pick"><input type="checkbox" data-pick-all aria-label="Tick every task you can delegate" /></th> }
+                        <th class="col-done">Done</th>
+                        <th>Task</th>
+                        <th>Event</th>
+                        <th>Due</th>
+                        <th>Owner</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Shown)
+                    {
+                        var t = r.Task;
+                        var isDone = t.Status == TaskStatus.Done;
+                        <tr id="t-@t.Id" class="@(isDone ? "row-done" : "")">
+                            @if (Model.Assignable)
+                            {
+                                <td class="col-pick">@if (r.CanAssign) { <input type="checkbox" name="taskIds" value="@t.Id" form="bulk" data-pick aria-label="Tick @t.Title" /> }</td>
+                            }
+                            <td class="col-done">
+                                @if (r.CanTick)
+                                {
+                                    <form method="post" asp-page-handler="Tick" class="inline-form">
+                                        <input type="hidden" name="taskId" value="@t.Id" />
+                                        <input type="hidden" name="done" value="@((!isDone).ToString().ToLowerInvariant())" />
+                                        <input type="hidden" name="back" value="@back" />
+                                        <button type="submit" class="tick-btn" aria-label="@(isDone ? "Open again" : "Mark done"): @t.Title" title="@(isDone ? "Mark not done" : "Mark done")">@(isDone ? "☑" : "☐")</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="tick-btn" title="Only the owner or the event's admin can tick this off" aria-label="@(isDone ? "Done" : "Not done")">@(isDone ? "☑" : "☐")</span>
+                                }
+                            </td>
+                            <td>
+                                @if (r.CanOpen)
+                                {
+                                    <a class="strong task-title" href="/events/@t.EventId/records/tasks/@t.Id?back=@Uri.EscapeDataString(back)">@t.Title</a>
+                                }
+                                else
+                                {
+                                    <span class="strong">@t.Title</span>
+                                }
+                                <div class="muted small">@string.Join(" · ", new[] { t.Category, Fmt.Label(t.Phase) }.Where(s => !string.IsNullOrEmpty(s)))@if (t.Priority is Priority.Urgent or Priority.High && !isDone) { <text> · </text><span class="badge @Fmt.Tone(t.Priority)">@Fmt.Label(t.Priority)</span> }</div>
+                            </td>
+                            <td><a href="/events/@t.EventId?tab=tasks">@t.Event.Name</a><div class="muted small">@Fmt.DayMonth(t.Event.StartDate)</div></td>
+                            <td>@if (t.DueDate is { } due) { <span class="badge @(NordicEvents.Web.Pages.Tasks.IndexModel.Overdue(t) ? "red" : "grey")">@Fmt.DayMonth(due)</span> } else { <span class="muted small">No date</span> }</td>
+                            <td class="col-owner"><span class="row gap"><partial name="_Owners" model="(t.Owners, Model.Me.Id, 24)" />@if (t.Owners.Count == 1) { <span>@(t.Owners[0].UserId == Model.Me.Id ? "You" : t.Owners[0].User.Name)</span> }</span></td>
+                            <td><span class="badge @Fmt.Tone(t.Status)">@Fmt.Label(t.Status)</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+<p class="muted small">@Model.Shown.Count of @Model.All.Count tasks shown. New events start with their checklist's tasks; an event's Tasks tab can add a checklist later.</p>
+
+@section Scripts {
+    <script src="~/js/tasks.js" asp-append-version="true"></script>
+}

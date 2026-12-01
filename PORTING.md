@@ -33,7 +33,8 @@ same database (see "How parity is checked").
 | Calc engine (`server/lib/calc/plan.js`) | ✅ 1 Dec | `Planning/PlanCalculator.cs`. Every field matches Node for 7 demo events (`PlanParityTests`, fixtures from `tools/parity/plan-fixtures.mjs`), plus a control test that a changed input is caught |
 | Event page: Budget | ✅ 1 Dec | Summary, revenue, result, busiest day, venue check, cost lines by group, add / edit / remove cost lines (qty × unit price, VAT %, Approved / Paid for Finance only). Hidden without money access |
 | Create / edit event, status | ✅ 1 Dec | `/events/new`, `/events/{id}/edit`: the wizard's four sections on one form; same validation messages, local times, new venue, lead brand, card colour (from the brand tokens), starting tasks from the checklist (late steps due today with a note), event lead on the guest list, open tasks move with the start. Status picker on the event page. Moving dates (or reopening) an event with catalogue stock booked is refused until the stock check is ported. Team access on create ✅. Checklist editing: next |
-| Tasks page, Staff, Speakers | ⏳ | |
+| Tasks page | ✅ 1 Dec | `/tasks`: every task you may see, views with counts (My tasks, All open, Coming up, Overdue, Due in 7 days, No owner, Done), search, event / owner / area filters, tick, delegate ticked tasks (add / only owner / take off / nobody), add a task to an event and come back. Counts and tick / delegate rights match Node's `/tasks` for 7 logins (`tools/parity/tasks.cjs`) |
+| Staff, Speakers | ⏳ | |
 | Event tabs: Staff & travel, Agenda & speakers, Food, Event materials, Budget, Pricing & orders, Post-event, Files & notes | ⏳ | |
 | Event desk (Phase 2 in the Node app) | ⏳ | Same endpoint rules: device refs, earliest time wins, separate session attendance |
 | Catalogue & warehouse, Box tracker, Shipping, Design requests | ⏳ | |
