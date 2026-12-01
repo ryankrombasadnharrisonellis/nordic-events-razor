@@ -1,0 +1,32 @@
+@page "/events/{id}/settings"
+@model NordicEvents.Web.Pages.Events.SettingsModel
+@{
+    var e = Model.Event;
+    ViewData["Title"] = Model.FinanceOnly ? "VAT & exchange rates" : "Event settings";
+    ViewData["Subtitle"] = $"{e.Name} · the numbers the budget, hotels, packages and stock are worked out from";
+    ViewData["Theme"] = EventView.Theme(e);
+}
+@section HeroActions {
+    <a class="btn-ghost" href="@Model.ReturnUrl">← Back</a>
+}
+<section class="card record-form">
+    @if (Model.Errors.Count > 0)
+    {
+        <div class="error-box" role="alert">Check the highlighted fields: @string.Join(" · ", Model.Errors.Values.Distinct())</div>
+    }
+    @if (Model.FinanceOnly)
+    {
+        <p class="notice">Finance can change the rates and VAT settings - ask an event manager for the rest.</p>
+    }
+    <form method="post" novalidate data-record-form>
+        <input type="hidden" name="back" value="@Model.Back" />
+        <partial name="~/Pages/Shared/_FieldGrid.cshtml" model="new NordicEvents.Web.Records.FieldGrid(Model.Fields, Model.EditableNames, Model.Values, Model.Errors)" />
+        <div class="form-bar">
+            <button type="submit" class="btn">Save settings</button>
+            <a class="btn-ghost" href="@Model.ReturnUrl">Cancel</a>
+        </div>
+    </form>
+</section>
+@section Scripts {
+    <script src="~/js/record-form.js" asp-append-version="true"></script>
+}

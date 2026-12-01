@@ -50,6 +50,16 @@
     var number = e.Kit.OrderBy(k => order.IndexOf(SectionOf(k))).ThenBy(k => k.SortOrder).Select((k, i) => (k.Id, i + 1)).ToDictionary(x => x.Id, x => x.Item2);
     var shortCount = live.Count(k => Model.Clashes.GetValueOrDefault(k.Id)?.Short == true);
     string Link(string s) => $"?tab=kit&view=list&show={s}{(zone.Length > 0 ? "&zone=" + Uri.EscapeDataString(zone) : "")}";
+    <section class="card materials-head">
+        <div class="card-head"><h3>Shipping & delivery</h3>@if (Model.CanEditDetails) { <a class="btn-ghost small" href="@Model.SettingsLink">Edit</a> }</div>
+        <dl class="dl">
+            <dt>Deliver to</dt><dd>@if (e.DeliveryAddress is null) { <span class="muted">Not set</span> } else { @e.DeliveryAddress }</dd>
+            <dt>Contact</dt><dd>@(e.DeliveryContact ?? "-")</dd>
+            <dt>When</dt><dd>@(e.DeliveryInstructions ?? "-")</dd>
+            <dt>Courier</dt><dd>@(e.Courier ?? "-")</dd>
+            <dt>Who packs</dt><dd>@(e.PackedBy ?? "-")</dd>
+        </dl>
+    </section>
     <section class="card">
         <div class="card-head"><h3>Event materials · @e.Kit.Count items</h3>
             <span class="row gap wrap">
@@ -60,7 +70,7 @@
         <p class="muted small">Plan the quantity, pick where each item is now and how many we have - the list shows what to print or order and what has to be shipped or brought. Costs go into the budget.</p>
         <div class="glance">
             @if (Model.Rights.Money) { <a class="glance-item" href="@Link("all")"><span class="stat-label">Total cost</span><span class="stat-value">@Fmt.Money(live.Sum(k => k.Cost ?? 0), cur)</span><span class="meaning">Incl. VAT, not counting "not needed"</span></a> }
-            <a class="glance-item @(live.Any(filters[2].Test) ? "" : "ok")" href="@Link("ship")"><span class="stat-label">To ship from the UK</span><span class="stat-value">@live.Count(filters[2].Test)</span><span class="meaning">Book a courier</span></a>
+            <a class="glance-item @(live.Any(filters[2].Test) ? "" : "ok")" href="@Link("ship")"><span class="stat-label">To ship from the UK</span><span class="stat-value">@live.Count(filters[2].Test)</span><span class="meaning">@(e.Courier is null ? "Book a courier" : $"With {e.Courier}")</span></a>
             <a class="glance-item @(live.Any(filters[1].Test) ? "warn" : "ok")" href="@Link("order")"><span class="stat-label">To print / order</span><span class="stat-value">@live.Count(filters[1].Test)</span><span class="meaning">We have fewer than needed</span></a>
             <a class="glance-item @(live.Any(filters[3].Test) ? "warn" : "ok")" href="@Link("nowhere")"><span class="stat-label">No location yet</span><span class="stat-value">@live.Count(filters[3].Test)</span><span class="meaning">Find out where these are</span></a>
             <a class="glance-item @(shortCount > 0 ? "warn" : Model.Clashes.Count > 0 ? "" : "ok")" href="@Link("clashes")"><span class="stat-label">Booked by another event</span><span class="stat-value">@live.Count(filters[4].Test)</span><span class="meaning">@(shortCount > 0 ? $"{shortCount} short for these dates" : Model.Clashes.Count > 0 ? "Enough for everyone" : "No clashes")</span></a>
@@ -232,7 +242,7 @@ else if (view == "stock")
                     @if (Model.CanAdd("stock-lines")) { <a class="btn small" href="@Model.AddLink("stock-lines")">+ Add product</a> }
                 </span>
             </div>
-            <p class="small">Event discount <strong>@Math.Round((e.StockDiscount ?? 0) * 100, 2)%</strong> · VAT on stock <strong>@Math.Round((e.StockVatRate ?? e.VatRate) * 100, 2)%</strong></p>
+            <p class="small">Event discount <strong>@Math.Round((e.StockDiscount ?? 0) * 100, 2)%</strong> · VAT on stock <strong>@Math.Round((e.StockVatRate ?? e.VatRate) * 100, 2)%</strong>@if (e.StockCountDate is not null) { <text> · stock counted @Fmt.Date(e.StockCountDate)</text> }@if (e.StockPreviousEvent is not null) { <text> · coming back from @e.StockPreviousEvent</text> }@if (Model.CanEditDetails) { <text> · </text><a href="@Model.SettingsLink">Change</a> }</p>
             <div class="table-wrap dense">
                 <table>
                     <thead><tr><th>Product</th><th>Bin</th><th class="num">In bin</th><th class="num">Back from last event</th><th class="num">Ship</th><th class="num calc">At event</th><th class="num">Price excl. VAT</th><th class="num calc">Incl. VAT</th><th class="num calc">Event price</th><th>Status</th></tr></thead>

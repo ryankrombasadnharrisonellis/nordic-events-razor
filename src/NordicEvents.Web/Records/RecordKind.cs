@@ -153,3 +153,6 @@ public static class Values
     // Date-only fields are saved at midday UTC, so the calendar day reads the same everywhere
     public static DateTime Midday(DateTime day) => DateTime.SpecifyKind(day.Date.AddHours(12), DateTimeKind.Utc);
 }
+
+// What the shared field grid (Pages/Shared/_FieldGrid.cshtml) draws: the fields, which can be changed, their values and errors
+public sealed record FieldGrid(IReadOnlyList<Field> Fields, IReadOnlySet<string> EditableNames, IReadOnlyDictionary<string, string[]> Values, IReadOnlyDictionary<string, string> Errors);

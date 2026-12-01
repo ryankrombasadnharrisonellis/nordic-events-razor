@@ -7,8 +7,6 @@
     ViewData["Title"] = Model.Creating ? k.Title : k.EditTitle?.Invoke(Model.Ctx.Row!) ?? $"Edit {k.Noun}";
     ViewData["Subtitle"] = string.Join(" · ", new[] { k.Subtitle?.Invoke(Model.Ctx), e.Name }.Where(s => !string.IsNullOrEmpty(s)));
     ViewData["Theme"] = EventView.Theme(e);
-    string[] V(string name) => Model.Values.GetValueOrDefault(name) ?? [];
-    string? One(string name) => V(name).FirstOrDefault();
     var readOnly = Model.EditableNames.Count == 0;
 }
 @section HeroActions {
@@ -31,107 +29,7 @@
     <form method="post" asp-page-handler="Save" novalidate data-record-form>
         <input type="hidden" name="formId" value="@Model.FormId" />
         <input type="hidden" name="back" value="@Model.Back" />
-        <div class="form-grid">
-            @foreach (var f in Model.Fields)
-            {
-                if (f.Type == FieldType.Heading)
-                {
-                    <h4 class="form-heading">@f.Label</h4>
-                    continue;
-                }
-                var editable = Model.EditableNames.Contains(f.Name);
-                var err = Model.Errors.GetValueOrDefault(f.Name);
-                var id = "f-" + f.Name;
-                var wide = f.Wide || f.Type is FieldType.Textarea or FieldType.DayMap or FieldType.Multi;
-                var cls = $"field{(wide ? " wide" : "")}{(err is null ? "" : " has-error")}";
-                var show = f.Show is null ? null : f.Show.Field;
-                var showValues = f.Show is null ? null : string.Join("|", f.Show.Values);
-                var showNot = f.Show?.Not == true ? "1" : null;
-                var hint = editable ? f.Hint : f.DisabledHint ?? f.Hint;
-                <div class="@cls" data-show-field="@show" data-show-values="@showValues" data-show-not="@showNot">
-                    @switch (f.Type)
-                    {
-                        case FieldType.Bool:
-                            <span class="field-label">@f.Label</span>
-                            <label class="check"><input type="checkbox" id="@id" name="@f.Name" value="true" checked="@(One(f.Name) == "true")" disabled="@(!editable)" /> @(f.CheckLabel ?? f.Label)</label>
-                            break;
-                        case FieldType.Multi:
-                            var picked = V(f.Name).ToHashSet();
-                            var opts = f.Choices().ToList();
-                            <span class="field-label" id="@id-label">@f.Label</span>
-                            @if (opts.Count == 0)
-                            {
-                                <span class="muted small">@(f.Empty ?? "Nothing to pick yet")</span>
-                            }
-                            <div class="choice-chips" role="group" aria-labelledby="@id-label">
-                                @foreach (var o in opts)
-                                {
-                                    <label class="choice-chip check-chip"><input type="checkbox" name="@f.Name" value="@o.Value" checked="@picked.Contains(o.Value)" disabled="@(!editable)" /> @o.Label</label>
-                                }
-                            </div>
-                            break;
-                        case FieldType.DayMap:
-                            var map = V(f.Name).Select(p => p.Split('=', 2)).Where(p => p.Length == 2).ToDictionary(p => p[0], p => p[1]);
-                            <span class="field-label" id="@id-label">@f.Label</span>
-                            <div class="day-grid" role="group" aria-labelledby="@id-label">
-                                @foreach (var day in f.DayKeys ?? [])
-                                {
-                                    var cur = map.GetValueOrDefault(day, f.DayDefault);
-                                    <label class="day-cell"><span>@NordicEvents.Web.Planning.PlanCalculator.DayName(day)</span>
-                                        <select name="@f.Name" disabled="@(!editable)">
-                                            @foreach (var o in Field.YesNoTbc) { <option value="@day=@o.Value" selected="@(cur == o.Value)">@o.Label</option> }
-                                        </select>
-                                    </label>
-                                }
-                            </div>
-                            break;
-                        default:
-                            <label class="field-label" for="@id">@f.Label@if (f.Required) { <span class="req" aria-hidden="true"> *</span> }</label>
-                            @if (f.Options is not null || f.EnumType is not null)
-                            {
-                                var cur = One(f.Name) ?? "";
-                                var choices = f.Choices().ToList();
-                                <select id="@id" name="@f.Name" disabled="@(!editable)">
-                                    @if (!f.NoEmpty) { <option value="">@(f.Placeholder ?? "Choose…")</option> }
-                                    @foreach (var g in choices.GroupBy(o => o.Group))
-                                    {
-                                        if (g.Key is null)
-                                        {
-                                            foreach (var o in g) { <option value="@o.Value" selected="@(cur == o.Value)" disabled="@(o.Disabled && cur != o.Value)">@o.Label</option> }
-                                        }
-                                        else
-                                        {
-                                            <optgroup label="@g.Key">
-                                                @foreach (var o in g) { <option value="@o.Value" selected="@(cur == o.Value)" disabled="@(o.Disabled && cur != o.Value)">@o.Label</option> }
-                                            </optgroup>
-                                        }
-                                    }
-                                </select>
-                                @if (choices.Count == 0 && f.Empty is not null) { <span class="muted small">@f.Empty</span> }
-                            }
-                            else if (f.Type == FieldType.Textarea)
-                            {
-                                <textarea id="@id" name="@f.Name" rows="3" disabled="@(!editable)" placeholder="@f.Placeholder">@One(f.Name)</textarea>
-                            }
-                            else
-                            {
-                                var type = f.Type switch { FieldType.Int or FieldType.Float or FieldType.Money or FieldType.Pct => "number", FieldType.Date => "date", FieldType.DateTime => "datetime-local", _ => f.Name.Contains("email", StringComparison.OrdinalIgnoreCase) ? "email" : "text" };
-                                var step = f.Step ?? f.Type switch { FieldType.Money => "0.01", FieldType.Int => "1", _ => null };
-                                var min = f.Type is FieldType.Int or FieldType.Float or FieldType.Money or FieldType.Pct ? f.Min.ToString() : null;
-                                <input id="@id" name="@f.Name" type="@type" value="@One(f.Name)" step="@step" min="@min" max="@(f.Type == FieldType.Pct ? "100" : null)"
-                                       placeholder="@f.Placeholder" list="@(f.Suggestions is null ? null : id + "-list")" disabled="@(!editable)" required="@(f.Required && editable)" />
-                                @if (f.Suggestions is not null)
-                                {
-                                    <datalist id="@id-list">@foreach (var s in f.Suggestions) { <option value="@s"></option> }</datalist>
-                                }
-                            }
-                            break;
-                    }
-                    @if (err is not null) { <span class="field-error">@err</span> }
-                    else if (hint is not null) { <span class="field-hint">@hint</span> }
-                </div>
-            }
-        </div>
+        <partial name="~/Pages/Shared/_FieldGrid.cshtml" model="new NordicEvents.Web.Records.FieldGrid(Model.Fields, Model.EditableNames, Model.Values, Model.Errors)" />
         <div class="form-bar">
             @if (!readOnly)
             {

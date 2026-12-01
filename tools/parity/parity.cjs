@@ -55,6 +55,13 @@ const metric = async (page, label) => Number(await page.locator('.dashboard-metr
     // Every number opens exactly that many rows
     await page.click('.dashboard-metric:has-text("Upcoming events")');
     assert.equal(await page.locator('tbody tr').count(), want.upcoming, 'upcoming link');
+    // Open tasks / Overdue tasks open the Tasks page with that filter on, showing the same number
+    for (const [label, view] of [['Open tasks', 'open'], ['Overdue tasks', 'overdue']]) {
+      await page.goto(`${R}/`);
+      await page.click(`.dashboard-metric:has-text("${label}")`);
+      assert.match(page.url(), new RegExp(`/tasks\\?view=${view}$`), `${label} opens the Tasks page`);
+      assert.equal(Number(await page.locator('.task-views a.active .muted').innerText()), label === 'Open tasks' ? want.open : want.overdue, `${label}: same number on the Tasks page`);
+    }
     await page.goto(`${R}/?queue=overdue`);
     const shownOverdue = await page.locator('.dashboard-task-list li').count();
     assert.equal(shownOverdue, Math.min(8, want.overdue));

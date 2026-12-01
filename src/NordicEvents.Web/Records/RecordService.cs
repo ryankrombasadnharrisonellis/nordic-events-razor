@@ -223,7 +223,15 @@ public class RecordService(AppDb db)
     private static bool NotNull(PropertyInfo p) =>
         p.PropertyType.IsValueType ? Nullable.GetUnderlyingType(p.PropertyType) is null : Nullability.Create(p).WriteState == NullabilityState.NotNull;
 
-    private static void Apply(object row, Dictionary<string, object?> data)
+    // A date-only field whose calendar day didn't change keeps the time it was stored with (older rows sit at
+    // midnight, new ones at midday): an unchanged date is never counted as a change
+    public static void KeepSameDays(IEnumerable<Field> fields, object row, Dictionary<string, object?> data)
+    {
+        foreach (var f in fields.Where(f => f.Type == FieldType.Date && data.ContainsKey(f.Name)))
+            if (data[f.Name] is DateTime d && Get(row, f) is DateTime was && was.Date == d.Date) data[f.Name] = was;
+    }
+
+    public static void Apply(object row, Dictionary<string, object?> data)
     {
         foreach (var (k, v) in data)
         {
@@ -325,6 +333,7 @@ public class RecordService(AppDb db)
         {
             var save = new SaveCtx { Db = db, Event = ctx.Event, Me = ctx.Me, Data = data, Body = body, Existing = before, Row = row };
             if (kind.Prepare is not null) await kind.Prepare(save);
+            KeepSameDays(fields, row, data);
             Apply(row, data);
             var after = Snapshot(row);
             var fieldsChanged = after.Any(kv => kv.Key != "updatedAt" && !Same(kv.Value, before.GetValueOrDefault(kv.Key)));

@@ -97,6 +97,18 @@ public class Event
     public decimal? VenueQuoteRooms { get; set; }
     public decimal? StockDiscount { get; set; }
     public decimal? StockVatRate { get; set; }
+    public string? VenueBookingRef { get; set; }
+    public string? VenueBookedBy { get; set; } // the Nordic company the venue invoices
+    public DateTime? FxRatesAsOf { get; set; }
+    public string? FxRatesSource { get; set; }
+    public string? VmsProductId { get; set; } // the event's ticket product in VMS: delegates come from its orders
+    public string? DeliveryAddress { get; set; }
+    public string? DeliveryContact { get; set; }
+    public string? DeliveryInstructions { get; set; }
+    public string? Courier { get; set; }
+    public string? PackedBy { get; set; }
+    public DateTime? StockCountDate { get; set; }
+    public string? StockPreviousEvent { get; set; } // stock coming back from this event
     public string? OwnerId { get; set; }
     public string? VenueId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

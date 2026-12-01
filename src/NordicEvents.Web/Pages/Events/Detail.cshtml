@@ -30,6 +30,10 @@
     {
         <a class="btn-ghost" href="/events/@e.Id/access">Team access</a>
     }
+    @if (Model.CanOpenSettings)
+    {
+        <a class="btn-ghost" href="@Model.SettingsLink">@(Model.CanEditDetails ? "Settings" : "VAT & rates")</a>
+    }
     @if (Model.CanEditDetails)
     {
         <a class="btn" href="/events/@e.Id/edit">Edit event</a>
@@ -152,6 +156,7 @@ else if (Model.Tab == "tasks")
         {
             <details class="tab-extra">
                 <summary>Add a checklist's steps to this event</summary>
+                @if (Access.CanManageEvents(Model.Me.Role)) { <p class="small"><a href="/checklists">Change the starting tasks</a> (the checklists new events start with)</p> }
                 <form method="post" asp-page-handler="Checklist" class="form-grid">
                     <label class="field"><span class="field-label">Checklist</span>
                         <select name="templateId" required>
@@ -270,7 +275,7 @@ else if (Model.Tab == "budget")
                     <tr class="sub"><td>Tickets not converted - check currency (should be 0)</td><td class="@(b.NotConverted > 0 ? "text-red strong" : "")">@if (b.NotConverted > 0 && Model.Tabs.Any(t => t.Key == "attendees")) { <a href="@Here("attendees", "not_converted")">@b.NotConverted</a> } else { @b.NotConverted }</td></tr>
                 </tbody>
             </table>
-            <p class="muted small">Ticket VAT goes to the tax office, so revenue is counted excl. VAT. @(e.VatReclaimOn ? "VAT we can reclaim is taken off costs." : "No VAT reclaim is counted: costs are at full price.")</p>
+            <p class="muted small">@if (Model.CanOpenSettings) { <a href="@Model.SettingsLink">Change packages, VAT & exchange rates</a><text> · </text> }Ticket VAT goes to the tax office, so revenue is counted excl. VAT. @(e.VatReclaimOn ? "VAT we can reclaim is taken off costs." : "No VAT reclaim is counted: costs are at full price.")</p>
         </section>
         <div class="col-stack">
             <section class="card">

@@ -177,6 +177,30 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         catch (System.Text.Json.JsonException) { return []; }
     }
 
+    // ── Settings (packages, VAT & rates, delivery, stock): everything for those who change the details, rates for finance ──
+    public bool CanOpenSettings => CanEditDetails || (Access.CanEdit(Me.Role) && Me.Role == Role.Finance && (!Rights.Custom || Rights.Edits("budget")));
+    public string SettingsLink => $"/events/{Event.Id}/settings?back={Uri.EscapeDataString(Here)}";
+
+    // ── Agenda: mark as final (Node: agendaLocked - details rights, or agenda: edit on a custom grant) ──
+    public bool CanLockAgenda => Access.CanEdit(Me.Role) && (Rights.Full || Rights.CanEditEvent || (Rights.Custom && Rights.Edits("agenda")));
+
+    public async Task<IActionResult> OnPostAgendaLockAsync(bool locked)
+    {
+        if (!await LoadAsync()) return NotFound();
+        if (!CanLockAgenda) return StatusCode(StatusCodes.Status403Forbidden);
+        // Conditional: locking twice (or two people at once) changes it once and logs once
+        var n = locked
+            ? await Db.Events.Where(x => x.Id == Event.Id && x.AgendaLockedAt == null).ExecuteUpdateAsync(x => x.SetProperty(e => e.AgendaLockedAt, DateTime.UtcNow))
+            : await Db.Events.Where(x => x.Id == Event.Id && x.AgendaLockedAt != null).ExecuteUpdateAsync(x => x.SetProperty(e => e.AgendaLockedAt, (DateTime?)null));
+        if (n > 0)
+        {
+            Db.Activities.Add(new Activity { EventId = Event.Id, UserId = Me.Id, Action = "updated", Entity = "Event", EntityId = Event.Id, Summary = "Updated agenda lock" });
+            await Db.SaveChangesAsync();
+            Flash(locked ? "Agenda marked as final." : "Agenda unlocked.");
+        }
+        return Redirect($"/events/{Event.Id}?tab=agenda");
+    }
+
     // ── Details and status ──
     public bool CanEditDetails => Access.CanEdit(Me.Role) && (Rights.Full || Rights.CanEditEvent);
     public bool CanChangeStatus => Access.CanEdit(Me.Role) && (Rights.Full || Rights.CanChangeStatus);

@@ -1,0 +1,22 @@
+@model (string TemplateId, NordicEvents.Web.Data.ChecklistTemplateItem? Step)
+@* Add or change one step: what needs doing, when (before / during / after, how many days), area and priority *@
+@{
+    var s = Model.Step;
+    var key = s?.Id ?? "new";
+}
+<form method="post" asp-page-handler="Step" class="form-grid" data-record-form>
+    <input type="hidden" name="templateId" value="@Model.TemplateId" />
+    @if (s is not null) { <input type="hidden" name="stepId" value="@s.Id" /> } else { <input type="hidden" name="formId" value="@NordicEvents.Web.Data.Ids.New()" /> }
+    <label class="field wide"><span class="field-label">What needs doing<span class="req" aria-hidden="true"> *</span></span><input name="title" value="@s?.Title" required maxlength="200" placeholder="e.g. Book shipping for the boxes" /></label>
+    <label class="field"><span class="field-label">When</span>
+        <select name="phase">@foreach (var (phase, title) in NordicEvents.Web.Pages.Checklists.IndexModel.Phases) { <option value="@phase" selected="@((s?.Phase ?? EventPhase.PreEvent) == phase)">@title</option> }</select></label>
+    <div class="field" data-show-field="phase" data-show-values="OnSite" data-show-not="1">
+        <label class="field-label" for="days-@key">Days</label>
+        <input id="days-@key" name="days" type="number" min="0" max="730" value="@(s is null ? 14 : Math.Abs(s.DaysFromStart))" />
+        <span class="field-hint">Before the event: days before it starts. After: days after it ends.</span>
+    </div>
+    <label class="field"><span class="field-label">Area</span><input name="category" value="@s?.Category" list="areas-@key" /><datalist id="areas-@key">@foreach (var a in NordicEvents.Web.Records.Kinds.TaskAreas) { <option value="@a"></option> }</datalist></label>
+    <label class="field"><span class="field-label">Priority</span>
+        <select name="priority">@foreach (var p in Enum.GetValues<Priority>()) { <option value="@p" selected="@((s?.Priority ?? Priority.Medium) == p)">@Fmt.Label(p)</option> }</select></label>
+    <div class="wide"><button type="submit" class="btn small">@(s is null ? "Add step" : "Save step")</button></div>
+</form>

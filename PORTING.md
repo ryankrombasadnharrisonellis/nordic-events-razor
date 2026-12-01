@@ -42,7 +42,9 @@ same database (see "How parity is checked").
 | Event page: Pricing & orders | ✅ 1 Dec | Event offers (promo codes), orders taken (read-only, as in Node), stand grid and paying exhibitors; finance changes invoiced / paid / fee only |
 | Event page: Post-event | ✅ 1 Dec | Lead tiles, leads (status changed in the list, follow-up overdue), feedback with rating bars and NPS, lessons learned, venue and supplier ratings (rate another supplier) |
 | Event page: Files & notes | ✅ 1 Dec | Documents (list), team notes (a note sent twice is posted once). File upload: next (as in Node) |
-| Event settings form (packages, VAT & exchange rates, delivery, stock settings) | ⏳ | The Node "Settings" / "VAT & rates" drawer - next |
+| Event settings | ✅ 1 Dec | `/events/{id}/settings` ("Settings" on the event, "VAT & rates" for finance): venue, packages, hotels & dinner, VAT & exchange rates, VMS ticket product, delivery, stock for sale. Finance changes only the rate fields; one activity line naming what changed; unchanged dates stay as stored. The budget follows (result checked against Node after a change, `tools/parity/settings.cjs`). Agenda "Mark as final" / "Unlock" |
+| Checklists | ✅ 1 Dec | `/checklists` (from Tasks and the event's Tasks tab): the starting tasks per event type and the default list; managers add / copy / edit / delete checklists and steps (timing kept consistent with before / during / after) |
+| Dashboard task numbers | ✅ 1 Dec | Open tasks / Overdue tasks open the Tasks page with that view, showing the same number |
 | Event desk (Phase 2 in the Node app) | ⏳ | Same endpoint rules: device refs, earliest time wins, separate session attendance |
 | Catalogue & warehouse, Box tracker, Shipping, Design requests | ⏳ | |
 | Pricing, Suppliers & venues, Reports & ROI | ⏳ | |

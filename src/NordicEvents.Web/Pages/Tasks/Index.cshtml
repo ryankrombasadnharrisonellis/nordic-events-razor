@@ -9,6 +9,7 @@
     var filtered = !string.IsNullOrEmpty(Model.EventId) || !string.IsNullOrEmpty(Model.Owner) || !string.IsNullOrEmpty(Model.Area) || !string.IsNullOrEmpty(Model.Q);
 }
 @section HeroActions {
+    @if (Model.Manager) { <a class="btn-ghost" href="/checklists">Checklists</a> }
     @if (Model.AddTo.Count > 0)
     {
         <form method="get" class="status-form">
