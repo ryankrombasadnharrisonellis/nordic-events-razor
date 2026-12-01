@@ -11,7 +11,7 @@ namespace NordicEvents.Web.Pages.Events;
 // One event: Overview, Tasks, Attendees and Budget so far (the other tabs follow - see PORTING.md).
 // The plan numbers (budget, revenue, overview, needs attention) come from PlanCalculator, the same rules as the Node app.
 // What someone may see is decided here: hidden tabs are not loaded at all, money is left out when hidden.
-public class DetailModel(AppDb db) : AppPage(db)
+public class DetailModel(AppDb db, NordicEvents.Web.Services.EventWriter writer) : AppPage(db)
 {
     public static readonly (string Key, string Label, string? Area)[] AllTabs =
         [("overview", "Overview", null), ("tasks", "Tasks", "tasks"), ("budget", "Budget", "budget"), ("attendees", "Attendees", "attendees")];
@@ -95,6 +95,20 @@ public class DetailModel(AppDb db) : AppPage(db)
             "attendees" => "?tab=attendees",
             _ => null,
         };
+    }
+
+    // ── Details and status ──
+    public bool CanEditDetails => Access.CanEdit(Me.Role) && (Rights.Full || Rights.CanEditEvent);
+    public bool CanChangeStatus => Access.CanEdit(Me.Role) && (Rights.Full || Rights.CanChangeStatus);
+
+    public async Task<IActionResult> OnPostStatusAsync(EventStatus status)
+    {
+        if (!await LoadAsync()) return NotFound();
+        if (!CanChangeStatus) return StatusCode(StatusCodes.Status403Forbidden);
+        var refused = await writer.ChangeStatusAsync(Event.Id, status, Me);
+        if (refused is null) Flash($"Status: {Fmt.Label(status)}.");
+        else TempData["Problem"] = refused;
+        return Redirect($"/events/{Event.Id}");
     }
 
     // ── Tasks ──

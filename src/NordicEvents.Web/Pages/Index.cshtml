@@ -8,6 +8,7 @@
 }
 @section HeroActions {
     <a class="btn-ghost" href="/events">All events</a>
+    @if (Access.CanManageEvents(Model.Me.Role)) { <a class="btn" href="/events/new">+ New event</a> }
 }
 
 <div class="dashboard-top">

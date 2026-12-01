@@ -98,3 +98,36 @@ public class NamingTests
     [InlineData(120, "EUR", "€120")]
     public void MoneyMatchesTheNodeApp(decimal v, string currency, string expected) => Assert.Equal(expected, Fmt.Money(v, currency));
 }
+
+public class EventWriterTests
+{
+    // Expected values are the Node app's slugify output for the same names
+    [Theory]
+    [InlineData("Nordic Conference København 2027", "nordic-conference-k-benhavn-2027")]
+    [InlineData("  Ølgod & Århus — Masterclass!! ", "lgod-arhus-masterclass")]
+    [InlineData("dnalife Nutrigenomics Masterclass Dublin", "dnalife-nutrigenomics-masterclass-dublin")]
+    [InlineData("!!!", "event")]
+    public void SlugsMatchTheNodeApp(string name, string slug) => Assert.Equal(slug, NordicEvents.Web.Services.EventWriter.Slugify(name));
+
+    [Fact] public void LongNamesAreCutAt60() => Assert.Equal(60, NordicEvents.Web.Services.EventWriter.Slugify(new string('A', 70)).Length);
+
+    [Fact]
+    public void ChecklistStepsBecomeTasksAndLateOnesAreDueToday()
+    {
+        DateTime U(string s) => DateTime.SpecifyKind(DateTime.Parse(s), DateTimeKind.Utc);
+        var items = new[]
+        {
+            new ChecklistTemplateItem { Title = "Book venue", DaysFromStart = -60, SortOrder = 2 },
+            new ChecklistTemplateItem { Title = "Send programme", DaysFromStart = -7, SortOrder = 1 },
+            new ChecklistTemplateItem { Title = "Follow up leads", DaysFromStart = 3, SortOrder = 3 },
+        };
+        var (tasks, late) = NordicEvents.Web.Services.EventWriter.TasksFromTemplate(items, U("2027-01-15T08:00:00"), U("2027-01-17T15:00:00"), U("2026-12-01T10:00:00"));
+        Assert.Equal(["Send programme", "Book venue", "Follow up leads"], tasks.Select(t => t.Title));
+        Assert.Equal([0, 1, 2], tasks.Select(t => t.SortOrder));
+        Assert.Equal(U("2027-01-08T08:00:00"), tasks[0].DueDate);           // 7 days before the start
+        Assert.Equal(U("2026-12-01T12:00:00"), tasks[1].DueDate);           // 16 Nov has passed → today, midday
+        Assert.Equal("Planned for 16 Nov 2026; moved to today because the event was created after that date.", tasks[1].Description);
+        Assert.Equal(U("2027-01-20T15:00:00"), tasks[2].DueDate);           // 3 days after the end
+        Assert.Equal(1, late);
+    }
+}

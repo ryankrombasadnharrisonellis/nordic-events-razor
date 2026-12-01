@@ -16,6 +16,20 @@
 }
 @section HeroActions {
     <a class="btn-ghost" href="/events">← All events</a>
+    @if (Model.CanChangeStatus)
+    {
+        <form method="post" asp-page-handler="Status" class="status-form">
+            <label class="sr-only" for="status-pick">Status</label>
+            <select id="status-pick" name="status">
+                @foreach (var st in Enum.GetValues<EventStatus>()) { <option value="@st" selected="@(e.Status == st)">@Fmt.Label(st)</option> }
+            </select>
+            <button type="submit" class="btn-ghost">Change status</button>
+        </form>
+    }
+    @if (Model.CanEditDetails)
+    {
+        <a class="btn" href="/events/@e.Id/edit">Edit event</a>
+    }
 }
 @section HeroExtra {
     <div class="hero-tiles">

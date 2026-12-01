@@ -33,6 +33,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<Speaker> Speakers => Set<Speaker>();
     public DbSet<SessionSpeaker> SessionSpeakers => Set<SessionSpeaker>();
+    public DbSet<ChecklistTemplate> ChecklistTemplates => Set<ChecklistTemplate>();
+    public DbSet<ChecklistTemplateItem> ChecklistTemplateItems => Set<ChecklistTemplateItem>();
 
     // One shared translator: EF Core compares options between DbContexts, and a new instance per request
     // would make it build a new internal service provider every time (it refuses after 20)
@@ -85,6 +87,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<Event>().HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerId);
         m.Entity<Event>().HasOne(x => x.Venue).WithMany().HasForeignKey(x => x.VenueId);
         m.Entity<SessionSpeaker>().HasKey(x => new { x.SessionId, x.SpeakerId });
+        m.Entity<ChecklistTemplate>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.TemplateId);
         m.Entity<EventAccess>().Property(x => x.Areas).HasColumnType("jsonb");
         m.Entity<Attendee>().Property(x => x.Days).HasColumnType("jsonb");
         m.Entity<EventStaff>().Property(x => x.Days).HasColumnType("jsonb");

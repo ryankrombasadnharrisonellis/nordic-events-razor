@@ -5,6 +5,9 @@
     ViewData["Subtitle"] = "All Nordic Group events, past and future";
     string Link(string view) => $"?view={view}" + (string.IsNullOrWhiteSpace(Model.Q) ? "" : $"&q={Uri.EscapeDataString(Model.Q)}");
 }
+@section HeroActions {
+    @if (Access.CanManageEvents(Model.Me.Role)) { <a class="btn" href="/events/new">+ New event</a> }
+}
 
 <form class="toolbar wrap" method="get" role="search">
     <input type="hidden" name="view" value="@Model.View" />

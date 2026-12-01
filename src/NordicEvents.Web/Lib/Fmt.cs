@@ -61,6 +61,13 @@ public static class Tz
         catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException) { return TimeZoneInfo.Utc; }
     }
 
+    public static bool Known(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return false;
+        try { TimeZoneInfo.FindSystemTimeZoneById(id); return true; }
+        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException) { return false; }
+    }
+
     public static DateTime Local(DateTime utc, string? zone) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone(zone));
 

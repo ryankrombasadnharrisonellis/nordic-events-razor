@@ -108,6 +108,10 @@
                         {
                             <p class="flash" role="status">@flash</p>
                         }
+                        @if (TempData["Problem"] is string problem)
+                        {
+                            <div class="error-box" role="alert">@problem</div>
+                        }
                         @RenderBody()
                     </div>
                 </div>

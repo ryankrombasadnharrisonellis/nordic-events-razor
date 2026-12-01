@@ -1,0 +1,187 @@
+@page "/events/{id}/edit"
+@model NordicEvents.Web.Pages.Events.EditModel
+@using NordicEvents.Web.Services
+@{
+    var f = Model.Input;
+    ViewData["Title"] = Model.Creating ? "New event" : "Edit event";
+    ViewData["Subtitle"] = Model.Creating ? "Plan a new event - it starts with its checklist's tasks" : Model.Existing!.Name;
+    var countryMap = string.Join(";", EventOptions.Countries.Select(c => $"{c.Key}|{c.Value.Zone}|{c.Value.Currency}"));
+    string? Cls(string field) => Model.Error(field) is null ? null : "has-error";
+}
+@section HeroActions {
+    <a class="btn-ghost" href="@(Model.Creating ? "/events" : $"/events/{Model.Id}")">Cancel</a>
+}
+
+<form method="post" class="event-form" novalidate data-countries="@countryMap" data-creating="@(Model.Creating ? "1" : "0")">
+    @if (Model.Errors.Count > 0)
+    {
+        <div class="error-box" role="alert">Check the highlighted fields: @string.Join(" · ", Model.Errors.Values.Distinct())</div>
+    }
+
+    <section class="card">
+        <div class="card-head"><h3>1 · Basics</h3></div>
+        <div class="form-grid">
+            <label class="field wide @Cls("Name")"><span class="field-label">Event name<span class="req" aria-hidden="true"> *</span></span>
+                <input asp-for="Input.Name" required maxlength="120" />
+                @if (Model.Error("Name") is { } e1) { <span class="field-error">@e1</span> }
+            </label>
+            <label class="field @Cls("Type")"><span class="field-label">Type<span class="req" aria-hidden="true"> *</span></span>
+                <select asp-for="Input.Type">
+                    <option value="">Choose a type…</option>
+                    @foreach (var t in Enum.GetValues<EventType>()) { <option value="@t" selected="@(f.Type == t)">@Fmt.Label(t)</option> }
+                </select>
+                @if (Model.Error("Type") is { } e2) { <span class="field-error">@e2</span> }
+            </label>
+            @if (Model.Creating)
+            {
+                <div class="field"><span class="field-label">Start as</span>
+                    <label class="check"><input type="checkbox" asp-for="Input.StartAsIdea" /> An idea (not planned yet)</label>
+                </div>
+            }
+            <div class="field wide @Cls("BrandIds")" role="group" aria-labelledby="brands-label"><span class="field-label" id="brands-label">Brands at this event<span class="req" aria-hidden="true"> *</span></span>
+                <div class="choice-chips">
+                    @foreach (var b in Model.Brands)
+                    {
+                        <label class="choice-chip check-chip"><input type="checkbox" name="Input.BrandIds" value="@b.Id" checked="@f.BrandIds.Contains(b.Id)" /> @b.Name</label>
+                    }
+                </div>
+                @if (Model.Error("BrandIds") is { } e3) { <span class="field-error">@e3</span> } else { <span class="field-hint">Pick every brand on the stand or agenda</span> }
+            </div>
+            <label class="field"><span class="field-label">Lead brand</span>
+                <select asp-for="Input.LeadBrandId">
+                    <option value="">The first brand picked</option>
+                    @foreach (var b in Model.Brands) { <option value="@b.Id" selected="@(f.LeadBrandId == b.Id)">@b.Name</option> }
+                </select>
+                <span class="field-hint">The brand presenting the event. A dnalife-led event uses the dnalife blue.</span>
+            </label>
+            <div class="field" role="group" aria-labelledby="colour-label"><span class="field-label" id="colour-label">Card colour</span>
+                <div class="swatches">
+                    @foreach (var a in Model.Accents)
+                    {
+                        <label class="swatch-pick" title="@a.Name"><input type="radio" name="Input.CoverColour" value="@a.Hex" checked="@(string.Equals(f.CoverColour, a.Hex, StringComparison.OrdinalIgnoreCase))" /><span class="swatch" style="background: var(@a.Token)"></span><span class="sr-only">@a.Name</span></label>
+                    }
+                </div>
+                <span class="field-hint">Accent for the city name and ring on the event card</span>
+            </div>
+            <label class="field wide"><span class="field-label">Short description</span>
+                <textarea asp-for="Input.Description" rows="3"></textarea>
+                <span class="field-hint">One or two lines for the team</span>
+            </label>
+            <label class="field wide"><span class="field-label">Objectives</span>
+                <textarea asp-for="Input.Objectives" rows="2"></textarea>
+            </label>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-head"><h3>2 · Where & when</h3></div>
+        <div class="form-grid">
+            <div class="field wide"><span class="field-label">Online event</span>
+                <label class="check"><input type="checkbox" asp-for="Input.IsVirtual" data-online /> This event is online only (webinar, live stream) - no venue</label>
+            </div>
+            <label class="field wide @Cls("VenueId")" data-venue-field><span class="field-label">Venue<span class="req" aria-hidden="true"> *</span></span>
+                <select asp-for="Input.VenueId" data-venue>
+                    <option value="">Choose a venue…</option>
+                    @foreach (var v in Model.Venues) { <option value="@v.Id" selected="@(f.VenueId == v.Id)">@v.Name · @v.City</option> }
+                    <option value="@EventInput.NewVenue" selected="@(f.VenueId == EventInput.NewVenue)">+ Add a new venue</option>
+                </select>
+                @if (Model.Error("VenueId") is { } e4) { <span class="field-error">@e4</span> }
+            </label>
+            <fieldset class="wide form-grid new-venue" data-new-venue>
+                <legend class="field-label">New venue</legend>
+                <label class="field"><span class="field-label">Venue name</span><input asp-for="Input.NewVenueName" /></label>
+                <label class="field"><span class="field-label">Address</span><input asp-for="Input.NewVenueAddress" /></label>
+                <label class="field"><span class="field-label">City</span><input asp-for="Input.NewVenueCity" /></label>
+                <label class="field"><span class="field-label">Country</span><input asp-for="Input.NewVenueCountry" list="countries" /></label>
+            </fieldset>
+            <label class="field"><span class="field-label">City</span><input asp-for="Input.City" /><span class="field-hint">Empty = the venue's city</span></label>
+            <label class="field"><span class="field-label">Country</span>
+                <input asp-for="Input.Country" list="countries" data-country />
+                <datalist id="countries">@foreach (var c in EventOptions.Countries.Keys) { <option value="@c"></option> }</datalist>
+                <span class="field-hint">Empty = the venue's country. Picking one sets the time zone@(Model.Creating ? " and currency" : "").</span>
+            </label>
+            <div class="field @Cls("StartDate")" role="group" aria-labelledby="start-label"><span class="field-label" id="start-label">Starts<span class="req" aria-hidden="true"> *</span></span>
+                <div class="row gap"><input type="date" asp-for="Input.StartDate" aria-label="Start date" /><input type="time" asp-for="Input.StartTime" aria-label="Start time" /></div>
+                @if (Model.Error("StartDate") is { } e5) { <span class="field-error">@e5</span> }
+            </div>
+            <div class="field @Cls("EndDate")" role="group" aria-labelledby="end-label"><span class="field-label" id="end-label">Ends<span class="req" aria-hidden="true"> *</span></span>
+                <div class="row gap"><input type="date" asp-for="Input.EndDate" aria-label="End date" /><input type="time" asp-for="Input.EndTime" aria-label="End time" /></div>
+                @if (Model.Error("EndDate") is { } e6) { <span class="field-error">@e6</span> }
+            </div>
+            <label class="field @Cls("Timezone")"><span class="field-label">Time zone</span>
+                <select asp-for="Input.Timezone" data-zone>
+                    @foreach (var z in EventOptions.Timezones.Append(f.Timezone).Distinct()) { <option value="@z" selected="@(f.Timezone == z)">@z</option> }
+                </select>
+                <span class="field-hint">Start and end times, the agenda and the Event desk use this time zone</span>
+            </label>
+            <label class="field @Cls("SetupDate")"><span class="field-label">Setup day</span><input type="date" asp-for="Input.SetupDate" />
+                @if (Model.Error("SetupDate") is { } e7) { <span class="field-error">@e7</span> } else { <span class="field-hint">Hotel nights start here</span> }
+            </label>
+            <label class="field @Cls("ShipBy")"><span class="field-label">Materials leave by</span><input type="date" asp-for="Input.ShipBy" />
+                @if (Model.Error("ShipBy") is { } e8) { <span class="field-error">@e8</span> }
+            </label>
+            <label class="field @Cls("ReturnBy")"><span class="field-label">Materials back by</span><input type="date" asp-for="Input.ReturnBy" />
+                @if (Model.Error("ReturnBy") is { } e9) { <span class="field-error">@e9</span> }
+            </label>
+            @if (!Model.Creating)
+            {
+                <div class="field wide"><span class="field-label">Tasks</span>
+                    <label class="check"><input type="checkbox" asp-for="Input.ShiftTasks" /> If the start moves, move open task dates with it</label>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-head"><h3>3 · Team & checklist</h3></div>
+        <div class="form-grid">
+            <label class="field @Cls("OwnerId")"><span class="field-label">Event lead</span>
+                <select asp-for="Input.OwnerId">
+                    @foreach (var p in Model.People) { <option value="@p.Id" selected="@(f.OwnerId == p.Id)">@p.Name@(p.JobTitle is null ? "" : $" · {p.JobTitle}")</option> }
+                </select>
+                <span class="field-hint">Leads the event: full access, on the guest list, owns the starting tasks</span>
+            </label>
+            @if (Model.Creating)
+            {
+                <label class="field @Cls("TemplateId")"><span class="field-label">Starting tasks</span>
+                    <select asp-for="Input.TemplateId">
+                        <option value="@EventWriter.AutoChecklist" selected="@(f.TemplateId == EventWriter.AutoChecklist)">The checklist for this type of event</option>
+                        @foreach (var c in Model.Checklists) { <option value="@c.Id" selected="@(f.TemplateId == c.Id)">@c.Name · @c.Steps steps@(c.Type is null ? " (default)" : "")</option> }
+                        <option value="" selected="@(f.TemplateId == "")">No starting tasks</option>
+                    </select>
+                    @if (Model.Error("TemplateId") is { } e10) { <span class="field-error">@e10</span> } else { <span class="field-hint">Steps already in the past are due today, with a note</span> }
+                </label>
+            }
+            <p class="muted small wide">Giving other people access to parts of the event (Team access) is coming next in this version.</p>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-head"><h3>4 · Budget & targets</h3></div>
+        <div class="form-grid">
+            <label class="field @Cls("Currency")"><span class="field-label">Currency</span>
+                <select asp-for="Input.Currency" data-currency>
+                    @foreach (var c in EventOptions.Currencies.Append(f.Currency).Distinct()) { <option value="@c" selected="@(f.Currency == c)">@c</option> }
+                </select>
+            </label>
+            <label class="field @Cls("ExpectedAttendees")"><span class="field-label">Expected attendees</span><input type="number" min="0" step="1" asp-for="Input.ExpectedAttendees" />
+                @if (Model.Error("ExpectedAttendees") is { } e11) { <span class="field-error">@e11</span> }
+            </label>
+            <label class="field @Cls("BudgetTotal")"><span class="field-label">Budget</span><input type="number" min="0" step="1" asp-for="Input.BudgetTotal" />
+                @if (Model.Error("BudgetTotal") is { } e12) { <span class="field-error">@e12</span> }
+            </label>
+            <label class="field @Cls("TargetRevenue")"><span class="field-label">Target revenue</span><input type="number" min="0" step="1" asp-for="Input.TargetRevenue" />
+                @if (Model.Error("TargetRevenue") is { } e13) { <span class="field-error">@e13</span> }
+            </label>
+        </div>
+    </section>
+
+    <div class="form-bar">
+        <button type="submit" class="btn">@(Model.Creating ? "Create event" : "Save changes")</button>
+        <a class="btn-ghost" href="@(Model.Creating ? "/events" : $"/events/{Model.Id}")">Cancel</a>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/event-form.js" asp-append-version="true"></script>
+}

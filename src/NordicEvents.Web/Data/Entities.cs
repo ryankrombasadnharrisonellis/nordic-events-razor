@@ -60,6 +60,9 @@ public class Event
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
     public DateTime? SetupDate { get; set; }
+    public DateTime? ShipBy { get; set; } // materials leave the warehouse by this date
+    public DateTime? ReturnBy { get; set; } // materials back in the warehouse by this date
+    public DateTime? AgendaLockedAt { get; set; }
     public string Timezone { get; set; } = "Europe/London";
     public string? City { get; set; }
     public string? Country { get; set; }
@@ -168,6 +171,7 @@ public class EventStaff
     public string Name { get; set; } = "";
     public PersonGroup Group { get; set; } = PersonGroup.Staff;
     public string? Team { get; set; }
+    public string? BasedIn { get; set; }
     public string? EventRole { get; set; }
     public AttendanceStatus Status { get; set; } = AttendanceStatus.Invited;
     [JsonConverter(typeof(RawJson))] public string? Days { get; set; } // jsonb: { "2027-01-15": "YES" }
@@ -308,6 +312,7 @@ public class EventKitItem
 {
     public string Id { get; set; } = Ids.New();
     public string EventId { get; set; } = "";
+    public string? CatalogueItemId { get; set; } // empty for a free-text line
     public string? ItemName { get; set; }
     public string? Group { get; set; }
     public int Quantity { get; set; } = 1;
@@ -352,4 +357,26 @@ public class Asset
 {
     public string Id { get; set; } = Ids.New();
     public AssetStatus Status { get; set; }
+}
+
+// The steps that become tasks for a new event (Checklists page in the Node app)
+public class ChecklistTemplate
+{
+    public string Id { get; set; } = Ids.New();
+    public string Name { get; set; } = "";
+    public string? Description { get; set; }
+    public EventType? EventType { get; set; }
+    public List<ChecklistTemplateItem> Items { get; set; } = [];
+}
+
+public class ChecklistTemplateItem
+{
+    public string Id { get; set; } = Ids.New();
+    public string TemplateId { get; set; } = "";
+    public string Title { get; set; } = "";
+    public EventPhase Phase { get; set; }
+    public string? Category { get; set; }
+    public int DaysFromStart { get; set; } // negative = before the event starts, positive = after it ends
+    public Priority Priority { get; set; } = Priority.Medium;
+    public int SortOrder { get; set; }
 }

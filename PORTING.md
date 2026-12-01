@@ -30,13 +30,13 @@ same database (see "How parity is checked").
 | Event page: Attendees | ✅ read + check in | Filters, search, check-in. Edit forms, walk-ins, Event desk (scan, badges, CPD, offline queue) next |
 | Calc engine (`server/lib/calc/plan.js`) | ✅ 1 Dec | `Planning/PlanCalculator.cs`. Every field matches Node for 7 demo events (`PlanParityTests`, fixtures from `tools/parity/plan-fixtures.mjs`), plus a control test that a changed input is caught |
 | Event page: Budget | ✅ read 1 Dec | Summary, revenue, result, busiest day, venue check, cost lines by group. Hidden without money access. Add / edit cost lines next |
-| Create / edit event wizard, checklists | ⏳ | |
+| Create / edit event, status | ✅ 1 Dec | `/events/new`, `/events/{id}/edit`: the wizard's four sections on one form; same validation messages, local times, new venue, lead brand, card colour (from the brand tokens), starting tasks from the checklist (late steps due today with a note), event lead on the guest list, open tasks move with the start. Status picker on the event page. Moving dates (or reopening) an event with catalogue stock booked is refused until the stock check is ported. Team access on create, checklist editing: next |
 | Tasks page, Staff, Speakers | ⏳ | |
 | Event tabs: Staff & travel, Agenda & speakers, Food, Event materials, Budget, Pricing & orders, Post-event, Files & notes | ⏳ | |
 | Event desk (Phase 2 in the Node app) | ⏳ | Same endpoint rules: device refs, earliest time wins, separate session attendance |
 | Catalogue & warehouse, Box tracker, Shipping, Design requests | ⏳ | |
 | Pricing, Suppliers & venues, Reports & ROI | ⏳ | |
-| Deploy | ⏳ waiting for the GitHub repo | Railway project `nordic-events`: `Postgres-razor` (own database, demo data loaded) and `razor-db-setup` (runs the Node repo's prepare-db against Postgres-razor on each Node push, then stops - keeps the shared schema and demo data in step). The web service is added once `nordic-events-razor` exists on GitHub. `Dockerfile` runs the tests during the build |
+| Deploy | ✅ 1 Dec | https://razor-production-ec491ace.up.railway.app - Railway project `nordic-events`, service `razor` (deploys every push to `main` of GitHub `nordic-events-razor`; `Dockerfile` runs the tests in the build; health check `/health`), database `Postgres-razor`, and `razor-db-setup` (runs the Node repo's prepare-db against Postgres-razor on each Node push, then stops - keeps the shared schema and demo data in step). Logins end when the service redeploys (sign-in keys are not kept between deploys yet) |
 
 ## How parity is checked
 1. Load the Node seed into `nordic_events_razor` (README).
@@ -48,7 +48,8 @@ same database (see "How parity is checked").
 4. `dotnet test` for the pure rules (time zones incl. clock changes, access, enum names, money format, ids, login,
    anti-forgery).
 
-5. Plan parity: regenerate fixtures after changing the Node calculator or the demo data
+5. `tools/parity/event-form.cjs`: create (new venue, Copenhagen time over the clock change, checklist), an online event with no starting tasks, the same event made by the Node API gets the same tasks and due dates, edit (tasks move with the start, activity text), status, the stock safeguard, and who may create / edit.
+6. Plan parity: regenerate fixtures after changing the Node calculator or the demo data
    (`DATABASE_URL=<razor db> node tools/parity/plan-fixtures.mjs`), then `dotnet test`.
 
 Last run 1 Dec 2026: all of the above passed, plus the Budget tab result and Needs attention list against the Node

@@ -28,7 +28,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 });
 // Login is required on every page unless the page says [AllowAnonymous]
 builder.Services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
-builder.Services.AddRazorPages();
+builder.Services.AddScoped<NordicEvents.Web.Services.EventWriter>();
+builder.Services.AddRazorPages(o => o.Conventions.AddPageRoute("/Events/Edit", "/events/new"));
 
 // Behind Railway's proxy: trust X-Forwarded-Proto so the app knows the page is https (secure cookies)
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
