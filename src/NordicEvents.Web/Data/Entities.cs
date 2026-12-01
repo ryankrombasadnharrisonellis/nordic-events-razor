@@ -1,6 +1,8 @@
 // Entities for the tables this app uses so far. Table and column names come from the shared schema
 // (table = class name, column = camelCase property name; see AppDb). Times are UTC.
 // Only the columns the ported screens need are mapped; the rest of each table is left alone.
+using System.Text.Json.Serialization;
+
 namespace NordicEvents.Web.Data;
 
 public class User
@@ -71,6 +73,25 @@ public class Event
     public int? RoomCapacity { get; set; }
     public string? HotelCheckInTime { get; set; }
     public string? HotelCheckOutTime { get; set; }
+    // Planning settings (the calculator reads these; money incl. VAT unless named otherwise)
+    public DateTime? DinnerDate { get; set; }
+    public string? DinnerVenue { get; set; }
+    public decimal? DinnerFoodTotal { get; set; }
+    public decimal? DinnerDrinksTotal { get; set; }
+    public int? DelegatePackagesContracted { get; set; }
+    public int? DelegatePackagesOption { get; set; }
+    public decimal? DelegatePackageRate { get; set; }
+    public decimal? StaffPackageRate { get; set; }
+    public int? StaffPackagesBooked { get; set; }
+    public int? StandCapacity { get; set; }
+    public decimal VatRate { get; set; } = 0.25m;
+    public decimal TicketVatRate { get; set; } = 0.25m;
+    public bool VatReclaimOn { get; set; }
+    [JsonConverter(typeof(RawJson))] public string? FxRates { get; set; } // jsonb: { "EUR": 7.46 } = 1 unit → event currency
+    public decimal? VenueQuoteMeetings { get; set; }
+    public decimal? VenueQuoteRooms { get; set; }
+    public decimal? StockDiscount { get; set; }
+    public decimal? StockVatRate { get; set; }
     public string? OwnerId { get; set; }
     public string? VenueId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -83,6 +104,12 @@ public class Event
     public List<Attendee> Attendees { get; set; } = [];
     public List<Session> Sessions { get; set; } = [];
     public List<EventStaff> Staff { get; set; } = [];
+    public List<Hotel> Hotels { get; set; } = [];
+    public List<TravelLeg> TravelLegs { get; set; } = [];
+    public List<EventKitItem> Kit { get; set; } = [];
+    public List<Exhibitor> Exhibitors { get; set; } = [];
+    public List<StockLine> StockLines { get; set; } = [];
+    public List<BudgetLine> BudgetLines { get; set; } = [];
 }
 
 public class EventBrand
@@ -140,8 +167,21 @@ public class EventStaff
     public string? SpeakerId { get; set; }
     public string Name { get; set; } = "";
     public PersonGroup Group { get; set; } = PersonGroup.Staff;
+    public string? Team { get; set; }
     public string? EventRole { get; set; }
     public AttendanceStatus Status { get; set; } = AttendanceStatus.Invited;
+    [JsonConverter(typeof(RawJson))] public string? Days { get; set; } // jsonb: { "2027-01-15": "YES" }
+    public YesNoTbc Dinner { get; set; } = YesNoTbc.Tbc;
+    public StayType? Stay { get; set; }
+    public string? HotelId { get; set; }
+    public int Rooms { get; set; } = 1; // 0 when sharing someone else's room
+    [JsonConverter(typeof(RawJson))] public string? Nights { get; set; } // jsonb: { "2027-01-14": "YES" }
+    public int ExtraNights { get; set; }
+    public YesNoTbc HotelBooked { get; set; } = YesNoTbc.No;
+    public TravelMode? TravelMode { get; set; }
+    public YesNoTbc TravelBooked { get; set; } = YesNoTbc.No;
+    public decimal? TravelCost { get; set; }
+    public decimal? Fee { get; set; }
 }
 
 public class Session
@@ -155,6 +195,23 @@ public class Session
     public string? Room { get; set; }
     public double? CpdPoints { get; set; }
     public string? TimeLabel { get; set; }
+    public bool SlidesReceived { get; set; }
+    public bool Recorded { get; set; }
+    public List<SessionSpeaker> Speakers { get; set; } = [];
+}
+
+public class SessionSpeaker
+{
+    public string SessionId { get; set; } = "";
+    public string SpeakerId { get; set; } = "";
+    public string? Role { get; set; }
+    public Speaker? Speaker { get; set; }
+}
+
+public class Speaker
+{
+    public string Id { get; set; } = Ids.New();
+    public string Name { get; set; } = "";
 }
 
 public class Attendee
@@ -177,6 +234,7 @@ public class Attendee
     public PaymentStatus Payment { get; set; } = PaymentStatus.Pending;
     public string? Currency { get; set; }
     public decimal? Total { get; set; }
+    [JsonConverter(typeof(RawJson))] public string? Days { get; set; } // jsonb: { "2027-01-15": "NO" } - days not listed count as YES
     public string? BadgeCode { get; set; } // made by the database
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
@@ -199,8 +257,95 @@ public class BudgetLine
 {
     public string Id { get; set; } = Ids.New();
     public string EventId { get; set; } = "";
-    public decimal Planned { get; set; }
+    public BudgetCategory Category { get; set; } = BudgetCategory.Other;
+    public string Description { get; set; } = "";
+    public decimal Planned { get; set; } // total incl. VAT
     public decimal? Actual { get; set; }
+    public decimal? Qty { get; set; }
+    public decimal? UnitPrice { get; set; }
+    public decimal? VatRate { get; set; } // blank = the event's VAT rate
+    public decimal? VatDeductible { get; set; }
+    public decimal? PaidToDate { get; set; }
+    public SpendStatus Status { get; set; } = SpendStatus.Estimate;
+    public string? SupplierId { get; set; }
+    public string? Notes { get; set; }
+    public Supplier? Supplier { get; set; }
+}
+
+public class Supplier
+{
+    public string Id { get; set; } = Ids.New();
+    public string Name { get; set; } = "";
+}
+
+public class Hotel
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public decimal? PackagePrice { get; set; } // incl. VAT
+    public int? PackageNights { get; set; }
+    public bool IsFree { get; set; }
+}
+
+public class TravelLeg
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public string PersonId { get; set; } = "";
+    public TravelMode Type { get; set; } = Data.TravelMode.Flight;
+    public string FromLocation { get; set; } = "";
+    public string ToLocation { get; set; } = "";
+    public DateTime? DepartAt { get; set; }
+    public DateTime? ArriveAt { get; set; }
+    public string? Carrier { get; set; }
+    public string? ServiceNo { get; set; }
+    public BookingStatus Status { get; set; } = BookingStatus.ToBook;
+    public decimal? Cost { get; set; }
+}
+
+public class EventKitItem
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public string? ItemName { get; set; }
+    public string? Group { get; set; }
+    public int Quantity { get; set; } = 1;
+    public KitStatus Status { get; set; } = KitStatus.Requested;
+    public int? QtyHave { get; set; }
+    public string? CurrentlyAt { get; set; } // EVENT_OFFICE | UK | OTHER
+    public decimal? Cost { get; set; }
+}
+
+public class Exhibitor
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public string StandNumber { get; set; } = "";
+    public string? Company { get; set; }
+    public decimal? FeeExclVat { get; set; }
+    public bool IsOwnStand { get; set; }
+}
+
+public class StockLine
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public string ProductId { get; set; } = "";
+    public StockSource Source { get; set; } = StockSource.Warehouse;
+    public int FromPreviousEvent { get; set; }
+    public int ShipFromWarehouse { get; set; }
+    public int? DirectQty { get; set; }
+    public Product? Product { get; set; }
+}
+
+public class Product
+{
+    public string Id { get; set; } = Ids.New();
+    public string Sku { get; set; } = "";
+    public string Name { get; set; } = "";
+    public decimal ListPrice { get; set; }
+    public string Currency { get; set; } = "GBP";
 }
 
 public class Asset

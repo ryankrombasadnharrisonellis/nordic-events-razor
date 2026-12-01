@@ -1,6 +1,7 @@
 @page "/events/{id}"
 @model NordicEvents.Web.Pages.Events.DetailModel
 @using TaskStatus = NordicEvents.Web.Data.TaskStatus
+@using NordicEvents.Web.Planning
 @{
     var e = Model.Event;
     var tz = e.Timezone;
@@ -25,7 +26,12 @@
         }
         @if (Model.Tabs.Any(t => t.Key == "attendees"))
         {
-            <a class="hero-tile" href="@Here("attendees")"><b>@Model.AttendeeCount</b><small>@Model.Paid paid · @Model.Pending pending</small></a>
+            <a class="hero-tile" href="@Here("attendees")"><b>@Model.AttendeeCount</b><small>@Model.Paid paid · @Model.Pending pending · @Model.Plan.Overview.Foc free</small></a>
+        }
+        @if (Model.Tabs.Any(t => t.Key == "budget"))
+        {
+            var o = Model.Plan.Overview;
+            <a class="hero-tile@(o.Result < 0 ? " neg" : "")" href="@Here("budget")"><b>@Fmt.Money((decimal)o.Result, e.Currency)</b><small>result: @Fmt.Money((decimal)o.RevenueExcl, e.Currency) revenue − @Fmt.Money((decimal)o.TotalCost, e.Currency) costs</small></a>
         }
     </div>
 }
@@ -79,7 +85,14 @@
                 <ul class="list">
                     @foreach (var (text, href) in Model.Warnings)
                     {
-                        <li><a href="@href">@text →</a></li>
+                        if (href is null)
+                        {
+                            <li><span>@text</span><span class="muted small">tab coming next</span></li>
+                        }
+                        else
+                        {
+                            <li><a href="@href">@text →</a></li>
+                        }
                     }
                 </ul>
             </section>
@@ -154,6 +167,116 @@ else if (Model.Tab == "tasks")
         {
             <p class="muted">No tasks in this list.</p>
         }
+    </section>
+}
+else if (Model.Tab == "budget")
+{
+    var b = Model.Plan.Budget;
+    var o = Model.Plan.Overview;
+    string M(double? v) => v is null ? "-" : Fmt.Money((decimal)v.Value, e.Currency);
+    var busy = Model.Plan.Busiest is null ? null : o.DaysTable.FirstOrDefault(d => d.Day == Model.Plan.Busiest);
+    var groups = PlanCalculator.GroupOrder.Where(g => b.Lines.Any(l => l.Group == g)).ToList();
+    <div class="grid-2">
+        <section class="card">
+            <div class="card-head"><h3>Summary</h3></div>
+            <table class="mini-table">
+                <tbody>
+                    @foreach (var g in b.ByGroup.Where(g => g.Total != 0))
+                    {
+                        <tr><td>@g.Group</td><td>@M(g.Total)</td></tr>
+                    }
+                    <tr class="total"><td>Total costs @(e.VatReclaimOn ? "(after VAT reclaim)" : "incl. VAT")</td><td>@M(b.TotalCost)</td></tr>
+                </tbody>
+            </table>
+            <h4>Revenue</h4>
+            <table class="mini-table">
+                <thead><tr><th></th><th>Count</th><th>Incl. VAT</th><th>Excl. VAT</th></tr></thead>
+                <tbody>
+                    @foreach (var r in b.Revenue)
+                    {
+                        var link = r.Tab is null && Model.Tabs.Any(t => t.Key == "attendees")
+                            ? (r.Filter?.GetValueOrDefault("payment") == "PENDING" ? Here("attendees", "pending") : Here("attendees")) : null;
+                        <tr><td>@if (link is not null) { <a href="@link">@r.Label</a> } else { @r.Label }</td><td>@r.Count</td><td>@M(r.InclVat)</td><td>@M(r.ExclVat)</td></tr>
+                    }
+                    <tr class="total"><td>Total revenue</td><td></td><td>@M(b.Revenue.Sum(r => r.InclVat))</td><td>@M(b.RevenueExcl)</td></tr>
+                </tbody>
+            </table>
+            <table class="mini-table">
+                <tbody>
+                    <tr class="total"><td>Result (revenue excl. VAT − costs)</td><td class="@(b.Result < 0 ? "text-red" : "text-green")">@M(b.Result)</td></tr>
+                    <tr><td>Cost per registered delegate</td><td>@M(b.CostPerDelegate)</td></tr>
+                    <tr><td>Average ticket excl. VAT</td><td>@M(b.AvgTicket)</td></tr>
+                    <tr class="sub"><td>Check vs detail (should be 0)</td><td class="@(Math.Abs(b.CheckVsDetail) >= 1 ? "text-red" : "")">@M(b.CheckVsDetail)</td></tr>
+                    <tr class="sub"><td>Tickets not converted - check currency (should be 0)</td><td class="@(b.NotConverted > 0 ? "text-red strong" : "")">@if (b.NotConverted > 0 && Model.Tabs.Any(t => t.Key == "attendees")) { <a href="@Here("attendees", "not_converted")">@b.NotConverted</a> } else { @b.NotConverted }</td></tr>
+                </tbody>
+            </table>
+            <p class="muted small">Ticket VAT goes to the tax office, so revenue is counted excl. VAT. @(e.VatReclaimOn ? "VAT we can reclaim is taken off costs." : "No VAT reclaim is counted: costs are at full price.")</p>
+        </section>
+        <div class="col-stack">
+            <section class="card">
+                <div class="card-head"><h3>People on the busiest day (@(Model.Plan.Busiest is null ? "-" : PlanCalculator.DayName(Model.Plan.Busiest, "ddd")))</h3></div>
+                <table class="mini-table">
+                    <tbody>
+                        <tr><td>Delegates</td><td>@(busy?.Delegates ?? 0)</td></tr>
+                        <tr><td>Contracted delegate packages</td><td>@(o.Contracted == 0 ? "-" : o.Contracted.ToString())@(o.Option is { } opt && opt != 0 ? $" (option {opt})" : "")</td></tr>
+                        <tr><td>Seats still to sell</td><td>@(o.Contracted == 0 ? "-" : Math.Max(0, o.Contracted - (busy?.Delegates ?? 0)).ToString())</td></tr>
+                        <tr><td>Delegates above contract</td><td class="@(busy?.VsContract > 0 ? "text-red strong" : "")">@(busy?.VsContract > 0 ? busy.VsContract : 0)</td></tr>
+                        <tr><td>Team & speakers marked Yes</td><td>@(busy?.TeamYes ?? 0)</td></tr>
+                        <tr><td>Team & speakers TBC (not costed)</td><td>@(busy?.TeamTbc ?? 0)</td></tr>
+                        <tr class="total"><td>People in the room</td><td class="@(o.RoomCapacity is { } cap && o.InRoom > cap ? "text-red" : "")">@o.InRoom@(o.RoomCapacity is { } c2 ? $" / {c2}" : "")</td></tr>
+                    </tbody>
+                </table>
+            </section>
+            <section class="card">
+                <div class="card-head"><h3>Venue booking check</h3></div>
+                <table class="mini-table">
+                    <thead><tr><th></th><th>Venue's booking</th><th>Our budget</th><th>Difference</th></tr></thead>
+                    <tbody>
+                        @foreach (var (label, c) in new[] { ("Meetings & packages", b.VenueCheck["meetings"]), ("Rooms", b.VenueCheck["rooms"]) })
+                        {
+                            <tr><td>@label</td><td>@M(c.Venue)</td><td>@M(c.Ours)</td><td class="@(c.Diff is { } d && Math.Abs(d) >= 1 ? "text-red strong" : "")">@M(c.Diff)</td></tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="muted small">A positive difference = people we've budgeted for but not yet booked with the venue.</p>
+            </section>
+        </div>
+    </div>
+    <section class="card">
+        <div class="card-head"><h3>Cost lines</h3></div>
+        <div class="table-wrap dense">
+            <table>
+                <thead>
+                    <tr><th>Item</th><th class="num">Qty</th><th class="num">Unit incl. VAT</th><th class="num">Total incl. VAT</th><th class="num">VAT</th><th class="num">Excl. VAT</th><th class="num">Reclaim</th><th class="num">Net cost</th><th>Status</th><th class="num">Paid so far</th><th>Supplier / source</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var g in groups)
+                    {
+                        var list = b.Lines.Where(l => l.Group == g).ToList();
+                        <tr class="group-row"><td colspan="11">@g</td></tr>
+                        foreach (var l in list)
+                        {
+                            <tr>
+                                <td>@l.Description @if (l.Auto) { <span class="badge grey" title="@l.Note">Auto</span> }</td>
+                                <td class="num">@(l.Qty?.ToString("0.##") ?? "")</td>
+                                <td class="num">@(l.UnitPrice is null ? "" : M(l.UnitPrice))</td>
+                                <td class="num strong">@M(l.Total)</td>
+                                <td class="num calc">@M(l.Vat) <span class="muted small">@(Math.Round((l.VatRate ?? 0) * 100, 2))%</span></td>
+                                <td class="num calc">@M(l.ExclVat)</td>
+                                <td class="num calc">@(l.VatToReclaim != 0 ? M(l.VatToReclaim) : "")</td>
+                                <td class="num calc">@M(l.NetCost)</td>
+                                <td>@if (l.Auto) { <span class="muted small">Worked out</span> } else if (l.Status is { } st) { <span class="badge @Fmt.Tone(st)">@Fmt.Label(st)</span> }</td>
+                                <td class="num">@(l.PaidToDate is > 0 ? M(l.PaidToDate) : "")</td>
+                                <td class="small">@if (l.Auto) { <span class="muted">@l.Note</span> } else { @(l.Supplier ?? "-") }</td>
+                            </tr>
+                        }
+                        <tr class="sum-row"><td>@g total</td><td></td><td></td><td class="num">@M(list.Sum(x => x.Total))</td><td class="num">@M(list.Sum(x => x.Vat))</td><td class="num">@M(list.Sum(x => x.ExclVat))</td><td class="num">@M(list.Sum(x => x.VatToReclaim))</td><td class="num">@M(list.Sum(x => x.NetCost))</td><td></td><td class="num">@M(list.Sum(x => x.PaidToDate ?? 0))</td><td></td></tr>
+                    }
+                    <tr class="sum-row"><td>All costs</td><td></td><td></td><td class="num">@M(b.Lines.Sum(x => x.Total))</td><td class="num">@M(b.Lines.Sum(x => x.Vat))</td><td class="num">@M(b.Lines.Sum(x => x.ExclVat))</td><td class="num">@M(b.Lines.Sum(x => x.VatToReclaim))</td><td class="num">@M(b.TotalCost)</td><td></td><td class="num">@M(b.Lines.Sum(x => x.PaidToDate ?? 0))</td><td></td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small">Auto lines are worked out from the guest list, delegates, hotels, materials and settings. Adding and editing cost lines is coming next in this version.</p>
     </section>
 }
 else if (Model.Tab == "attendees")

@@ -15,3 +15,10 @@ public enum PaymentStatus { Paid, Pending, Foc, Cancelled, RecordingsOnly }
 public enum RegistrationStatus { Invited, Registered, Waitlisted, CheckedIn, NoShow, Cancelled }
 public enum YesNoTbc { Yes, No, Tbc }
 public enum SessionType { Keynote, Talk, Panel, Workshop, Demo, Break, Meal, Networking, Registration, Setup, Breakdown }
+public enum StayType { Hotel, GroupHouse, Apartment, OwnHome, SelfBooked, Tbc }
+public enum TravelMode { Flight, Train, Car, Local, Tbc }
+public enum BookingStatus { ToBook, Requested, Booked, Confirmed, Cancelled }
+public enum BudgetCategory { Venue, StandSpace, Travel, Accommodation, Catering, PrintAndDesign, Shipping, AvAndTech, Speakers, Marketing, Giveaways, StaffCosts, Insurance, Contingency, Other }
+public enum SpendStatus { Estimate, Quoted, Approved, Ordered, Invoiced, Paid, InHouse }
+public enum KitStatus { ToOrder, NotNeeded, Requested, Reserved, Packed, Shipped, AtVenue, Returning, Returned, Consumed, Missing }
+public enum StockSource { Warehouse, Direct }

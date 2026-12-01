@@ -120,6 +120,27 @@ const metric = async (page, label) => Number(await page.locator('.dashboard-metr
     await page.context().close();
   }
 
+  // Budget tab: the result and the Needs attention list match the Node API on the same data
+  {
+    const api = await nodeLogin('demo');
+    const { page } = await razor(browser, 'demo');
+    for (const slug of ['nordic-conference-copenhagen-2027', 'pracs-2027', 'manchester-roadshow-nov-2026']) {
+      const ev = await api(`/events/${slug}`);
+      const digits = (s) => s.replace(/[^0-9-]/g, '');
+      await page.goto(`${R}/events/${slug}?tab=budget`);
+      const result = await page.locator('tr.total', { hasText: 'Result' }).locator('td').last().innerText();
+      assert.equal(digits(result), String(Math.round(ev.plan.budget.result)).replace(/[^0-9-]/g, ''), `${slug} result`);
+      const lines = await page.locator('tbody tr:not(.group-row):not(.sum-row)').count();
+      assert.ok(lines >= ev.plan.budget.lines.length, `${slug} cost lines`);
+      await page.goto(`${R}/events/${slug}`);
+      const shown = await page.locator('.card', { hasText: 'Needs attention' }).locator('li').count();
+      const nodeWarnings = ev.plan.warnings.filter((w) => w.tab !== 'kit'); // material shortages are added outside the plan (not ported yet)
+      assert.equal(shown, nodeWarnings.length, `${slug} needs attention`);
+      log(`${slug}: result ${result.trim()}, ${ev.plan.budget.lines.length} cost lines, ${shown} warnings = Node`);
+    }
+    await page.context().close();
+  }
+
   // Custom access: niamh on PRACS has attendees and budget hidden
   {
     const { page } = await razor(browser, 'niamh');
@@ -128,6 +149,8 @@ const metric = async (page, label) => Number(await page.locator('.dashboard-metr
     assert.ok(!tabs.some((t) => /Attendees/.test(t)), 'no attendees tab');
     assert.equal(await page.locator('table').count(), 0, 'attendee data not on the page');
     assert.ok(!(await page.content()).includes('Budget</dt>'));
+    assert.ok(!tabs.some((t) => /Budget/.test(t)), 'no budget tab');
+    assert.equal(await page.locator('.hero-tile', { hasText: 'result' }).count(), 0, 'no result tile');
     log('niamh: attendees tab hidden and not sent, no budget; tabs =', tabs.filter((t) => !/coming/.test(t)).join(', '));
     await page.goto(`${R}/events?view=all`);
     const pracsBudget = await page.locator('tr', { hasText: 'PRACS' }).locator('td').last().innerText();

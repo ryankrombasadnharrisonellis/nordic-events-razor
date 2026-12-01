@@ -2,17 +2,19 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NordicEvents.Web.Data;
 using NordicEvents.Web.Lib;
+using NordicEvents.Web.Planning;
 using NordicEvents.Web.Security;
 using TaskStatus = NordicEvents.Web.Data.TaskStatus;
 
 namespace NordicEvents.Web.Pages.Events;
 
-// One event: Overview, Tasks and Attendees so far (the other tabs follow - see PORTING.md).
+// One event: Overview, Tasks, Attendees and Budget so far (the other tabs follow - see PORTING.md).
+// The plan numbers (budget, revenue, overview, needs attention) come from PlanCalculator, the same rules as the Node app.
 // What someone may see is decided here: hidden tabs are not loaded at all, money is left out when hidden.
 public class DetailModel(AppDb db) : AppPage(db)
 {
     public static readonly (string Key, string Label, string? Area)[] AllTabs =
-        [("overview", "Overview", null), ("tasks", "Tasks", "tasks"), ("attendees", "Attendees", "attendees")];
+        [("overview", "Overview", null), ("tasks", "Tasks", "tasks"), ("budget", "Budget", "budget"), ("attendees", "Attendees", "attendees")];
 
     [BindProperty(SupportsGet = true)] public string Id { get; set; } = "";
     [BindProperty(SupportsGet = true)] public string? Tab { get; set; }
@@ -28,7 +30,8 @@ public class DetailModel(AppDb db) : AppPage(db)
     public int Paid { get; private set; }
     public int Pending { get; private set; }
     public bool CanRunDesk { get; private set; }
-    public List<(string Text, string Href)> Warnings { get; private set; } = [];
+    public List<(string Text, string? Href)> Warnings { get; private set; } = [];
+    public PlanCalculator.Plan Plan { get; private set; } = null!;
 
     public async Task<IActionResult> OnGetAsync()
     {
@@ -39,37 +42,59 @@ public class DetailModel(AppDb db) : AppPage(db)
 
     private async Task<bool> LoadAsync()
     {
-        var e = await Db.Events.Include(x => x.Owner).Include(x => x.Venue).Include(x => x.Brands).ThenInclude(b => b.Brand)
-            .AsNoTracking().FirstOrDefaultAsync(x => x.Id == Id || x.Slug == Id);
+        // Everything the plan is worked out from, in one go (split into several queries by EF)
+        var e = await Db.Events.AsSplitQuery().AsNoTracking()
+            .Include(x => x.Owner).Include(x => x.Venue).Include(x => x.Brands).ThenInclude(b => b.Brand)
+            .Include(x => x.Tasks).ThenInclude(t => t.Owners).ThenInclude(o => o.User)
+            .Include(x => x.Attendees).Include(x => x.Staff).Include(x => x.Hotels).Include(x => x.TravelLegs)
+            .Include(x => x.Kit).Include(x => x.Exhibitors).Include(x => x.StockLines).ThenInclude(s => s.Product)
+            .Include(x => x.BudgetLines).ThenInclude(b => b.Supplier)
+            .Include(x => x.Sessions).ThenInclude(s => s.Speakers).ThenInclude(sp => sp.Speaker)
+            .FirstOrDefaultAsync(x => x.Id == Id || x.Slug == Id);
         if (e is null) return false;
         Event = e;
         Id = e.Id;
         Rights = await Access.ForEventAsync(Db, Me, e.Id);
-        Tabs = AllTabs.Where(t => t.Area is null || Rights.Sees(t.Area)).Select(t => (t.Key, t.Label)).ToList();
+        Tabs = AllTabs.Where(t => t.Area is null || (Rights.Sees(t.Area) && (t.Area != "budget" || Rights.Money))).Select(t => (t.Key, t.Label)).ToList();
         CanRunDesk = Access.CanRunDesk(Me, Rights);
+        Plan = PlanCalculator.Compute(e, DateTime.UtcNow);
 
+        // What this person may see: hidden areas are dropped before the page is built
         if (Rights.Sees("tasks"))
-            Tasks = await Db.Tasks.Where(t => t.EventId == e.Id).Include(t => t.Owners).ThenInclude(o => o.User)
-                .OrderBy(t => t.DueDate == null).ThenBy(t => t.DueDate).ThenBy(t => t.SortOrder).AsNoTracking().ToListAsync();
+            Tasks = e.Tasks.OrderBy(t => t.DueDate == null).ThenBy(t => t.DueDate).ThenBy(t => t.SortOrder).ToList();
         if (Rights.Sees("attendees"))
         {
-            Attendees = await Db.Attendees.Where(a => a.EventId == e.Id).OrderBy(a => a.LastName).ThenBy(a => a.FirstName).AsNoTracking().ToListAsync();
+            Attendees = e.Attendees.OrderBy(a => a.LastName).ThenBy(a => a.FirstName).ToList();
             if (!Rights.Money) foreach (var a in Attendees) a.Total = null;
-            var active = Attendees.Where(a => a.Status is not (RegistrationStatus.Cancelled or RegistrationStatus.Invited or RegistrationStatus.Waitlisted)
-                && a.Payment is not PaymentStatus.Cancelled).ToList();
-            AttendeeCount = active.Count;
-            Paid = active.Count(a => a.Payment == PaymentStatus.Paid);
-            Pending = active.Count(a => a.Payment == PaymentStatus.Pending);
         }
         if (!Rights.Money) { e.BudgetTotal = null; e.TargetRevenue = null; }
+        AttendeeCount = Plan.Overview.Registered;
+        Paid = Plan.Overview.Paid;
+        Pending = Plan.Overview.Pending;
 
-        // Needs attention: each line opens the rows it is about
-        var overdue = Tasks.Count(t => t.Status != TaskStatus.Done && t.DueDate < TodayUtc);
-        if (overdue > 0) Warnings.Add(($"{overdue} overdue task{(overdue == 1 ? "" : "s")}", "?tab=tasks&view=overdue"));
-        var noOwner = Tasks.Count(t => t.Status != TaskStatus.Done && t.Owners.Count == 0);
-        if (noOwner > 0) Warnings.Add(($"{noOwner} open task{(noOwner == 1 ? " has" : "s have")} no owner", "?tab=tasks&view=noowner"));
-        if (Pending > 0) Warnings.Add(($"{Pending} delegate payment{(Pending == 1 ? " is" : "s are")} still pending", "?tab=attendees&view=pending"));
+        // Needs attention: the plan's warnings this person may see, each opening the rows it is about
+        foreach (var w in Plan.Warnings)
+        {
+            if (w.Tab is not null && (!Rights.Sees(w.Tab) || (w.Tab == "budget" && !Rights.Money))) continue;
+            Warnings.Add((w.Text, WarningLink(w)));
+        }
         return true;
+    }
+
+    // Where a warning leads, on the tabs that exist in this version (others are shown without a link)
+    private static string? WarningLink(PlanCalculator.Warning w)
+    {
+        var f = w.Filter ?? [];
+        string? Get(string k) => f.TryGetValue(k, out var v) ? v as string : null;
+        return w.Tab switch
+        {
+            "tasks" => "?tab=tasks&view=" + (Get("view") ?? "open"),
+            "budget" => "?tab=budget",
+            "attendees" when Get("payment") == "PENDING" => "?tab=attendees&view=pending",
+            "attendees" when Get("view") == "not-converted" => "?tab=attendees&view=not_converted",
+            "attendees" => "?tab=attendees",
+            _ => null,
+        };
     }
 
     // ── Tasks ──
@@ -121,7 +146,7 @@ public class DetailModel(AppDb db) : AppPage(db)
     }
 
     // ── Attendees ──
-    public static readonly (string Key, string Label)[] AttendeeViews = [("all", "Everyone"), ("expected", "Not checked in"), ("checked_in", "Checked in"), ("pending", "Payment pending"), ("walkins", "Walk-ins")];
+    public static readonly (string Key, string Label)[] AttendeeViews = [("all", "Everyone"), ("expected", "Not checked in"), ("checked_in", "Checked in"), ("pending", "Payment pending"), ("walkins", "Walk-ins"), ("not_converted", "No exchange rate")];
 
     public static bool Checkable(Attendee a) =>
         a.Status is RegistrationStatus.Registered or RegistrationStatus.NoShow && a.Payment is not (PaymentStatus.Cancelled or PaymentStatus.RecordingsOnly);
@@ -135,6 +160,7 @@ public class DetailModel(AppDb db) : AppPage(db)
                 "checked_in" => a.Status == RegistrationStatus.CheckedIn,
                 "pending" => a.Payment == PaymentStatus.Pending,
                 "walkins" => a.IsWalkIn,
+                "not_converted" => Plan.Delegates.TryGetValue(a.Id, out var d) && d.NotConverted,
                 _ => true,
             })
             .Where(a => q.Length == 0 || $"{a.FirstName} {a.LastName} {a.Email} {a.Organisation} {a.OrderNo}".Contains(q, StringComparison.OrdinalIgnoreCase));

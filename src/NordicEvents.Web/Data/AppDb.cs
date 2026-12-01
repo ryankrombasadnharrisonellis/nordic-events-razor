@@ -24,6 +24,15 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Activity> Activities => Set<Activity>();
     public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<BudgetLine> BudgetLines => Set<BudgetLine>();
+    public DbSet<Hotel> Hotels => Set<Hotel>();
+    public DbSet<TravelLeg> TravelLegs => Set<TravelLeg>();
+    public DbSet<EventKitItem> Kit => Set<EventKitItem>();
+    public DbSet<Exhibitor> Exhibitors => Set<Exhibitor>();
+    public DbSet<StockLine> StockLines => Set<StockLine>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<Speaker> Speakers => Set<Speaker>();
+    public DbSet<SessionSpeaker> SessionSpeakers => Set<SessionSpeaker>();
 
     // One shared translator: EF Core compares options between DbContexts, and a new instance per request
     // would make it build a new internal service provider every time (it refuses after 20)
@@ -46,6 +55,13 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         o.MapEnum<RegistrationStatus>("RegistrationStatus", nameTranslator: t);
         o.MapEnum<YesNoTbc>("YesNoTbc", nameTranslator: t);
         o.MapEnum<SessionType>("SessionType", nameTranslator: t);
+        o.MapEnum<StayType>("StayType", nameTranslator: t);
+        o.MapEnum<TravelMode>("TravelMode", nameTranslator: t);
+        o.MapEnum<BookingStatus>("BookingStatus", nameTranslator: t);
+        o.MapEnum<BudgetCategory>("BudgetCategory", nameTranslator: t);
+        o.MapEnum<SpendStatus>("SpendStatus", nameTranslator: t);
+        o.MapEnum<KitStatus>("KitStatus", nameTranslator: t);
+        o.MapEnum<StockSource>("StockSource", nameTranslator: t);
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
@@ -68,7 +84,12 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<Event>().HasMany(x => x.Staff).WithOne().HasForeignKey(x => x.EventId);
         m.Entity<Event>().HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerId);
         m.Entity<Event>().HasOne(x => x.Venue).WithMany().HasForeignKey(x => x.VenueId);
+        m.Entity<SessionSpeaker>().HasKey(x => new { x.SessionId, x.SpeakerId });
         m.Entity<EventAccess>().Property(x => x.Areas).HasColumnType("jsonb");
+        m.Entity<Attendee>().Property(x => x.Days).HasColumnType("jsonb");
+        m.Entity<EventStaff>().Property(x => x.Days).HasColumnType("jsonb");
+        m.Entity<EventStaff>().Property(x => x.Nights).HasColumnType("jsonb");
+        m.Entity<Event>().Property(x => x.FxRates).HasColumnType("jsonb");
 
         foreach (var entity in m.Model.GetEntityTypes())
         {

@@ -25,17 +25,18 @@ same database (see "How parity is checked").
 | Shell, branding, login / logout, status pages | ✅ 30 Nov | Same CSS and logos; 404 / 403 / 400 pages keep their status code |
 | Dashboard | ✅ 30 Nov | Next event, numbers (each opens its rows), schedule, task queue (Overdue / Coming up / Mine / All open), recent activity. Calendar view and materials card not yet |
 | Events list | ✅ 30 Nov | Search, Current / Upcoming / All / by status with counts, budget blank when money hidden |
-| Event page: Overview | ✅ 30 Nov | Details in the event's time zone, Needs attention (links to the rows), venue contacts. Full plan numbers wait for the calc port |
+| Event page: Overview | ✅ 1 Dec | Details in the event's time zone, Needs attention from the plan (links to the rows on ported tabs), result tile, venue contacts. Material-shortage warnings (added outside the plan in Node) not yet |
 | Event page: Tasks | ✅ read + tick | Filters, search, tick done / open again with the Node rights. Add / edit / owners / checklists next |
 | Event page: Attendees | ✅ read + check in | Filters, search, check-in. Edit forms, walk-ins, Event desk (scan, badges, CPD, offline queue) next |
-| Calc engine (`server/lib/calc/plan.js`) | ⏳ | Port to C# with tests comparing every number to the Node output for each demo event |
+| Calc engine (`server/lib/calc/plan.js`) | ✅ 1 Dec | `Planning/PlanCalculator.cs`. Every field matches Node for 7 demo events (`PlanParityTests`, fixtures from `tools/parity/plan-fixtures.mjs`), plus a control test that a changed input is caught |
+| Event page: Budget | ✅ read 1 Dec | Summary, revenue, result, busiest day, venue check, cost lines by group. Hidden without money access. Add / edit cost lines next |
 | Create / edit event wizard, checklists | ⏳ | |
 | Tasks page, Staff, Speakers | ⏳ | |
 | Event tabs: Staff & travel, Agenda & speakers, Food, Event materials, Budget, Pricing & orders, Post-event, Files & notes | ⏳ | |
 | Event desk (Phase 2 in the Node app) | ⏳ | Same endpoint rules: device refs, earliest time wins, separate session attendance |
 | Catalogue & warehouse, Box tracker, Shipping, Design requests | ⏳ | |
 | Pricing, Suppliers & venues, Reports & ROI | ⏳ | |
-| Deploy (Railway or Azure) | ⏳ | Not deployed; the Node app stays live for the 4 Dec demo |
+| Deploy | ⏳ waiting for the GitHub repo | Railway project `nordic-events`: `Postgres-razor` (own database, demo data loaded) and `razor-db-setup` (runs the Node repo's prepare-db against Postgres-razor on each Node push, then stops - keeps the shared schema and demo data in step). The web service is added once `nordic-events-razor` exists on GitHub. `Dockerfile` runs the tests during the build |
 
 ## How parity is checked
 1. Load the Node seed into `nordic_events_razor` (README).
@@ -47,4 +48,8 @@ same database (see "How parity is checked").
 4. `dotnet test` for the pure rules (time zones incl. clock changes, access, enum names, money format, ids, login,
    anti-forgery).
 
-Last run 30 Nov 2026: all of the above passed; no server errors in the log.
+5. Plan parity: regenerate fixtures after changing the Node calculator or the demo data
+   (`DATABASE_URL=<razor db> node tools/parity/plan-fixtures.mjs`), then `dotnet test`.
+
+Last run 1 Dec 2026: all of the above passed, plus the Budget tab result and Needs attention list against the Node
+API for Copenhagen 2027, PRACS and the Manchester roadshow; no server errors in the log.
