@@ -44,7 +44,7 @@
                     @if (a.Organisation is not null) { <div class="nb-org">@a.Organisation</div> }
                     @if (a.TicketType is not null) { <span class="nb-ticket">@a.TicketType</span> }
                     <div class="nb-foot">
-                        <div><span class="nb-qr" role="img" aria-label="QR code @a.BadgeCode">@Html.Raw(NordicEvents.Web.Pages.Events.BadgesModel.Qr(a.BadgeCode!))</span><div class="nb-code">@a.BadgeCode</div></div>
+                        <div><span class="nb-qr" role="img" aria-label="QR code @a.BadgeCode">@Html.Raw(PrintQr.Svg(a.BadgeCode!))</span><div class="nb-code">@a.BadgeCode</div></div>
                         <div class="nb-when">@when<br />@e.City</div>
                     </div>
                 </article>

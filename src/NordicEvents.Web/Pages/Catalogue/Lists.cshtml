@@ -1,13 +1,13 @@
 @page "/catalogue/lists"
 @model NordicEvents.Web.Pages.Catalogue.ListsModel
 @{
-    ViewData["Title"] = "Printable lists";
-    ViewData["Subtitle"] = "Put catalogue items into a list, print it and tick everything off so nothing gets left behind.";
+    ViewData["Title"] = "Packing checklists";
+    ViewData["Subtitle"] = "Build a checklist from catalogue items, then tick off what you pack on screen or on paper.";
 }
 @section HeroActions {
     @if (Model.CanEdit) { <a class="btn" href="/catalogue/lists/new">+ New list</a> }
 }
-<partial name="_MaterialsNav" />
+<partial name="_PrintNav" />
 <form method="get" class="toolbar" role="search">
     <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search lists" aria-label="Search lists" />
     <button type="submit" class="btn-ghost small">Search</button>

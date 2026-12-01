@@ -4,14 +4,16 @@
     var ev = Model.Event;
     var list = Model.SelectedList;
     var promo = Model.Rows.Select(x => x.Code).OfType<string>().Distinct().ToList();
-    ViewData["Title"] = ev is null ? "Pricing" : "Event price sheet";
+    ViewData["Title"] = ev is null ? "Pricing & print" : "Event price sheet";
     ViewData["Subtitle"] = ev is null ? "Search and print Nordic product price lists." : ev.Name;
     ViewData["PrintPriceSheet"] = true;
+    var includesVat = ev is not null && Model.Rows.Count > 0 && Model.Rows.All(row => row.IncludesStockVat);
 }
 @section HeroActions {
     @if (ev is not null) { <a class="btn-ghost" href="/events/@ev.Id?tab=sales">← Event pricing & orders</a> }
     <button type="button" class="btn" data-print disabled="@(Model.Rows.Count == 0)">Print price sheet</button>
 }
+<partial name="_PrintNav" />
 <form method="get" class="price-controls no-print" role="search">
     @if (ev is null && list is not null)
     {
@@ -33,18 +35,66 @@
 <article class="price-sheet">
     <header class="price-sheet-head">
         <div>
-            <h2>@(ev is not null ? "Special offers" : list?.Name ?? "Product price list")</h2>
-            @if (ev is not null) { <p>@ev.Name · @Fmt.Range(ev.StartDate, ev.EndDate)</p> }
-            else if (list is not null) { <p>@list.Currency @if (list.ValidFrom is not null) { <text> · From @Fmt.Date(list.ValidFrom)</text> } @if (list.ValidTo is not null) { <text> · Until @Fmt.Date(list.ValidTo)</text> }</p> }
+            @if (ev is not null)
+            {
+                <p class="price-kicker">@ev.Name · @Fmt.Range(ev.StartDate, ev.EndDate)</p>
+                <h2>Special offers</h2>
+            }
+            else
+            {
+                <h2>@(list?.Name ?? "Product price list")</h2>
+                @if (list is not null)
+                {
+                    <p>@list.Currency @if (list.ValidFrom is not null) { <text> · From @Fmt.Date(list.ValidFrom)</text> } @if (list.ValidTo is not null) { <text> · Until @Fmt.Date(list.ValidTo)</text> }</p>
+                }
+            }
         </div>
         <img src="/brand/nordic-dnalife.png" alt="Nordic Laboratories and dnalife" />
     </header>
-    @if (promo.Count > 0) { <div class="price-promo">@foreach (var code in promo) { <span class="offer-pill">@code</span> }</div> }
+    @if (Model.Rows.Count > 0)
+    {
+        <div class="price-sheet-summary">
+            @if (Model.OrderUrl is not null)
+            {
+                <a class="price-sheet-qr" href="@Model.OrderUrl" aria-label="Open the event ordering page">@Html.Raw(PrintQr.Svg(Model.OrderUrl))</a>
+            }
+            <div>
+                @if (Model.OrderUrl is not null)
+                {
+                    <p class="price-qr-title">Scan to order <strong>at the event</strong></p>
+                }
+                <p class="small">
+                    @Model.Rows.Count @(Model.Rows.Count == 1 ? "product" : "products")@(Model.Rows.Count == Model.TotalProducts ? "" : $" of {Model.TotalProducts}")
+                </p>
+                @if (promo.Count > 0)
+                {
+                    <div class="price-promo" aria-label="Offer codes">@foreach (var code in promo) { <span class="offer-pill">@code</span> }</div>
+                }
+            </div>
+        </div>
+    }
     @if (Model.Rows.Count > 0)
     {
         <div class="price-table-wrap" role="region" aria-label="Price sheet" tabindex="0">
             <table>
-                <thead><tr><th scope="col">Manufacturer</th><th scope="col">Product</th><th scope="col">Size</th><th scope="col">RRP</th>@if (ev is not null) { <th class="price-highlight" scope="col">Event price</th> }</tr></thead>
+                <thead>
+                    <tr>
+                        <th scope="col">Manufacturer</th>
+                        <th scope="col">Product</th>
+                        <th scope="col">Size</th>
+                        <th class="price-number" scope="col">
+                            RRP
+                            @if (includesVat) { <small>incl. VAT</small> }
+                        </th>
+                        @if (ev is not null)
+                        {
+                            <th class="price-number price-highlight" scope="col">
+                                Event price
+                                @if (includesVat) { <small>incl. VAT</small> }
+                            </th>
+                        }
+                    </tr>
+                </thead>
                 <tbody>
                     @foreach (var row in Model.Rows)
                     {
@@ -58,5 +108,8 @@
         </div>
     }
     else { <p class="price-empty">No products match this price sheet.</p> }
-    <footer class="price-sheet-foot"><p>Demo prices</p></footer>
+    <footer class="price-sheet-foot">
+        @if (includesVat) { <p>Prices include @((ev!.StockVatRate ?? ev.VatRate).ToString("0.#%")) VAT.</p> }
+        <p>Demo prices@(ev is null ? "" : $" · {ev.Name}")</p>
+    </footer>
 </article>

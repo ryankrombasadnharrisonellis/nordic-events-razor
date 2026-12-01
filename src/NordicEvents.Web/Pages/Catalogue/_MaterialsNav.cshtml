@@ -1,10 +1,11 @@
-@* Catalogue and warehouse are one section: what we own, lists to print and tick off, and what's going out or coming back *@
 @{
-    var path = Context.Request.Path.Value ?? "";
-    string On(bool on) => on ? "active" : "";
+    var path = Context.Request.Path;
+    var lists = path.StartsWithSegments("/catalogue/lists");
+    var catalogue = path.StartsWithSegments("/catalogue") && !lists;
+    var warehouse = path.StartsWithSegments("/warehouse");
 }
 <nav class="seg sub-tabs materials-nav" aria-label="Catalogue and warehouse">
-    <a href="/catalogue" class="@On(path == "/catalogue" || (path.StartsWith("/catalogue/") && !path.StartsWith("/catalogue/lists")))">Catalogue · what we have</a>
-    <a href="/catalogue/lists" class="@On(path.StartsWith("/catalogue/lists"))">Printable lists · tick it all off</a>
-    <a href="/warehouse" class="@On(path.StartsWith("/warehouse"))">Dispatch & returns · what's moving</a>
+    <a href="/catalogue" class="@(catalogue ? "active" : null)" aria-current="@(catalogue ? "page" : null)">Catalogue</a>
+    <a href="/catalogue/lists" class="@(lists ? "active" : null)" aria-current="@(lists ? "page" : null)">Packing checklists</a>
+    <a href="/warehouse" class="@(warehouse ? "active" : null)" aria-current="@(warehouse ? "page" : null)">Dispatch & returns</a>
 </nav>

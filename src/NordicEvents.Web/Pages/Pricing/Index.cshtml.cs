@@ -7,10 +7,10 @@ using NordicEvents.Web.Security;
 
 namespace NordicEvents.Web.Pages.Pricing;
 
-public class IndexModel(AppDb db) : AppPage(db)
+public class IndexModel(AppDb db, IConfiguration configuration) : AppPage(db)
 {
     public sealed record Row(string Name, string Manufacturer, string? Size, decimal List, string Currency,
-        decimal? Offer = null, string? OfferCurrency = null, string? Code = null);
+        decimal? Offer = null, string? OfferCurrency = null, string? Code = null, bool IncludesStockVat = false);
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }
     [BindProperty(SupportsGet = true)] public string? Manufacturer { get; set; }
     [BindProperty(SupportsGet = true)] public string? ListId { get; set; }
@@ -18,6 +18,8 @@ public class IndexModel(AppDb db) : AppPage(db)
     public PriceList? SelectedList { get; private set; }
     public List<PriceList> Lists { get; private set; } = [];
     public IReadOnlyList<Row> Rows { get; private set; } = [];
+    public int TotalProducts { get; private set; }
+    public string? OrderUrl { get; private set; }
     public IReadOnlyList<string> Manufacturers { get; private set; } = [];
 
     public async Task<IActionResult> OnGetAsync(string? eventId)
@@ -43,6 +45,10 @@ public class IndexModel(AppDb db) : AppPage(db)
             if (Event is null) return NotFound();
             var rights = await Access.ForEventAsync(Db, Me, Event.Id);
             if (!rights.Money || !rights.Sees("sales")) return StatusCode(403);
+            var orderUrl = configuration[$"Pricing:OrderUrls:{Event.Slug}"];
+            if (orderUrl is { Length: > 0 and <= 1024 } && Uri.TryCreate(orderUrl, UriKind.Absolute, out var url)
+                && url.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(url.UserInfo))
+                OrderUrl = url.AbsoluteUri;
             var merged = new Dictionary<string, Row>();
             if (rights.Sees("kit"))
             {
@@ -52,7 +58,7 @@ public class IndexModel(AppDb db) : AppPage(db)
                 {
                     if (item.Product is not { } p) continue;
                     var price = PlanCalculator.StockCalc(item, Event);
-                    merged[p.Id] = ToRow(p, (decimal)price.PriceInclVat, p.Currency) with { Offer = (decimal)price.EventPrice, OfferCurrency = p.Currency };
+                    merged[p.Id] = ToRow(p, (decimal)price.PriceInclVat, p.Currency) with { Offer = (decimal)price.EventPrice, OfferCurrency = p.Currency, IncludesStockVat = true };
                 }
             }
             var offers = await Db.Offers.AsNoTracking().Include(o => o.Product).ThenInclude(p => p!.Brand)
@@ -61,11 +67,12 @@ public class IndexModel(AppDb db) : AppPage(db)
             {
                 if (o.Product is not { } p) continue;
                 merged[p.Id] = (merged.GetValueOrDefault(p.Id) ?? ToRow(p, p.ListPrice, p.Currency)) with
-                    { Offer = o.EventPrice, OfferCurrency = Event.Currency, Code = o.PromoCode };
+                    { Offer = o.EventPrice, OfferCurrency = Event.Currency, Code = o.PromoCode, IncludesStockVat = false };
             }
             rows = merged.Values;
         }
         var available = rows.ToList();
+        TotalProducts = available.Count;
         Manufacturers = available.Select(x => x.Manufacturer).Where(s => s.Length > 0).Distinct().Order().ToList();
         if (!Manufacturers.Contains(Manufacturer)) Manufacturer = null;
         var q = Q?.Trim();

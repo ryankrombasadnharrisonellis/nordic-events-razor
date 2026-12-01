@@ -4,7 +4,6 @@ using NordicEvents.Web.Data;
 using NordicEvents.Web.Lib;
 using NordicEvents.Web.Security;
 using NordicEvents.Web.Services;
-using QRCoder;
 
 namespace NordicEvents.Web.Pages.Events;
 
@@ -22,14 +21,6 @@ public class BadgesModel(AppDb db, DeskService desk) : AppPage(db)
     public List<Attendee> Rows { get; private set; } = [];
     public HashSet<string> Picked { get; private set; } = [];
     public bool CanMark { get; private set; }
-
-    // The QR code as inline SVG (made here, no outside service)
-    public static string Qr(string code)
-    {
-        using var gen = new QRCodeGenerator();
-        using var data = gen.CreateQrCode(code, QRCodeGenerator.ECCLevel.M);
-        return new SvgQRCode(data).GetGraphic(new System.Drawing.Size(240, 240), "#000000", "#ffffff", drawQuietZones: true);
-    }
 
     private async Task<IActionResult?> LoadAsync()
     {

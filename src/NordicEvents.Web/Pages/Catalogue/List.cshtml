@@ -7,11 +7,11 @@
     var edit = Model.CanEdit;
 }
 @section HeroActions {
-    <a href="/catalogue/lists" class="btn-ghost">All lists</a>
+    <a href="/catalogue/lists" class="btn-ghost">All packing checklists</a>
     @if (edit) { <a href="/catalogue?list=@l.Id" class="btn-ghost">+ Add items from the catalogue</a> }
-    <button type="button" class="btn" data-print disabled="@(l.Items.Count == 0)">Print list</button>
+    <button type="button" class="btn" data-print disabled="@(l.Items.Count == 0)">Print checklist</button>
 }
-<div class="no-print"><partial name="_MaterialsNav" /></div>
+<partial name="_PrintNav" />
 <div class="row gap wrap no-print list-tools">
     <span class="small @(l.Items.Count > 0 && Model.Ticked == l.Items.Count ? "text-green strong" : "muted")" data-tick-count>@Model.Ticked of @l.Items.Count ticked off</span>
     <span class="grow"></span>

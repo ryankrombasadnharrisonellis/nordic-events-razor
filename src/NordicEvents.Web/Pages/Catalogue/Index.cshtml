@@ -13,7 +13,6 @@
 @section HeroActions {
     @if (Model.CanEdit)
     {
-        <a class="btn-ghost" href="/catalogue/lists">Printable lists</a>
         <a class="btn" href="/catalogue/new">+ Add to the catalogue</a>
     }
 }
@@ -29,56 +28,57 @@
     </nav>
 }
 <partial name="_MaterialsNav" />
-@if (Model.CanEdit && plan is null && list is null)
-{
-    <form method="get" class="plan-intro">
+<div class="catalogue-tools">
+    <form method="get" class="catalogue-search" role="search">
         <input type="hidden" name="tab" value="@tab.Key" />
-        <span class="plan-ico" aria-hidden="true">📋</span>
-        <label for="plan-pick" class="strong">Plan materials for an event</label>
-        <select id="plan-pick" name="plan" data-autosubmit required>
-            <option value="">- Choose an event to plan for -</option>
-            @foreach (var e in Model.Upcoming) { <option value="@e.Id">@e.Name · @Fmt.DayMonth(e.StartDate)</option> }
-        </select>
-        <noscript><button type="submit" class="btn small">Start</button></noscript>
-        <span class="muted">Pick an event to add materials to its list. Click anything to see it large.</span>
-    </form>
-    <form method="get" class="plan-intro">
-        <input type="hidden" name="tab" value="@tab.Key" />
-        <span class="plan-ico" aria-hidden="true">🖨️</span>
-        <label for="list-pick" class="strong">Make a list to print</label>
-        <select id="list-pick" name="list" data-autosubmit required>
-            <option value="">- Choose a list to add to -</option>
-            <option value="new">+ New list…</option>
-            @foreach (var (l, n) in Model.Lists) { <option value="@l.Id">@l.Name · @n items</option> }
-        </select>
-        <noscript><button type="submit" class="btn small">Start</button></noscript>
-        <span class="muted">Pick items into a list, then print it and tick everything off. A list doesn't book any stock.</span>
-    </form>
-}
-<form method="get" class="toolbar wrap" role="search">
-    <input type="hidden" name="tab" value="@tab.Key" />
-    @if (plan is not null) { <input type="hidden" name="plan" value="@plan.Id" /> }
-    @if (list is not null) { <input type="hidden" name="list" value="@list.Id" /> }
-    <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search @tab.Title.ToLowerInvariant()…" aria-label="Search @tab.Title.ToLowerInvariant()" />
-    @{
-        var filters = new List<(string Name, string Title, string? Current, List<string> Values)>
+        @if (plan is not null) { <input type="hidden" name="plan" value="@plan.Id" /> }
+        @if (list is not null) { <input type="hidden" name="list" value="@list.Id" /> }
+        <input class="catalogue-query" type="search" name="q" value="@Model.Q" placeholder="Search @tab.Title.ToLowerInvariant()…" aria-label="Search @tab.Title.ToLowerInvariant()" />
+        @{
+            var filters = new List<(string Name, string Title, string? Current, List<string> Values)>
+            {
+                ("brand", "Brand", Model.Brand, Model.Options(i => i.BrandLabel).ToList()),
+                ("language", "Language", Model.Language, Model.Options(i => i.Language).ToList()),
+            };
+            if (stockTabs.Contains(tab.Key)) filters.Add(("where", "Stored at", Model.Where, Model.Options(i => i.StoredAt).ToList()));
+            if (moneyTabs.Contains(tab.Key)) filters.Add(("currency", "Currency", Model.Currency, Model.Options(i => i.Currency).ToList()));
+        }
+        @foreach (var f in filters.Where(f => f.Values.Count > 1))
         {
-            ("brand", "Brand", Model.Brand, Model.Options(i => i.BrandLabel).ToList()),
-            ("language", "Language", Model.Language, Model.Options(i => i.Language).ToList()),
-        };
-        if (stockTabs.Contains(tab.Key)) filters.Add(("where", "Stored at", Model.Where, Model.Options(i => i.StoredAt).ToList()));
-        if (moneyTabs.Contains(tab.Key)) filters.Add(("currency", "Currency", Model.Currency, Model.Options(i => i.Currency).ToList()));
-    }
-    @foreach (var f in filters.Where(f => f.Values.Count > 1))
+            <select name="@f.Name" aria-label="@f.Title" data-autosubmit>
+                <option value="">@f.Title: all</option>
+                @foreach (var v in f.Values) { <option selected="@(v == f.Current)">@v</option> }
+            </select>
+        }
+        <button type="submit" class="btn-ghost">Search</button>
+        <span class="muted small">@Model.Shown shown</span>
+    </form>
+    @if (Model.CanEdit && plan is null && list is null)
     {
-        <select name="@f.Name" aria-label="@f.Title" data-autosubmit>
-            <option value="">@f.Title: all</option>
-            @foreach (var v in f.Values) { <option selected="@(v == f.Current)">@v</option> }
-        </select>
+        <div class="catalogue-actions" role="group" aria-label="Use catalogue materials">
+            <form method="get">
+                <input type="hidden" name="tab" value="@tab.Key" />
+                <label for="plan-pick">Plan for an event</label>
+                <select id="plan-pick" name="plan" data-autosubmit required>
+                    <option value="">Choose an event</option>
+                    @foreach (var e in Model.Upcoming) { <option value="@e.Id">@e.Name · @Fmt.DayMonth(e.StartDate)</option> }
+                </select>
+                <noscript><button type="submit" class="btn small">Start planning</button></noscript>
+            </form>
+            <form method="get">
+                <input type="hidden" name="tab" value="@tab.Key" />
+                <label for="list-pick">Build a packing checklist</label>
+                <select id="list-pick" name="list" data-autosubmit required aria-describedby="printable-list-hint">
+                    <option value="">Choose or create a list</option>
+                    <option value="new">+ New list…</option>
+                    @foreach (var (l, n) in Model.Lists) { <option value="@l.Id">@l.Name · @n items</option> }
+                </select>
+                <noscript><button type="submit" class="btn small">Open list</button></noscript>
+                <span class="muted small" id="printable-list-hint">Packing checklists leave stock available.</span>
+            </form>
+        </div>
     }
-    <button type="submit" class="btn-ghost small">Search</button>
-    <span class="muted small">@Model.Shown shown</span>
-</form>
+</div>
 
 @if (Model.Groups.Count == 0)
 {
