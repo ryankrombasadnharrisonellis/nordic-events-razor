@@ -51,15 +51,14 @@
         </section>
     }
     <div class="dashboard-metrics">
-        <a href="/events?view=upcoming" class="dashboard-metric"><strong>@Model.UpcomingEvents</strong><span>Upcoming events</span><span aria-hidden="true">↗</span></a>
         <a href="/tasks?view=open" class="dashboard-metric"><strong>@Model.OpenTasks</strong><span>Open tasks</span><span aria-hidden="true">↗</span></a>
         <a href="/tasks?view=overdue" class="dashboard-metric@(Model.OverdueTasks > 0 ? " due" : "")"><strong>@Model.OverdueTasks</strong><span>Overdue tasks</span><span aria-hidden="true">↗</span></a>
         <div class="dashboard-metric" title="The Box tracker is coming next in this version"><strong>@Model.BoxesMoving</strong><span>Boxes on the move</span><span class="muted small">Box tracker coming next</span></div>
     </div>
 </div>
 
-<div class="dashboard-work">
-    <section class="dashboard-schedule" aria-labelledby="dashboard-schedule-heading">
+<div class="dashboard-work dashboard-planning">
+    <section class="dashboard-schedule dashboard-schedule-colour" aria-labelledby="dashboard-schedule-heading">
         <div class="dashboard-section-heading">
             <h2 id="dashboard-schedule-heading">Event schedule</h2>
         </div>
@@ -76,12 +75,12 @@
                     <span class="badge @Fmt.Tone(e.Status)">@Fmt.Label(e.Status)</span>
                 </a>
             }
-            <a class="dashboard-section-link" href="/events?view=upcoming">View all @Model.UpcomingEvents upcoming events →</a>
+            <a class="dashboard-section-link" href="/events">View all events →</a>
         </div>
     </section>
 
     <section id="task-queue" class="dashboard-task-section" aria-labelledby="dashboard-task-heading">
-        <section class="card dashboard-task-card">
+        <section class="card dashboard-task-card dashboard-task-colour">
             <div class="card-head"><h3 id="dashboard-task-heading">Task queue</h3><a class="small" href="/tasks?view=@Model.Queue">All of these on the Tasks page →</a></div>
             <nav class="seg" aria-label="Task queue">
                 @foreach (var (key, text, _) in IndexModel.Queues)
@@ -111,7 +110,7 @@
             </ul>
             @if (Model.QueueCount > Model.QueueTasks.Count)
             {
-                <p class="muted small">Showing @Model.QueueTasks.Count of @Model.QueueCount - each task opens on its event's Tasks tab (the all-tasks page is coming next).</p>
+                <p class="muted small">Showing @Model.QueueTasks.Count of @Model.QueueCount tasks.</p>
             }
         </section>
     </section>

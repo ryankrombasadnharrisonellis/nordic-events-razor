@@ -57,6 +57,7 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
     public List<Shipment> Shipments { get; private set; } = [];
     public List<Supplier> Suppliers { get; private set; } = [];
     public Dictionary<string, double> Cpd { get; private set; } = [];
+    public Dictionary<string, (string? Photo, string? Color)> StaffPhotos { get; private set; } = [];
 
     // This page as it is now (forms come back here)
     public string Here => Request.Path + Request.QueryString;
@@ -70,6 +71,13 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         {
             Assets = await Db.Assets.AsNoTracking().Include(a => a.CatalogueItem).Where(a => a.EventId == Event.Id).OrderBy(a => a.AssetTag).ToListAsync();
             Shipments = await Db.Shipments.AsNoTracking().Include(s => s.Parcels).ThenInclude(p => p.Asset).Where(s => s.EventId == Event.Id).OrderBy(s => s.Number).ToListAsync();
+        }
+        if (Tab is "staff" or "agenda" && Rights.Sees("staff"))
+        {
+            var ids = Event.Staff.Select(p => p.UserId).OfType<string>().Distinct().ToArray();
+            if (ids.Length > 0)
+                StaffPhotos = await Db.Users.AsNoTracking().Where(u => ids.Contains(u.Id))
+                    .Select(u => new { u.Id, u.PhotoUrl, u.AvatarColor }).ToDictionaryAsync(u => u.Id, u => (u.PhotoUrl, u.AvatarColor));
         }
         if (Tab == "post") Suppliers = await Db.Suppliers.AsNoTracking().OrderBy(s => s.Name).ToListAsync();
         return Page();

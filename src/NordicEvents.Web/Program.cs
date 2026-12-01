@@ -38,6 +38,8 @@ builder.Services.AddRazorPages(o => { o.Conventions.AddPageRoute("/Events/Edit",
     o.Conventions.AddPageRoute("/Suppliers/Edit", "/suppliers/new");
     o.Conventions.AddPageRoute("/Suppliers/Edit", "/venues/new");
     o.Conventions.AddPageRoute("/Suppliers/Edit", "/venues/{id}/edit");
+    o.Conventions.AddPageRoute("/Catalogue/Edit", "/catalogue/new");
+    o.Conventions.AddPageRoute("/Catalogue/ListEdit", "/catalogue/lists/new");
 });
 
 // Behind Railway's proxy: trust X-Forwarded-Proto so the app knows the page is https (secure cookies)
@@ -49,6 +51,16 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 });
 
 var app = builder.Build();
+
+// Existing Railway databases get these additive fields before this release starts serving requests.
+if (builder.Configuration["NORDIC_EVENTS_PROFILE_SCHEMA"] is { Length: > 0 } schemaPath)
+{
+    await using var releaseScope = app.Services.CreateAsyncScope();
+    var db = releaseScope.ServiceProvider.GetRequiredService<AppDb>();
+    var sql = await File.ReadAllTextAsync(schemaPath);
+    await db.Database.ExecuteSqlRawAsync(sql);
+    app.Logger.LogInformation("Staff and speaker profile schema verified.");
+}
 app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment()) app.UseExceptionHandler("/Error");

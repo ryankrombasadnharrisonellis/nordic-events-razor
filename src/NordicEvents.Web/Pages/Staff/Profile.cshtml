@@ -1,0 +1,83 @@
+@page "/staff/{id}"
+@model NordicEvents.Web.Pages.Staff.ProfileModel
+@{
+    var p = Model.Person;
+    ViewData["Title"] = p?.Name ?? "Add staff";
+    ViewData["Subtitle"] = p is null ? "Create a staff login and directory profile." : string.Join(" · ", new[] { p.JobTitle, p.Department }.Where(s => !string.IsNullOrWhiteSpace(s)));
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/staff">← Staff directory</a>
+    @if (Model.CanEdit && !Model.Editing) { <a class="btn" href="/staff/@p!.Id?edit=true">Edit profile</a> }
+}
+
+@if (Model.Editing)
+{
+    <section class="card record-form">
+        <h3>@(p is null ? "New staff member" : "Profile details")</h3>
+        <form method="post" enctype="multipart/form-data">
+            <div asp-validation-summary="All" class="profile-validation" role="alert"></div>
+            <div class="form-grid">
+                <label class="field"><span>Full name</span><input asp-for="Form.Name" autocomplete="name" required /></label>
+                <label class="field"><span>Work email</span><input asp-for="Form.Email" type="email" autocomplete="email" required /></label>
+                @if (p is null)
+                {
+                    <label class="field"><span>Username</span><input asp-for="Form.Username" autocomplete="off" required /></label>
+                    <label class="field"><span>Initial password</span><input asp-for="Form.Password" type="password" autocomplete="new-password" minlength="12" required /><small class="muted">Share it privately with the staff member.</small></label>
+                }
+                <label class="field"><span>Job title</span><input asp-for="Form.JobTitle" /></label>
+                <label class="field"><span>Team</span><input asp-for="Form.Department" /></label>
+                <label class="field"><span>Base city</span><input asp-for="Form.HomeCity" /></label>
+                <label class="field"><span>Base country</span><input asp-for="Form.HomeCountry" /></label>
+                <label class="field"><span>Phone</span><input asp-for="Form.Phone" type="tel" /></label>
+                <label class="field"><span>Dietary needs</span><input asp-for="Form.Dietary" /></label>
+                <label class="field"><span>Photo upload</span><input asp-for="Form.Photo" type="file" accept="image/jpeg,image/png,image/webp" /><small class="muted">JPG, PNG or WebP up to 512 KB.</small></label>
+                <label class="field"><span>Or use a photo link</span><input asp-for="Form.PhotoUrl" type="url" /></label>
+                @if (p?.PhotoUrl is not null) { <label class="check field wide"><input asp-for="Form.RemovePhoto" /> Remove current photo</label> }
+                <label class="field wide"><span>Planning notes</span><textarea asp-for="Form.Notes" rows="4" maxlength="3000"></textarea><small class="muted">Visible to this person and event managers.</small></label>
+            </div>
+            <div class="form-bar">
+                <button type="submit" class="btn">@(p is null ? "Add staff member" : "Save profile")</button>
+                <a class="btn-ghost" href="@(p is null ? "/staff" : $"/staff/{p.Id}")">Cancel</a>
+            </div>
+        </form>
+    </section>
+}
+else if (p is not null)
+{
+    <div class="grid-2 profile-grid">
+        <section class="card person-card">
+            <div class="person-card-heading">
+                <partial name="_PersonPhoto" model="(p.Name, p.AvatarColor, p.PhotoUrl, 104)" />
+                <div>
+                    <h2>@p.Name</h2>
+                    <p class="muted">@p.JobTitle</p>
+                    <span class="badge blue">@Fmt.Label(p.Role)</span>
+                </div>
+            </div>
+            <dl class="dl">
+                <dt>Team</dt><dd>@(p.Department ?? "—")</dd>
+                <dt>Based in</dt><dd>@string.Join(", ", new[] { p.HomeCity, p.HomeCountry }.Where(s => !string.IsNullOrWhiteSpace(s)))</dd>
+                <dt>Email</dt><dd><a href="mailto:@p.Email">@p.Email</a></dd>
+                <dt>Phone</dt><dd>@(p.Phone ?? "—")</dd>
+                @if (Model.ShowsNotes) { <dt>Dietary needs</dt><dd>@(p.Dietary ?? "None recorded")</dd> }
+            </dl>
+        </section>
+        @if (Model.ShowsNotes)
+        {
+            <section class="card profile-notes">
+                <h3>Planning notes</h3>
+                <p class="pre-line">@(p.Notes ?? "No notes recorded.")</p>
+            </section>
+        }
+    </div>
+    <section class="card">
+        <h3>Events</h3>
+        @if (Model.Events.Count == 0) { <p class="muted">No event assignments to show.</p> }
+        <ul class="list">
+            @foreach (var entry in Model.Events)
+            {
+                <li><div><a class="strong" href="/events/@entry.Event.Id?tab=staff">@entry.Event.Name</a><div class="muted small">@Fmt.Range(entry.Event.StartDate, entry.Event.EndDate) @entry.Role</div></div><span class="badge @Fmt.Tone(entry.Status)">@Fmt.Label(entry.Status)</span></li>
+            }
+        </ul>
+    </section>
+}

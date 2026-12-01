@@ -1,0 +1,53 @@
+@page "/warehouse"
+@model NordicEvents.Web.Pages.Catalogue.WarehouseModel
+@{
+    ViewData["Title"] = "Catalogue & warehouse";
+    ViewData["Subtitle"] = "Pick materials for upcoming events, dispatch what’s packed and count back what comes home.";
+    var outbound = Model.Outbound;
+    var queue = outbound ? "" : "out";
+    var visible = Model.Visible;
+    string Q(string? queueKey, bool late) => "/warehouse?" + string.Join("&", new[] { queueKey is { Length: > 0 } ? $"queue={queueKey}" : null, late ? "late=true" : null, string.IsNullOrEmpty(Model.Q) ? null : $"q={Uri.EscapeDataString(Model.Q)}" }.OfType<string>());
+}
+<partial name="_MaterialsNav" />
+<div class="warehouse-summary">
+    <a class="warehouse-metric" aria-current="@(outbound ? "true" : null)" href="/warehouse"><strong>@Model.ToSend.Count</strong><span>Events to dispatch</span></a>
+    <a class="warehouse-metric" aria-current="@(!outbound ? "true" : null)" href="/warehouse?queue=out"><strong>@Model.Out.Count</strong><span>Events with kit out</span></a>
+    <a class="warehouse-metric@(Model.Overdue > 0 ? " late" : "")" aria-current="@(Model.Late ? "true" : null)" href="@Q(queue, !Model.Late)"><strong>@Model.Overdue</strong><span>@(outbound ? "Overdue dispatches" : "Overdue returns")</span></a>
+</div>
+<section class="card warehouse-queue">
+    <div class="card-head"><h3>@(outbound ? "Dispatch queue" : "Returns queue")</h3></div>
+    <p class="muted">@(outbound ? "Open an event’s materials list to see quantities, pack materials and record dispatch." : "Open the event’s materials list and record what came back, what was used and anything damaged or missing.")</p>
+    <form method="get" class="toolbar" role="search">
+        @if (!outbound) { <input type="hidden" name="queue" value="out" /> }
+        @if (Model.Late) { <input type="hidden" name="late" value="true" /> }
+        <input class="search" type="search" name="q" value="@Model.Q" aria-label="Find a warehouse event" placeholder="Search events or locations" />
+        <button type="submit" class="btn-ghost small">Search</button>
+    </form>
+    @if (visible.Count == 0)
+    {
+        <p class="warehouse-empty">@(!string.IsNullOrWhiteSpace(Model.Q) ? "No events match this search." : Model.Late ? "Nothing is overdue in this queue." : outbound ? "Everything is dispatched. New packing lists will appear here." : "All event materials are checked in.")</p>
+    }
+    <div class="warehouse-jobs">
+        @foreach (var j in visible)
+        {
+            var due = Model.Due(j);
+            var days = NordicEvents.Web.Pages.Catalogue.WarehouseModel.DaysFromToday(due);
+            var e = j.Event;
+            <article class="warehouse-job@(days < 0 ? " late" : "")">
+                <div class="row between gap">
+                    <span class="muted small">@(outbound ? "Ship by" : "Back by") @Fmt.DayMonth(due)</span>
+                    @if (days < 0) { <span class="badge red">@(-days)d overdue</span> }
+                    else if (days == 0) { <span class="badge amber">Due today</span> }
+                    else { <span class="badge @(days <= 7 ? "amber" : "grey")">In @(days)d</span> }
+                </div>
+                <h3>@e.Name</h3>
+                <p class="muted small">@string.Join(", ", new[] { e.City, e.Country }.Where(x => !string.IsNullOrEmpty(x))) · @Fmt.Range(e.StartDate, e.EndDate)</p>
+                <div class="row gap warehouse-job-details"><strong>@j.Lines lines · @j.Pieces pieces</strong>@if (outbound && j.OpenDesignJobs > 0) { <span class="badge amber">@j.OpenDesignJobs design requests open</span> }</div>
+                <a class="btn-ghost small" href="/events/@e.Id?tab=kit&view=boxes@(outbound ? "" : "&checkin=1")">@(outbound ? "Pick & dispatch" : "Check in returns") →</a>
+            </article>
+        }
+    </div>
+</section>
+<div class="warehouse-shortcuts">
+    <section class="card"><div class="card-head"><h3>Count or move stock</h3></div><p class="muted">Open a catalogue item to record a recount or change where it’s stored.</p><a href="/catalogue">Browse materials →</a></section>
+</div>

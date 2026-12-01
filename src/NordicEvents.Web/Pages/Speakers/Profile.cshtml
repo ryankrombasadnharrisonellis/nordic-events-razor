@@ -1,0 +1,49 @@
+@page "/speakers/{id}/profile"
+@model NordicEvents.Web.Pages.Speakers.ProfileModel
+@{
+    var p = Model.Person;
+    ViewData["Title"] = p.Name;
+    ViewData["Subtitle"] = string.Join(" · ", new[] { p.Title, p.Organisation }.Where(x => !string.IsNullOrWhiteSpace(x)));
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/speakers">← Speakers</a>
+    @if (Model.CanEdit) { <a class="btn" href="/speakers/@p.Id">Edit speaker</a> }
+}
+<div class="grid-2 profile-grid">
+    <section class="card person-card">
+        <div class="person-card-heading">
+            <partial name="_PersonPhoto" model="(p.Name, (string?)null, p.PhotoUrl, 104)" />
+            <div>
+                <h2>@p.Name</h2>
+                <p class="muted">@p.Title</p>
+                <span class="badge blue">@(p.IsInternal ? "Nordic speaker" : "Speaker")</span>
+            </div>
+        </div>
+        <dl class="dl">
+            <dt>Organisation</dt><dd>@(p.Organisation ?? "—")</dd>
+            <dt>Based in</dt><dd>@(p.Country ?? "Not recorded")</dd>
+            @if (Model.ShowsFees)
+            {
+                <dt>Default fee</dt><dd>@(p.DefaultFee is not { } fee || p.FeeCurrency is not { } currency ? "Not set" : fee == 0 ? "No fee" : Fmt.Money(fee, currency, 2))</dd>
+            }
+            <dt>Email</dt><dd>@if (p.Email is not null) { <a href="mailto:@p.Email">@p.Email</a> } else { <text>—</text> }</dd>
+            <dt>Phone</dt><dd>@(p.Phone ?? "—")</dd>
+            @if (ProfilePhoto.WebLink(p.Linkedin) is { } website) { <dt>Website</dt><dd><a href="@website">Open speaker website</a></dd> }
+        </dl>
+    </section>
+    <section class="card profile-notes">
+        <h3>About the speaker</h3>
+        <p class="pre-line">@(p.Bio ?? "No bio recorded.")</p>
+        @if (p.Topics is not null) { <h4>Topics</h4><p>@p.Topics</p> }
+    </section>
+</div>
+<section class="card">
+    <h3>Events</h3>
+    @if (Model.Events.Count == 0) { <p class="muted">No event assignments to show.</p> }
+    <ul class="list">
+        @foreach (var entry in Model.Events)
+        {
+            <li><div><a class="strong" href="/events/@entry.Event.Id?tab=agenda">@entry.Event.Name</a><div class="muted small">@Fmt.Range(entry.Event.StartDate, entry.Event.EndDate)</div></div><span class="badge @Fmt.Tone(entry.Status)">@Fmt.Label(entry.Status)</span></li>
+        }
+    </ul>
+</section>

@@ -49,6 +49,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<AssetMovement> AssetMovements => Set<AssetMovement>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<DesignJob> DesignJobs => Set<DesignJob>();
+    public DbSet<DesignAttachment> DesignAttachments => Set<DesignAttachment>();
+    public DbSet<CatalogueList> CatalogueLists => Set<CatalogueList>();
+    public DbSet<CatalogueListItem> CatalogueListItems => Set<CatalogueListItem>();
     public DbSet<DeskScan> DeskScans => Set<DeskScan>();
     public DbSet<SessionAttendance> SessionAttendance => Set<SessionAttendance>();
 
@@ -86,6 +89,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         o.MapEnum<ShipmentStatus>("ShipmentStatus", nameTranslator: t);
         o.MapEnum<MaterialKind>("MaterialKind", nameTranslator: t);
         o.MapEnum<StockMovementType>("StockMovementType", nameTranslator: t);
+        o.MapEnum<CatalogueCategory>("CatalogueCategory", nameTranslator: t);
+        o.MapEnum<DesignJobStatus>("DesignJobStatus", nameTranslator: t);
+        o.MapEnum<MovementStatus>("MovementStatus", nameTranslator: t);
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
@@ -98,6 +104,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     protected override void OnModelCreating(ModelBuilder m)
     {
         m.Entity<EventTask>().ToTable("Task");
+        m.Entity<PriceList>();
+        m.Entity<PriceListItem>();
         m.Entity<EventBrand>().HasKey(x => new { x.EventId, x.BrandId });
         m.Entity<TaskOwner>().HasKey(x => new { x.TaskId, x.UserId });
         m.Entity<EventTask>().HasMany(x => x.Owners).WithOne().HasForeignKey(x => x.TaskId);
@@ -123,7 +131,15 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<DeskScan>().Property(x => x.Result).HasColumnType("jsonb");
         m.Entity<Session>().HasMany(x => x.Attendance).WithOne().HasForeignKey(x => x.SessionId);
         m.Entity<Event>().HasOne(x => x.Report).WithOne().HasForeignKey<EventReport>(r => r.EventId);
-        m.Entity<Shipment>().HasMany(x => x.Parcels).WithOne().HasForeignKey(x => x.ShipmentId);
+        m.Entity<Shipment>().HasMany(x => x.Parcels).WithOne(x => x.Shipment).HasForeignKey(x => x.ShipmentId);
+        m.Entity<Shipment>().HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById);
+        m.Entity<Asset>().HasMany(x => x.Movements).WithOne(x => x.Asset).HasForeignKey(x => x.AssetId);
+        m.Entity<AssetMovement>().Property(x => x.Destination).HasColumnType("jsonb");
+        m.Entity<CatalogueItem>().HasOne(x => x.MadeForEvent).WithMany().HasForeignKey(x => x.MadeForEventId);
+        m.Entity<CatalogueList>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.ListId);
+        m.Entity<CatalogueList>().HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById);
+        m.Entity<DesignJob>().HasMany(x => x.Attachments).WithOne().HasForeignKey(x => x.JobId);
+        m.Entity<DesignJob>().HasOne(x => x.RequestedBy).WithMany().HasForeignKey(x => x.RequestedById);
 
         foreach (var entity in m.Model.GetEntityTypes())
         {

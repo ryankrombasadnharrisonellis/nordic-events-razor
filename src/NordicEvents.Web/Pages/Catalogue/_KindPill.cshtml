@@ -1,0 +1,3 @@
+@model NordicEvents.Web.Data.MaterialKind
+@{ var (text, css) = NordicEvents.Web.Services.CatalogueRules.KindPill(Model); }
+<span class="kind-pill @css">@text</span>

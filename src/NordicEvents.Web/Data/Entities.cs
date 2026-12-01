@@ -17,6 +17,9 @@ public class User
     public string? HomeCity { get; set; }
     public string? AvatarColor { get; set; }
     public string? Department { get; set; }
+    public string? Phone { get; set; }
+    public string? Notes { get; set; }
+    public string? PhotoUrl { get; set; }
     public string? Dietary { get; set; }
     public string? HomeCountry { get; set; }
     public bool Active { get; set; } = true;
@@ -30,6 +33,9 @@ public class Brand
     public string Name { get; set; } = "";
     public string ShortCode { get; set; } = "";
     public string? Colour { get; set; }
+    public string? Description { get; set; }
+    public string? LogoUrl { get; set; }
+    public string? Website { get; set; }
 }
 
 public class Venue
@@ -267,6 +273,9 @@ public class Speaker
     public string Name { get; set; } = "";
     public string? Title { get; set; }
     public string? Organisation { get; set; }
+    public string? Country { get; set; }
+    public decimal? DefaultFee { get; set; }
+    public string? FeeCurrency { get; set; }
     public string? Email { get; set; }
     public string? Phone { get; set; }
     public string? Bio { get; set; }
@@ -473,18 +482,47 @@ public class Product
     public string? Category { get; set; }
     public string? Manufacturer { get; set; }
     public string? Size { get; set; }
+    public string? BrandId { get; set; }
+    public Brand? Brand { get; set; }
     public bool Active { get; set; } = true;
+}
+
+public class PriceList
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Currency { get; set; } = "GBP";
+    public DateTime? ValidFrom { get; set; }
+    public DateTime? ValidTo { get; set; }
+}
+
+public class PriceListItem
+{
+    public string Id { get; set; } = "";
+    public string PriceListId { get; set; } = "";
+    public string ProductId { get; set; } = "";
+    public decimal Price { get; set; }
 }
 
 public class Asset
 {
     public string Id { get; set; } = Ids.New();
-    public AssetStatus Status { get; set; }
-    public string AssetTag { get; set; } = "";
+    public string AssetTag { get; set; } = ""; // printed on the QR / barcode label
     public string CatalogueItemId { get; set; } = "";
-    public string LocationName { get; set; } = "";
+    public AssetStatus Status { get; set; } = AssetStatus.InStorage;
+    public string LocationName { get; set; } = ""; // "Copenhagen HQ store", "ExCeL London", "In transit - DHL"
+    public string? City { get; set; }
+    public string? Country { get; set; }
+    public double? Lat { get; set; }
+    public double? Lng { get; set; }
     public string? EventId { get; set; }
+    public string? Contents { get; set; }
+    public string? Condition { get; set; }
+    public DateTime LastSeenAt { get; set; } = DateTime.UtcNow;
+    public string? Notes { get; set; }
     public CatalogueItem? CatalogueItem { get; set; }
+    public Event? Event { get; set; }
+    public List<AssetMovement> Movements { get; set; } = [];
 }
 
 public class CatalogueItem
@@ -492,31 +530,93 @@ public class CatalogueItem
     public string Id { get; set; } = Ids.New();
     public string Sku { get; set; } = "";
     public string Name { get; set; } = "";
+    public CatalogueCategory Category { get; set; } = CatalogueCategory.Other;
+    public string? Description { get; set; }
+    public string? BrandId { get; set; }
+    public string? Dimensions { get; set; }
+    public double? WeightKg { get; set; }
+    public decimal? UnitCost { get; set; }
+    public string Currency { get; set; } = "GBP";
     public MaterialKind Kind { get; set; } = MaterialKind.Stock;
     public int StockOnHand { get; set; }
+    public int? ReorderLevel { get; set; }
+    public int? LeadTimeDays { get; set; }
+    public string? SupplierName { get; set; }
     public bool IsReusable { get; set; } = true;
     public bool Active { get; set; } = true;
-    public string? Section { get; set; }
-    public string? Format { get; set; }
-    public string? StoredAt { get; set; }
+    public string? Section { get; set; } // e.g. "Genetic tests", "Patient test handouts"
+    public string? Format { get; set; } // e.g. "Roll-up", "A4 brochure"
+    public string? StoredAt { get; set; } // where the stock lives, e.g. "UK office"
     public string? ImageUrl { get; set; }
+    public string? Image2Url { get; set; } // second side / page
+    public string? DesignFileUrl { get; set; }
     public string? Language { get; set; }
+    public string? Region { get; set; } // market the artwork is for
+    public string? Version { get; set; } // artwork date, YYYY-MM
+    public string? CatalogueStatus { get; set; } // design team's status, e.g. "In use", "Count needed"
+    public string? SourceFile { get; set; }
+    public string? DesignId { get; set; } // identical designs share one id
+    public string? Edition { get; set; }
+    public int? Pages { get; set; }
     public int? UsualQty { get; set; }
     public string? BrandLabel { get; set; }
+    public string? Notes { get; set; }
+    public string? MadeForEventId { get; set; }
+    public Brand? Brand { get; set; }
+    public Event? MadeForEvent { get; set; }
 }
 
 public class Shipment
 {
     public string Id { get; set; } = Ids.New();
-    public string Number { get; set; } = "";
+    public string Number { get; set; } = ""; // waybill number, e.g. NE26-0007
     public ShipmentStatus Status { get; set; } = ShipmentStatus.Draft;
     public string? EventId { get; set; }
+    // Sender (where the courier collects)
     public string FromName { get; set; } = "";
+    public string? FromCompany { get; set; }
+    public string? FromAddress { get; set; }
+    public string? FromPostcode { get; set; }
+    public string? FromCity { get; set; }
+    public string? FromCountry { get; set; }
+    public string? FromContact { get; set; }
+    public string? FromPhone { get; set; }
+    public string? FromEmail { get; set; }
+    // Receiver
     public string ToName { get; set; } = "";
+    public string? ToCompany { get; set; }
+    public string? ToAddress { get; set; }
+    public string? ToPostcode { get; set; }
+    public string? ToCity { get; set; }
+    public string? ToCountry { get; set; }
+    public string? ToContact { get; set; }
+    public string? ToPhone { get; set; }
+    public string? ToEmail { get; set; }
+    public double? ToLat { get; set; }
+    public double? ToLng { get; set; }
+    // Service
     public string? Carrier { get; set; }
-    public string? TrackingNumber { get; set; }
+    public string? Service { get; set; }
+    public DateTime? CollectionDate { get; set; }
     public DateTime? DeliverBy { get; set; }
+    public string? Instructions { get; set; }
+    public string? Reference { get; set; }
+    public string? TrackingNumber { get; set; }
+    public decimal? Cost { get; set; }
+    public string Currency { get; set; } = "GBP";
+    // Customs (when the boxes cross a customs border, e.g. UK ↔ EU)
+    public bool Customs { get; set; }
+    public string? CustomsReason { get; set; }
+    public string? CustomsDescription { get; set; }
+    public decimal? CustomsValue { get; set; }
+    public DateTime? WaybillAt { get; set; }
+    public DateTime? SentAt { get; set; }
     public DateTime? DeliveredAt { get; set; }
+    public string? CreatedById { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public Event? Event { get; set; }
+    public User? CreatedBy { get; set; }
     public List<AssetMovement> Parcels { get; set; } = [];
 }
 
@@ -524,8 +624,54 @@ public class AssetMovement
 {
     public string Id { get; set; } = Ids.New();
     public string AssetId { get; set; } = "";
+    public string? EventId { get; set; }
+    public string FromLocation { get; set; } = "";
+    public string ToLocation { get; set; } = "";
+    public string? Carrier { get; set; }
+    public string? TrackingNumber { get; set; }
+    public DateTime? ShipDate { get; set; }
+    public DateTime? EtaDate { get; set; }
+    public DateTime? DeliveredAt { get; set; }
+    public MovementStatus Status { get; set; } = MovementStatus.Planned;
+    public decimal? Cost { get; set; }
+    public string Currency { get; set; } = "GBP";
+    public string? Notes { get; set; }
     public string? ShipmentId { get; set; }
+    [JsonConverter(typeof(RawJson))] public string? Destination { get; set; } // jsonb: location name, city, country and coordinates at dispatch
+    public string? Contents { get; set; } // what is packed in this box for this trip
+    public double? WeightKg { get; set; }
+    public string? Dimensions { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public Asset? Asset { get; set; }
+    public Event? Event { get; set; }
+    public Shipment? Shipment { get; set; }
+}
+
+// A named list of catalogue items to print and tick off ("Roadshow van - everything"); it books no stock
+public class CatalogueList
+{
+    public string Id { get; set; } = Ids.New();
+    public string Name { get; set; } = "";
+    public string? Notes { get; set; }
+    public string? EventId { get; set; }
+    public string? CreatedById { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public Event? Event { get; set; }
+    public User? CreatedBy { get; set; }
+    public List<CatalogueListItem> Items { get; set; } = [];
+}
+
+public class CatalogueListItem
+{
+    public string Id { get; set; } = Ids.New();
+    public string ListId { get; set; } = "";
+    public string CatalogueItemId { get; set; } = "";
+    public int Quantity { get; set; } = 1;
+    public string? Note { get; set; }
+    public bool Checked { get; set; }
+    public int SortOrder { get; set; }
+    public CatalogueItem? CatalogueItem { get; set; }
 }
 
 public class CateringOrder
@@ -682,6 +828,8 @@ public class StockMovement
     public string? Note { get; set; }
     public string? UserId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public Event? Event { get; set; }
+    public User? User { get; set; }
 }
 
 // A request to the design team (Design requests board in the Node app): made when a design item goes on an event's list
@@ -690,14 +838,34 @@ public class DesignJob
     public string Id { get; set; } = Ids.New();
     public string Title { get; set; } = "";
     public string Type { get; set; } = "";
+    public DesignJobStatus Status { get; set; } = DesignJobStatus.New;
     public string? EventId { get; set; }
     public string? CatalogueItemId { get; set; }
     public string? Markets { get; set; }
     public int? Copies { get; set; }
     public DateTime? NeededBy { get; set; }
+    public string? Notes { get; set; }
+    public string? AssignedTo { get; set; } // designer's name
     public string? RequestedById { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public Event? Event { get; set; }
+    public CatalogueItem? CatalogueItem { get; set; }
+    public User? RequestedBy { get; set; }
+    public List<DesignAttachment> Attachments { get; set; } = [];
+}
+
+// A picture on a design request, kept in the database
+public class DesignAttachment
+{
+    public string Id { get; set; } = Ids.New();
+    public string JobId { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public string MimeType { get; set; } = "";
+    public int Size { get; set; }
+    public byte[] Data { get; set; } = [];
+    public string? UploadedById { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
 // One desk action, by the reference the device made: the first time it's done and the answer saved;

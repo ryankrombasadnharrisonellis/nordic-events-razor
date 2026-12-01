@@ -28,3 +28,6 @@ public enum LeadStatus { New, Contacted, MeetingBooked, FirstOrder, NotIntereste
 public enum ShipmentStatus { Draft, Ready, InTransit, Delivered }
 public enum MaterialKind { Stock, Consumable, Print, Design, Digital }
 public enum StockMovementType { Dispatch, Return, Leftover, Damaged, Missing, Moved, Adjust }
+public enum CatalogueCategory { Poster, BacklitBanner, ClinicalHandout, OfferForm, DigitalAsset, EventMaterial, ShippingBox, FlightCase, Banner, RollUp, Backdrop, TableCloth, PrintedMaterial, Brochure, PriceList, TestKit, Sample, Merchandise, Display, AvEquipment, Furniture, Stationery, Other }
+public enum DesignJobStatus { New, InDesign, InReview, MakingEdits, Done, NotNow }
+public enum MovementStatus { Planned, Booked, InTransit, Delivered, Delayed, CustomsHold, Lost }

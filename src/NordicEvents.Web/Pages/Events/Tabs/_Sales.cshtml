@@ -27,16 +27,16 @@
 }
 <div class="grid-2">
     <section class="card">
-        <div class="card-head"><h3>Event offers</h3>@if (Model.CanAdd("offers")) { <a class="btn small" href="@Model.AddLink("offers")">+ Add offer</a> }</div>
+        <div class="card-head"><h3>Event offers</h3>@if (Model.Rights.Money) { <a class="btn-ghost small" href="/pricing/@e.Id">Preview price sheet</a> }@if (Model.CanAdd("offers")) { <a class="btn small" href="@Model.AddLink("offers")">+ Add offer</a> }</div>
         <div class="table-wrap">
             <table>
-                <thead><tr><th>Product</th><th class="right">List</th>@if (Model.Rights.Money) { <th class="right">Event price</th> }<th>Code</th></tr></thead>
+                <thead><tr><th>Product</th>@if (Model.Rights.Money) { <th class="right">List</th><th class="right">Event price</th> }<th>Code</th></tr></thead>
                 <tbody>
                     @foreach (var o in e.Offers.OrderBy(o => o.Product?.Name))
                     {
                         <tr id="o-@o.Id">
                             <td>@if (Model.CanOpen("offers", o)) { <a href="@Model.EditLink("offers", o.Id)">@o.Product?.Name</a> } else { @o.Product?.Name }</td>
-                            <td class="right">@Fmt.Money(o.Product?.ListPrice, o.Product?.Currency ?? cur, 2)</td>
+                            @if (Model.Rights.Money) { <td class="right">@Fmt.Money(o.Product?.ListPrice, o.Product?.Currency ?? cur, 2)</td> }
                             @if (Model.Rights.Money) { <td class="right strong">@Fmt.Money(o.EventPrice, cur, 2)</td> }
                             <td>@if (o.PromoCode is not null) { <span class="offer-pill">@o.PromoCode</span> } else { <text>-</text> }</td>
                         </tr>

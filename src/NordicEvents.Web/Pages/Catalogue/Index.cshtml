@@ -1,0 +1,164 @@
+@page "/catalogue"
+@model NordicEvents.Web.Pages.Catalogue.IndexModel
+@using NordicEvents.Web.Services
+@{
+    ViewData["Title"] = "Catalogue & warehouse";
+    ViewData["Subtitle"] = "Browse everything we take to events, pick it for an event, and see where it is.";
+    var tab = Model.Current;
+    var plan = Model.PlanEvent;
+    var list = Model.ListBeingMade;
+    var stockTabs = new[] { "banners", "large", "stands", "equipment" };
+    var moneyTabs = new[] { "offers", "pricelists" };
+}
+@section HeroActions {
+    @if (Model.CanEdit)
+    {
+        <a class="btn-ghost" href="/catalogue/lists">Printable lists</a>
+        <a class="btn" href="/catalogue/new">+ Add to the catalogue</a>
+    }
+}
+@section HeroExtra {
+    <nav class="cat-switch" aria-label="Kind of material">
+        @foreach (var t in CatalogueRules.Tabs)
+        {
+            <a class="cat@(t.Key == tab.Key ? " on" : "")" href="@Model.Link(t.Key)" aria-current="@(t.Key == tab.Key ? "page" : null)">
+                <span class="cat-icon @t.Key" aria-hidden="true"></span>
+                <span><b>@t.Title</b><small>@Model.TabCounts[t.Key] @(t.Key is "banners" or "large" ? "designs" : "items")</small></span>
+            </a>
+        }
+    </nav>
+}
+<partial name="_MaterialsNav" />
+@if (Model.CanEdit && plan is null && list is null)
+{
+    <form method="get" class="plan-intro">
+        <input type="hidden" name="tab" value="@tab.Key" />
+        <span class="plan-ico" aria-hidden="true">📋</span>
+        <label for="plan-pick" class="strong">Plan materials for an event</label>
+        <select id="plan-pick" name="plan" data-autosubmit required>
+            <option value="">- Choose an event to plan for -</option>
+            @foreach (var e in Model.Upcoming) { <option value="@e.Id">@e.Name · @Fmt.DayMonth(e.StartDate)</option> }
+        </select>
+        <noscript><button type="submit" class="btn small">Start</button></noscript>
+        <span class="muted">Pick an event to add materials to its list. Click anything to see it large.</span>
+    </form>
+    <form method="get" class="plan-intro">
+        <input type="hidden" name="tab" value="@tab.Key" />
+        <span class="plan-ico" aria-hidden="true">🖨️</span>
+        <label for="list-pick" class="strong">Make a list to print</label>
+        <select id="list-pick" name="list" data-autosubmit required>
+            <option value="">- Choose a list to add to -</option>
+            <option value="new">+ New list…</option>
+            @foreach (var (l, n) in Model.Lists) { <option value="@l.Id">@l.Name · @n items</option> }
+        </select>
+        <noscript><button type="submit" class="btn small">Start</button></noscript>
+        <span class="muted">Pick items into a list, then print it and tick everything off. A list doesn't book any stock.</span>
+    </form>
+}
+<form method="get" class="toolbar wrap" role="search">
+    <input type="hidden" name="tab" value="@tab.Key" />
+    @if (plan is not null) { <input type="hidden" name="plan" value="@plan.Id" /> }
+    @if (list is not null) { <input type="hidden" name="list" value="@list.Id" /> }
+    <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search @tab.Title.ToLowerInvariant()…" aria-label="Search @tab.Title.ToLowerInvariant()" />
+    @{
+        var filters = new List<(string Name, string Title, string? Current, List<string> Values)>
+        {
+            ("brand", "Brand", Model.Brand, Model.Options(i => i.BrandLabel).ToList()),
+            ("language", "Language", Model.Language, Model.Options(i => i.Language).ToList()),
+        };
+        if (stockTabs.Contains(tab.Key)) filters.Add(("where", "Stored at", Model.Where, Model.Options(i => i.StoredAt).ToList()));
+        if (moneyTabs.Contains(tab.Key)) filters.Add(("currency", "Currency", Model.Currency, Model.Options(i => i.Currency).ToList()));
+    }
+    @foreach (var f in filters.Where(f => f.Values.Count > 1))
+    {
+        <select name="@f.Name" aria-label="@f.Title" data-autosubmit>
+            <option value="">@f.Title: all</option>
+            @foreach (var v in f.Values) { <option selected="@(v == f.Current)">@v</option> }
+        </select>
+    }
+    <button type="submit" class="btn-ghost small">Search</button>
+    <span class="muted small">@Model.Shown shown</span>
+</form>
+
+@if (Model.Groups.Count == 0)
+{
+    <p class="muted">Nothing matches. Try another word or <a href="@Model.Link(tab.Key)">clear the filters</a>.</p>
+}
+@foreach (var (group, cards) in Model.Groups)
+{
+    <section class="cat-group">
+        <h4>@group <span class="muted">· @cards.Count</span></h4>
+        <div class="cat-grid">
+            @foreach (var c in cards)
+            {
+                var i = c.Item;
+                var open = $"/catalogue/{i.Id}{(plan is not null ? $"?plan={plan.Id}" : list is not null ? $"?list={list.Id}" : "")}";
+                var stock = CatalogueRules.StockText(i, c.Out, c.Booked);
+                var qty = CatalogueRules.DefaultQty(i);
+                var wanted = c.ReservedForEvent + qty;
+                var shortage = plan is not null && c.Availability is not null && wanted > c.Availability.Free;
+                var warn = plan is null ? null : c.Availability?.Owned == 0 ? "No confirmed stock" : CatalogueRules.ClashText(c.Availability, wanted);
+                <article class="cat-card@(c.OnEvent > 0 || (list is not null && c.OnList > 0) ? " on-list" : "")" id="item-@i.Id">
+                    <a class="cat-card-img" href="@open" aria-label="Open @i.Name"><partial name="_Thumb" model='(i, "lg")' /></a>
+                    <div class="cat-card-body">
+                        <a class="link-like strong" href="@open">@i.Name</a>
+                        <div class="muted small">@string.Join(" · ", new[] { i.Sku, i.Format, i.Language, CatalogueRules.ShowsCurrency(i) ? i.Currency : null }.Where(x => !string.IsNullOrEmpty(x)))</div>
+                        <div class="muted small">@string.Join(" · ", new[] { i.BrandLabel, i.Kind == MaterialKind.Stock ? i.StoredAt : null }.Where(x => !string.IsNullOrEmpty(x)))</div>
+                        <div class="row gap wrap">
+                            <partial name="_KindPill" model="i.Kind" />
+                            @if (stock is not null) { <span class="small @(CatalogueRules.NotCounted(i) ? "text-amber" : "muted")">@stock</span> }
+                        </div>
+                        @if (list is not null)
+                        {
+                            <form method="post" action="@(Model.Link())&amp;handler=AddToList" asp-antiforgery="true" class="cat-add">
+                                @if (c.OnList > 0) { <span class="badge green">On the list · @c.OnList</span> }
+                                <input type="hidden" name="itemId" value="@i.Id" />
+                                <div class="row gap">
+                                    <input type="number" min="1" name="quantity" value="@qty" aria-label="Quantity of @i.Name" class="qty" required />
+                                    <button type="submit" class="btn small">+ Add to list</button>
+                                </div>
+                            </form>
+                        }
+                        @if (plan is not null)
+                        {
+                            <form method="post" action="@(Model.Link())&amp;handler=Add" asp-antiforgery="true" class="cat-add">
+                                @if (c.OnEvent > 0) { <span class="badge green">On the list@(i.Kind == MaterialKind.Digital ? "" : $" · {c.OnEvent}")</span> }
+                                @if (warn is not null) { <div class="small text-amber">⚠ @warn</div> }
+                                <input type="hidden" name="itemId" value="@i.Id" />
+                                <div class="row gap">
+                                    @if (i.Kind != MaterialKind.Digital) { <input type="number" min="1" name="quantity" value="@qty" aria-label="Quantity of @i.Name" class="qty" required /> }
+                                    else { <input type="hidden" name="quantity" value="1" /> }
+                                    @if (shortage) { <button type="submit" name="toOrder" value="true" class="btn-ghost small">Add to order</button> }
+                                    <button type="submit" class="btn small" disabled="@(i.Kind == MaterialKind.Digital && c.OnEvent > 0)">+ Add</button>
+                                </div>
+                            </form>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+    </section>
+}
+
+@if (plan is not null)
+{
+    <div class="plan-bar" role="region" aria-label="Planning materials">
+        <div class="grow">
+            <div class="strong">Planning: @plan.Name</div>
+            <div class="small">@Fmt.Range(plan.StartDate, plan.EndDate)@(plan.City is null ? "" : $" · {plan.City}") · @Model.PlanItemsOnList items on the list · use + Add on any card</div>
+        </div>
+        <a class="btn" href="/events/@plan.Id?tab=kit">Done - view the list</a>
+        <a class="btn-ghost" href="@Model.Link(tab.Key, plan: null)">Stop planning</a>
+    </div>
+}
+@if (list is not null)
+{
+    <div class="plan-bar" role="region" aria-label="Making a list">
+        <div class="grow">
+            <div class="strong">Making a list: @list.Name</div>
+            <div class="small">@list.Items.Count items · @list.Items.Sum(x => x.Quantity) pieces · use + Add to list on any card</div>
+        </div>
+        <a class="btn" href="/catalogue/lists/@list.Id">Done - view & print</a>
+        <a class="btn-ghost" href="@Model.Link(tab.Key, list: null)">Stop adding</a>
+    </div>
+}

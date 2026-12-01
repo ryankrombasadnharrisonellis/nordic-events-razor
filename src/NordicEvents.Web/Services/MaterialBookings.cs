@@ -111,7 +111,7 @@ public static class MaterialBookings
 
     // Run a change that can affect catalogue stock: inside the caller's transaction, one at a time (advisory lock),
     // refused when it leaves any day shorter than before
-    public static async Task ProtectAsync(AppDb db, CurrentUser me, IEnumerable<string?> ids, string eventId, bool allowOverride, Func<Task> work, bool futureOnly = false)
+    public static async Task ProtectAsync(AppDb db, CurrentUser me, IEnumerable<string?> ids, string? eventId, bool allowOverride, Func<Task> work, bool futureOnly = false)
     {
         var itemIds = ids.OfType<string>().Distinct().ToList();
         if (itemIds.Count == 0) { await work(); return; }

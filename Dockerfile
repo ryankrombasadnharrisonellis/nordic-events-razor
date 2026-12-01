@@ -12,6 +12,7 @@ RUN dotnet test tests/NordicEvents.Tests -c Release --no-restore \
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
-ENV ASPNETCORE_ENVIRONMENT=Production DOTNET_CLI_TELEMETRY_OPTOUT=1
+COPY db/2026-12-01-staff-speaker-profiles.sql /app/profile-schema.sql
+ENV ASPNETCORE_ENVIRONMENT=Production DOTNET_CLI_TELEMETRY_OPTOUT=1 NORDIC_EVENTS_PROFILE_SCHEMA=/app/profile-schema.sql
 EXPOSE 8080
 CMD ["sh", "-c", "ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8080} exec dotnet NordicEvents.Web.dll"]

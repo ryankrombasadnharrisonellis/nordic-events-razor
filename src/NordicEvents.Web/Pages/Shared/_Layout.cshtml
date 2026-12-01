@@ -12,10 +12,10 @@
     var sections = new (string Heading, (string Href, string Text, bool Ready)[] Links)[]
     {
         ("Planning", [("/", "Dashboard", true), ("/events", "Events", true), ("/tasks", "Tasks", true), ("/staff", "Staff & travel", true), ("/speakers", "Speakers", true)]),
-        ("Materials", [("/catalogue", "Catalogue & warehouse", false), ("/boxes", "Box tracker", false), ("/shipping", "Shipping", false), ("/design", "Design requests", false)]),
-        ("Business", [("/pricing", "Pricing", false), ("/suppliers", "Suppliers & venues", true), ("/reports", "Reports & ROI", false)]),
+        ("Materials", [("/catalogue", "Catalogue & warehouse", true), ("/boxes", "Box tracker", false), ("/shipping", "Shipping", false), ("/design", "Design requests", false)]),
+        ("Business", [("/pricing", "Pricing", true), ("/suppliers", "Suppliers & venues", true), ("/reports", "Reports & ROI", false)]),
     };
-    bool Active(string href) => href == "/" ? path == "/" : path.StartsWith(href, StringComparison.OrdinalIgnoreCase);
+    bool Active(string href) => href == "/" ? path == "/" : path.StartsWith(href, StringComparison.OrdinalIgnoreCase) || (href == "/catalogue" && path.StartsWith("/warehouse"));
 }
 <!doctype html>
 <html lang="en">
@@ -30,8 +30,9 @@
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/razor.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/people-pricing.css" asp-append-version="true" />
 </head>
-<body>
+<body class="@(ViewData["PrintPriceSheet"] is true ? "print-price-sheet" : null)">
     <div class="shell">
         <a class="shell-skip" href="#main-content">Skip to content</a>
         <header class="topbar">

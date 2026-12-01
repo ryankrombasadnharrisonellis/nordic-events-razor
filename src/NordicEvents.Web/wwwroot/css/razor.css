@@ -89,3 +89,11 @@ a.glance-item { text-decoration: none; }
 .walkin-dialog::backdrop { background: var(--c-overlay); }
 .name-badge .nb-qr svg { width: 100%; height: 100%; display: block; }
 .desk-result[hidden] { display: none; }
+/* Catalogue & warehouse */
+a.cat { text-decoration: none; }
+a.cat-card-img { text-decoration: none; }
+a.link-like { text-decoration: none; color: var(--c-text); }
+.plan-intro { margin-bottom: var(--space-3); }
+a.warehouse-metric { text-decoration: none; }
+a.warehouse-metric[aria-current=true], a.warehouse-metric:hover { background: var(--c-primary-soft); }
+a.badge { text-decoration: none; }

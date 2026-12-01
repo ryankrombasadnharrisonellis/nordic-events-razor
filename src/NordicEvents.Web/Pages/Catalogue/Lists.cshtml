@@ -1,0 +1,39 @@
+@page "/catalogue/lists"
+@model NordicEvents.Web.Pages.Catalogue.ListsModel
+@{
+    ViewData["Title"] = "Printable lists";
+    ViewData["Subtitle"] = "Put catalogue items into a list, print it and tick everything off so nothing gets left behind.";
+}
+@section HeroActions {
+    @if (Model.CanEdit) { <a class="btn" href="/catalogue/lists/new">+ New list</a> }
+}
+<partial name="_MaterialsNav" />
+<form method="get" class="toolbar" role="search">
+    <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search lists" aria-label="Search lists" />
+    <button type="submit" class="btn-ghost small">Search</button>
+    <span class="muted small">@Model.Rows.Count of @Model.All.Count lists</span>
+</form>
+<section class="card">
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>List</th><th>Event</th><th class="right">Items</th><th>Ticked off</th><th>Changed</th></tr></thead>
+            <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    var l = r.List;
+                    <tr>
+                        <td><a href="/catalogue/lists/@l.Id" class="strong">@l.Name</a></td>
+                        <td>@if (l.Event is not null) { <a href="/events/@l.Event.Id" class="small">@l.Event.Name</a> } else { <span class="muted small">-</span> }</td>
+                        <td class="right">@r.Items · @r.Pieces pcs</td>
+                        <td><span class="small @(r.Items > 0 && r.Checked == r.Items ? "text-green strong" : "muted")">@r.Checked of @r.Items</span></td>
+                        <td><span class="small muted">@Fmt.Date(l.UpdatedAt)@(l.CreatedBy is null ? "" : $" · made by {l.CreatedBy.Name}")</span></td>
+                    </tr>
+                }
+                @if (Model.Rows.Count == 0)
+                {
+                    <tr><td colspan="5" class="muted center">@(Model.All.Count > 0 ? "No lists match." : "No lists yet. Make one, then add items from the catalogue.")</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

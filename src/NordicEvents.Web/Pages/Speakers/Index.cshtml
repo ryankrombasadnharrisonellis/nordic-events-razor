@@ -8,7 +8,7 @@
     @if (Model.CanEdit) { <a class="btn" href="/speakers/new">+ Add speaker</a> }
 }
 <form method="get" class="toolbar" role="search">
-    <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search name, organisation, topic or event" aria-label="Search speakers" />
+    <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search name, country, topic or event" aria-label="Search speakers" />
     <button type="submit" class="btn-ghost small">Search</button>
     <span class="muted small">@Model.Shown.Count of @Model.All.Count speakers</span>
 </form>
@@ -19,12 +19,15 @@
         var s = r.Speaker;
         <section class="card" id="sp-@s.Id">
             <div class="row gap">
-                @if (NordicEvents.Web.Pages.Speakers.IndexModel.Photo(s) is { } photo) { <img src="@photo" alt="" class="speaker-photo" /> }
-                else { <partial name="_Avatar" model="(s.Name, (string?)null, 44)" /> }
+                <partial name="_PersonPhoto" model="(s.Name, (string?)null, s.PhotoUrl, 64)" />
                 <div class="grow">
-                    @if (Model.CanEdit) { <a class="strong" href="/speakers/@s.Id">@s.Name</a> } else { <div class="strong">@s.Name</div> }
+                    <a class="strong" href="/speakers/@s.Id/profile">@s.Name</a>
                     <div class="muted small">@string.Join(" · ", new[] { s.Title, s.Organisation }.Where(x => !string.IsNullOrEmpty(x)))@if (s.IsInternal) { <text> · Nordic speaker</text> }</div>
                 </div>
+            </div>
+            <div class="chips">
+                @if (s.Country is not null) { <span class="badge blue">@s.Country</span> }
+                @if (Model.ShowsFees && s.DefaultFee is { } fee && s.FeeCurrency is { } currency) { <span class="badge grey">@(fee == 0 ? "No fee" : Fmt.Money(fee, currency, 2))</span> }
             </div>
             @if (s.Bio is not null) { <p class="small">@s.Bio</p> }
             @if (s.Topics is not null) { <div class="muted small">Topics: @s.Topics</div> }

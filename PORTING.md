@@ -47,10 +47,24 @@ same database (see "How parity is checked").
 | Checklists | ✅ 1 Dec | `/checklists` (from Tasks and the event's Tasks tab): the starting tasks per event type and the default list; managers add / copy / edit / delete checklists and steps (timing kept consistent with before / during / after) |
 | Dashboard task numbers | ✅ 1 Dec | Open tasks / Overdue tasks open the Tasks page with that view, showing the same number |
 | Event desk & badges | ✅ 1 Dec | `/events/{id}/desk`: Arrivals and Session attendance by badge scan (handheld scanner, camera with BarcodeDetector or the bundled jsQR, typed code) or name; day picker; walk-ins; run of show, venue & contacts, team arriving and food for the day. Every action is saved on the device first (`wwwroot/js/desk.js`, localStorage per event) and sent to `POST /events/{id}/desk` (`Services/DeskService.cs`, port of desk.js): device references make repeats harmless, the earliest scan time wins, refusals come back with the reason. `/events/{id}/badges`: A6 badges with QR codes made on the server (QRCoder), pick / print / mark printed. CPD column on the Attendees tab. Checked with `tools/parity/desk.cjs` (incl. offline → back online) |
-| Catalogue & warehouse, Box tracker, Shipping, Design requests | ⏳ | |
+| Catalogue & warehouse | ✅ | Browse and edit catalogue items, count and move stock, create printable lists and open dispatch/returns directly from the warehouse queues. |
+| Box tracker, Shipping, Design requests | ⏳ | |
 | Suppliers & venues | ✅ 1 Dec | `/suppliers` (Suppliers / Venues, search, kind and country chips, preferred only), `/suppliers/{id}` (events used on, budget lines and catering orders, spend per currency only where the person sees that event's money, contact, reviews after events), `/venues/{id}` (events here with registrations and scorecard link, on-the-day details, map link). Add / edit / remove at `/suppliers/new`, `/suppliers/{id}/edit`, `/venues/new`, `/venues/{id}/edit` (`Pages/Suppliers/Edit`, fields in `SupplierDirectory`): suppliers for admins, event managers and finance, venues for admins and event managers; same checks as directory.js (email, website, 1-5 stars, coordinates); a venue events use can't be removed; a form sent twice adds once. Spend per supplier matches Node's `/suppliers` for finance |
-| Pricing, Reports & ROI | ⏳ | |
+| Pricing | ✅ | Search and print saved lists and event offer sheets. |
+| Reports & ROI | ⏳ | |
 | Deploy | ✅ 1 Dec | https://razor-production-ec491ace.up.railway.app - Railway project `nordic-events`, service `razor` (deploys every push to `main` of GitHub `nordic-events-razor`; `Dockerfile` runs the tests in the build; health check `/health`), database `Postgres-razor`, and `razor-db-setup` (runs the Node repo's prepare-db against Postgres-razor on each Node push, then stops - keeps the shared schema and demo data in step). Logins end when the service redeploys (sign-in keys are not kept between deploys yet) |
+
+## Staff profiles, travel quick edits and pricing
+
+- Staff directory links to `/staff/{id}`; admins can add staff accounts. Admins and event managers can edit profiles. The person and those roles can see the planning notes. Photos can be uploaded or linked.
+- Speakers have a separate read-only detail page with photo, biography and event links. Existing editors can upload or link a photo from the edit form.
+- Speaker profiles store country, an optional default fee and its currency. Admins, event managers and Finance can see and edit the default fee. A new assignment carries the country and uses the default fee only if the event currency matches and no fee is entered. The assignment fee feeds the existing budget. Existing assignments keep their agreed fees.
+- Event rosters show photos and let permitted users change attendance status, accommodation, hotel, travel mode and arrival from the list. Arrival and departure are editable in Travel & fees. All updates go through the existing record rules.
+- The standalone Upcoming events dashboard shortcut has been removed. The filter remains on the Events page, and the staff assignment filter is grouped with staff search and team.
+- The dashboard schedule and task section use colour from the brand tokens. Catalogue details show an explicit placeholder when the source image is missing or fails.
+- Pricing is available at `/pricing`, with filterable saved lists and a print layout. The event sales tab links to the event price sheet, guarded by event access and money permissions.
+- The shared Prisma schema adds optional `User.photoUrl`, `User.notes`, `Speaker.country`, `Speaker.defaultFee` and `Speaker.feeCurrency` columns. The Railway image applies [the additive database update](db/2026-12-01-staff-speaker-profiles.sql) before serving requests. On an existing local database, apply the same SQL before running the build. Keep new demo seed versions on local databases until a live demo refresh is explicitly scheduled.
+- Verified on a disposable PostgreSQL seed. All 59 .NET tests passed. Chrome checked staff create/edit, uploads, the assignment filter, speaker details, mobile viewer access, roster hotel and arrival editing, global/event pricing, print action and the catalogue item route.
 
 ## How parity is checked
 1. Load the Node seed into `nordic_events_razor` (README).

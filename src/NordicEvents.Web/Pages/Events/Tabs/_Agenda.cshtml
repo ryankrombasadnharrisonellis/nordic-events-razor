@@ -82,17 +82,25 @@
                 string Check(bool ok, string text) => (ok ? "✓ " : "○ ") + text;
                 <li class="col@(p.Status == AttendanceStatus.Declined ? " muted" : "")" id="p-@p.Id">
                     <div class="row between">
-                        @if (Model.CanOpen("staff", p)) { <a class="strong" href="@Model.EditLink("staff", p.Id)">@p.Name</a> } else { <span class="strong">@p.Name</span> }
+                        <div class="row gap">
+                            @{ var staffPhoto = Model.StaffPhotos.GetValueOrDefault(p.UserId ?? ""); }
+                            <partial name="_PersonPhoto" model="(p.Name, staffPhoto.Color, p.Speaker?.PhotoUrl ?? staffPhoto.Photo, 42)" />
+                            <div>
+                                @if (p.SpeakerId is not null) { <a class="strong" href="/speakers/@p.SpeakerId/profile">@p.Name</a> }
+                                else if (p.UserId is not null) { <a class="strong" href="/staff/@p.UserId">@p.Name</a> } else { <strong>@p.Name</strong> }
+                                @if (Model.CanOpen("staff", p)) { <div><a class="small" href="@Model.EditLink("staff", p.Id)">Edit event details</a></div> }
+                            </div>
+                        </div>
                         <span class="badge @Fmt.Tone(p.Status)">@Fmt.Label(p.Status)</span>
                     </div>
-                    <div class="muted small">@string.Join(" · ", new[] { p.BadgeTitle, p.Speaker?.Organisation, p.BasedIn }.Where(x => !string.IsNullOrEmpty(x)))</div>
+                    <div class="muted small">@string.Join(" · ", new[] { p.BadgeTitle, p.Speaker?.Organisation, p.BasedIn ?? p.Speaker?.Country }.Where(x => !string.IsNullOrEmpty(x)))</div>
                     <div class="row gap small wrap">
                         <span class="@(p.ContractSigned ? "text-green" : "text-amber")">@Check(p.ContractSigned, "Contract")</span>
                         <span class="@(p.BioReceived ? "text-green" : "text-amber")">@Check(p.BioReceived, "Bio")</span>
                         <span class="@(mine.Count > 0 && mine.All(s => s.SlidesReceived) ? "text-green" : "text-amber")">@Check(mine.Count > 0 && mine.All(s => s.SlidesReceived), $"Slides {mine.Count(s => s.SlidesReceived)}/{mine.Count}")</span>
                         @if (p.TravelMode is TravelMode.Flight or TravelMode.Train) { <span class="@(p.TravelBooked == YesNoTbc.Yes ? "text-green" : "text-amber")">@Check(p.TravelBooked == YesNoTbc.Yes, "Travel")</span> }
                         @if (p.Stay == StayType.Hotel) { <span class="@(p.HotelBooked == YesNoTbc.Yes ? "text-green" : "text-amber")">@Check(p.HotelBooked == YesNoTbc.Yes, "Hotel")</span> }
-                        @if (Model.Rights.Money) { <span class="muted">@(p.Fee is > 0 ? Fmt.Money(p.Fee, e.Currency) : "No fee")</span> }
+                        @if (Model.Rights.Money) { <span class="muted">@(p.Fee is null ? "Fee not set" : p.Fee == 0 ? "No fee" : Fmt.Money(p.Fee, e.Currency, 2))</span> }
                     </div>
                 </li>
             }

@@ -6,13 +6,17 @@
     ViewData["Subtitle"] = s is null ? "Then add them to an event on its Agenda & speakers tab" : Model.OnEvents.Count > 0 ? $"On {string.Join(", ", Model.OnEvents)}" : "Not on an event yet";
 }
 @section HeroActions {
-    <a class="btn-ghost" href="/speakers">← Speakers</a>
+    <a class="btn-ghost" href="@(s is null ? "/speakers" : $"/speakers/{s.Id}/profile")">@(s is null ? "← Speakers" : "← Speaker profile")</a>
 }
 <section class="card record-form">
     @if (Model.Errors.Count > 0) { <div class="error-box" role="alert">Check the highlighted fields: @string.Join(" · ", Model.Errors.Values.Distinct())</div> }
-    <form method="post" novalidate data-record-form>
+    <form method="post" enctype="multipart/form-data" novalidate data-record-form>
         <input type="hidden" name="formId" value="@Model.FormId" />
-        <partial name="~/Pages/Shared/_FieldGrid.cshtml" model="new NordicEvents.Web.Records.FieldGrid(NordicEvents.Web.Pages.Speakers.EditModel.Fields, Model.Names, Model.Values, Model.Errors)" />
+        <partial name="~/Pages/Shared/_FieldGrid.cshtml" model="new NordicEvents.Web.Records.FieldGrid(Model.Fields, Model.Names, Model.Values, Model.Errors)" />
+        <div class="profile-upload row gap wrap">
+            <label class="field grow"><span>Or upload a photo</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" /><small class="muted">JPG, PNG or WebP up to 512 KB.</small></label>
+            @if (s?.PhotoUrl is not null) { <label class="check"><input type="checkbox" name="removePhoto" value="true" /> Remove current photo</label> }
+        </div>
         <div class="form-bar">
             <button type="submit" class="btn">@(s is null ? "Add speaker" : "Save changes")</button>
             <a class="btn-ghost" href="/speakers">Cancel</a>

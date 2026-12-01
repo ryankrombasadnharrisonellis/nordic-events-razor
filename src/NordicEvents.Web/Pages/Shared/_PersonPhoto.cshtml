@@ -1,0 +1,9 @@
+@model (string Name, string? Color, string? Photo, int Size)
+@if (ProfilePhoto.Display(Model.Photo) is { } photo)
+{
+    <img class="person-photo" src="@photo" alt="" width="@Model.Size" height="@Model.Size" loading="lazy" decoding="async" />
+}
+else
+{
+    <partial name="_Avatar" model="(Model.Name, Model.Color, Model.Size)" />
+}

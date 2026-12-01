@@ -1,0 +1,62 @@
+@page "/pricing/{eventId?}"
+@model NordicEvents.Web.Pages.Pricing.IndexModel
+@{
+    var ev = Model.Event;
+    var list = Model.SelectedList;
+    var promo = Model.Rows.Select(x => x.Code).OfType<string>().Distinct().ToList();
+    ViewData["Title"] = ev is null ? "Pricing" : "Event price sheet";
+    ViewData["Subtitle"] = ev is null ? "Search and print Nordic product price lists." : ev.Name;
+    ViewData["PrintPriceSheet"] = true;
+}
+@section HeroActions {
+    @if (ev is not null) { <a class="btn-ghost" href="/events/@ev.Id?tab=sales">← Event pricing & orders</a> }
+    <button type="button" class="btn" data-print disabled="@(Model.Rows.Count == 0)">Print price sheet</button>
+}
+<form method="get" class="price-controls no-print" role="search">
+    @if (ev is null && list is not null)
+    {
+        <label class="field"><span>Price list</span>
+            <select name="listId">
+                @foreach (var entry in Model.Lists) { <option value="@entry.Id" selected="@(entry.Id == list.Id)">@entry.Name</option> }
+            </select>
+        </label>
+    }
+    <label class="field"><span>Search products</span><input type="search" name="q" value="@Model.Q" placeholder="Name, manufacturer or size" /></label>
+    <label class="field"><span>Manufacturer</span>
+        <select name="manufacturer">
+            <option value="">All manufacturers</option>
+            @foreach (var maker in Model.Manufacturers) { <option selected="@(maker == Model.Manufacturer)">@maker</option> }
+        </select>
+    </label>
+    <button type="submit" class="btn-ghost">Filter</button>
+</form>
+<article class="price-sheet">
+    <header class="price-sheet-head">
+        <div>
+            <h2>@(ev is not null ? "Special offers" : list?.Name ?? "Product price list")</h2>
+            @if (ev is not null) { <p>@ev.Name · @Fmt.Range(ev.StartDate, ev.EndDate)</p> }
+            else if (list is not null) { <p>@list.Currency @if (list.ValidFrom is not null) { <text> · From @Fmt.Date(list.ValidFrom)</text> } @if (list.ValidTo is not null) { <text> · Until @Fmt.Date(list.ValidTo)</text> }</p> }
+        </div>
+        <img src="/brand/nordic-dnalife.png" alt="Nordic Laboratories and dnalife" />
+    </header>
+    @if (promo.Count > 0) { <div class="price-promo">@foreach (var code in promo) { <span class="offer-pill">@code</span> }</div> }
+    @if (Model.Rows.Count > 0)
+    {
+        <div class="price-table-wrap" role="region" aria-label="Price sheet" tabindex="0">
+            <table>
+                <thead><tr><th scope="col">Manufacturer</th><th scope="col">Product</th><th scope="col">Size</th><th scope="col">RRP</th>@if (ev is not null) { <th class="price-highlight" scope="col">Event price</th> }</tr></thead>
+                <tbody>
+                    @foreach (var row in Model.Rows)
+                    {
+                        <tr><td>@row.Manufacturer</td><td><strong>@row.Name</strong>@if (row.Code is not null) { <span class="price-row-code">@row.Code</span> }</td><td>@row.Size</td>
+                            <td class="price-number">@Fmt.Money(row.List, row.Currency, 2)</td>
+                            @if (ev is not null) { <td class="price-number price-highlight">@Fmt.Money(row.Offer, row.OfferCurrency ?? ev.Currency, 2)</td> }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else { <p class="price-empty">No products match this price sheet.</p> }
+    <footer class="price-sheet-foot"><p>Demo prices</p></footer>
+</article>

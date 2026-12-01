@@ -1,0 +1,29 @@
+@page "/catalogue/lists/{id}/edit"
+@model NordicEvents.Web.Pages.Catalogue.ListEditModel
+@using NordicEvents.Web.Records
+@{
+    var l = Model.L;
+    ViewData["Title"] = l is null ? "New list" : "List details";
+    ViewData["Subtitle"] = l is null ? "Then add items from the catalogue, print it and tick everything off" : l.Name;
+    var back = l is null ? "/catalogue/lists" : $"/catalogue/lists/{l.Id}";
+}
+@section HeroActions {
+    <a class="btn-ghost" href="@back">← Back</a>
+}
+<section class="card record-form">
+    @if (Model.Errors.Count > 0) { <div class="error-box" role="alert">Check the highlighted fields: @string.Join(" · ", Model.Errors.Values.Distinct())</div> }
+    <form method="post" novalidate data-record-form>
+        <input type="hidden" name="formId" value="@Model.FormId" />
+        <partial name="~/Pages/Shared/_FieldGrid.cshtml" model="new FieldGrid(Model.Fields, Model.Fields.Select(f => f.Name).ToHashSet(), Model.Values, Model.Errors)" />
+        <div class="form-bar">
+            <button type="submit" class="btn">@(l is null ? "Make the list" : "Save changes")</button>
+            <a class="btn-ghost" href="@back">Cancel</a>
+        </div>
+    </form>
+    @if (l is not null)
+    {
+        <form method="post" action="/catalogue/lists/@l.Id/edit?handler=Delete" asp-antiforgery="true" class="delete-bar">
+            <button type="submit" class="btn-ghost danger-text" data-confirm="Delete this list? The catalogue items stay in the catalogue.">Delete list</button>
+        </form>
+    }
+</section>

@@ -25,4 +25,4 @@ CLAUDE.md for the product, design rules and branding - they all apply here). Pro
 - Database: never point `.env` at the live demo database. `nordic_events_razor` on the dev server is this app's own.
   The schema is the Node app's Prisma schema; don't add EF migrations until schema ownership moves here.
 - Check every increment: `dotnet build` (no warnings), `dotnet test`, then the browser + parity script described
-  in PORTING.md. Commit with clear messages; nothing deploys from this repo yet.
+  in PORTING.md. Commit with clear messages. Push verified increments to `main` to deploy the Events Razor service on Railway. Verify the deployment and live health after each push.

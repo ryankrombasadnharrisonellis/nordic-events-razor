@@ -1,0 +1,16 @@
+@model NordicEvents.Web.Pages.Events.SetCell
+@if (Model.Editable)
+{
+    <form method="post" asp-page-handler="Set" class="quick-text">
+        <input type="hidden" name="kind" value="@Model.Kind" />
+        <input type="hidden" name="rowId" value="@Model.RowId" />
+        <input type="hidden" name="field" value="@Model.Field" />
+        <input type="hidden" name="back" value="@Model.Back" />
+        <input name="value" aria-label="@Model.Label" value="@Model.Value" maxlength="160" placeholder="Not set" />
+        <button type="submit" class="btn-ghost small" aria-label="Save @Model.Label">Save</button>
+    </form>
+}
+else
+{
+    <span>@Model.Display</span>
+}

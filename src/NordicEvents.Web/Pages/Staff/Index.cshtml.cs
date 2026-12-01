@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NordicEvents.Web.Data;
 using NordicEvents.Web.Lib;
+using NordicEvents.Web.Security;
 
 namespace NordicEvents.Web.Pages.Staff;
 
@@ -36,7 +37,8 @@ public class IndexModel(AppDb db) : AppPage(db)
                            join e in Db.Events on s.EventId equals e.Id
                            where s.UserId != null && s.Status != AttendanceStatus.Declined && e.Status != EventStatus.Cancelled && e.EndDate >= today
                            select new { s.UserId, Event = e }).AsNoTracking().ToListAsync();
-        All = users.Select(u => new Person(u, slots.Where(x => x.UserId == u.Id).Select(x => x.Event).OrderBy(e => e.StartDate).ToList())).ToList();
+        var rights = await Access.MapAsync(Db, Me);
+        All = users.Select(u => new Person(u, slots.Where(x => x.UserId == u.Id && rights(x.Event.Id).Sees("staff")).Select(x => x.Event).OrderBy(e => e.StartDate).ToList())).ToList();
         Teams = users.Select(u => u.Department).OfType<string>().Distinct().Order().ToList();
         var q = (Q ?? "").Trim();
         Shown = All.Where(p => (string.IsNullOrEmpty(Team) || p.User.Department == Team) && (!Upcoming || p.Upcoming.Count > 0)

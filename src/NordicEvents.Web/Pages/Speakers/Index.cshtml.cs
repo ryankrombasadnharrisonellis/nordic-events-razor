@@ -15,9 +15,7 @@ public class IndexModel(AppDb db) : AppPage(db)
     public List<Row> All { get; private set; } = [];
     public List<Row> Shown { get; private set; } = [];
     public bool CanEdit => Access.CanEdit(Me.Role);
-
-    // A photo link from the database is used only when it's a web address
-    public static string? Photo(Speaker s) => s.PhotoUrl is { } u && (u.StartsWith("https://") || u.StartsWith("http://")) ? u : null;
+    public bool ShowsFees => Access.CanManageSpeakerFees(Me.Role);
 
     public async Task OnGetAsync()
     {
@@ -25,7 +23,7 @@ public class IndexModel(AppDb db) : AppPage(db)
         var slots = await (from p in Db.EventStaff join e in Db.Events on p.EventId equals e.Id where p.SpeakerId != null select new { p.SpeakerId, p.Status, Event = e }).AsNoTracking().ToListAsync();
         All = speakers.Select(s => new Row(s, slots.Where(x => x.SpeakerId == s.Id).OrderBy(x => x.Event.StartDate).Select(x => (x.Event, x.Status)).ToList())).ToList();
         var words = (Q ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        Shown = All.Where(r => words.All(w => $"{r.Speaker.Name} {r.Speaker.Title} {r.Speaker.Organisation} {r.Speaker.Topics} {string.Join(' ', r.Events.Select(x => x.Event.Name))}"
+        Shown = All.Where(r => words.All(w => $"{r.Speaker.Name} {r.Speaker.Title} {r.Speaker.Organisation} {r.Speaker.Country} {r.Speaker.Topics} {string.Join(' ', r.Events.Select(x => x.Event.Name))}"
             .Contains(w, StringComparison.OrdinalIgnoreCase))).ToList();
     }
 }

@@ -100,6 +100,7 @@ public static class Access
     // Day-to-day edits (tick tasks, check in attendees): everyone but viewers
     public static bool CanEdit(Role role) => role != Role.Viewer;
     public static bool CanManageEvents(Role role) => FullRoles.Contains(role);
+    public static bool CanManageSpeakerFees(Role role) => CanManageEvents(role) || role == Role.Finance;
 
     // Same rule as canRunDesk / the check-in route: event team, or finance with full access; a custom grant needs attendees: edit
     public static bool CanRunDesk(CurrentUser me, EventRights r) =>

@@ -1,0 +1,10 @@
+@model (NordicEvents.Web.Data.CatalogueItem Item, string Size)
+@* Thumbnail linked from the design team's catalogue site; site.js swaps in a soft placeholder if it can't load *@
+@if (NordicEvents.Web.Records.SimpleForm.WebLink(Model.Item.ImageUrl) is { } src)
+{
+    <img class="thumb @Model.Size" src="@src" alt="" loading="lazy" />
+}
+else
+{
+    <span class="thumb @Model.Size empty" aria-hidden="true"></span>
+}

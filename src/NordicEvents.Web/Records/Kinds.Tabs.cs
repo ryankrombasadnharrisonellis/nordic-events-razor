@@ -58,11 +58,13 @@ public static partial class Kinds
                 Options = c.Lookups.Users.Where(u => onEvent.All(x => x.UserId != u.Id))
                     .Select(u => new Opt(u.Id, $"{u.Name}{(u.JobTitle is null ? "" : $" · {u.JobTitle}")}{(u.HomeCity is null ? "" : $" · {u.HomeCity}")}", u.Role == Role.Viewer ? "Sales reps & read-only logins" : "Team")).ToArray() },
             new() { Name = "speakerId", Label = "Speaker", Type = FieldType.Ref, Required = true, CreateOnly = true, Wide = true, Show = new("personType", ["speaker"]),
-                Options = c.Lookups.Speakers.Where(s => onEvent.All(x => x.SpeakerId != s.Id)).Select(s => new Opt(s.Id, s.Name + (s.Organisation is null ? "" : $" · {s.Organisation}"))).ToArray() },
+                Options = c.Lookups.Speakers.Where(s => onEvent.All(x => x.SpeakerId != s.Id)).Select(s => new Opt(s.Id, string.Join(" · ", new[] { s.Name, s.Organisation, s.Country }.Where(v => !string.IsNullOrEmpty(v))))).ToArray() },
             new() { Name = "newName", Label = "Name", Required = true, Local = true, CreateOnly = true, Show = new("personType", ["newSpeaker"]) },
             new() { Name = "newTitle", Label = "Job title", Local = true, CreateOnly = true, Show = new("personType", ["newSpeaker"]) },
             new() { Name = "newOrganisation", Label = "Organisation", Local = true, CreateOnly = true, Show = new("personType", ["newSpeaker"]) },
             new() { Name = "newEmail", Label = "Email", Local = true, CreateOnly = true, Show = new("personType", ["newSpeaker"]) },
+            new() { Name = "newCountry", Label = "Based in (country)", Local = true, CreateOnly = true,
+                Suggestions = EventOptions.Countries.Keys.Order().ToArray(), Show = new("personType", ["newSpeaker"]) },
             new() { Name = "name", Label = "Name", Required = true, Show = p is null ? new("personType", ["name"]) : null },
             new() { Name = "group", Label = "Group", Type = FieldType.Enum, EnumType = typeof(PersonGroup), NoEmpty = true, Options = Enum.GetValues<PersonGroup>().Select(g => new Opt(Fmt.Code(g), GroupLabel(g))).ToArray() },
             new() { Name = "status", Label = "Status", Type = FieldType.Enum, EnumType = typeof(AttendanceStatus), NoEmpty = true, Hint = "Declined = greyed out, left out of every count and cost" },
@@ -92,7 +94,7 @@ public static partial class Kinds
             new() { Name = "departure", Label = "Leaves", Placeholder = "e.g. Sun 17 Jan 19:40", Show = travelShow },
             new() { Name = "travelCost", Label = $"Travel cost ({c.Currency})", Type = FieldType.Money, IsMoney = true, Show = travelShow, Hint = "Goes straight into the budget (no VAT)" },
             Field.H("Speaker"),
-            new() { Name = "fee", Label = $"Fee ({c.Currency})", Type = FieldType.Money, IsMoney = true, Hint = "Goes into the budget as speaker fees" },
+            new() { Name = "fee", Label = $"Fee ({c.Currency})", Type = FieldType.Money, IsMoney = true, Hint = "Goes into the budget as speaker fees. A blank fee for a new speaker assignment uses their default in the same currency." },
             new() { Name = "contractSigned", Label = "Contract", Type = FieldType.Bool, CheckLabel = "Signed", Show = speakerShow },
             new() { Name = "bioReceived", Label = "Bio & photo", Type = FieldType.Bool, CheckLabel = "Received", Show = speakerShow },
             new() { Name = "avNeeds", Label = "AV needs", Placeholder = "e.g. Clicker, lapel mic", Show = speakerShow },
@@ -108,11 +110,14 @@ public static partial class Kinds
         {
             var name = (s.Body.GetValueOrDefault("newName") as string)?.Trim();
             if (string.IsNullOrEmpty(name)) throw new UserError("A new speaker needs a name");
-            var sp = new Speaker { Name = name, Title = s.Body.GetValueOrDefault("newTitle") as string, Organisation = s.Body.GetValueOrDefault("newOrganisation") as string, Email = s.Body.GetValueOrDefault("newEmail") as string };
+            var country = s.Body.GetValueOrDefault("newCountry") as string;
+            if (country?.Length > 100) throw new UserError("Enter a country name of 100 characters or fewer");
+            var sp = new Speaker { Name = name, Title = s.Body.GetValueOrDefault("newTitle") as string, Organisation = s.Body.GetValueOrDefault("newOrganisation") as string, Email = s.Body.GetValueOrDefault("newEmail") as string, Country = country };
             db.Speakers.Add(sp);
             await db.SaveChangesAsync();
             d["speakerId"] = sp.Id;
             d["name"] = sp.Name;
+            if (d.GetValueOrDefault("basedIn") is null) d["basedIn"] = sp.Country;
             d["group"] = PersonGroup.Speaker;
         }
         if (s.Creating && d.GetValueOrDefault("userId") is string uid)
@@ -123,10 +128,13 @@ public static partial class Kinds
             if (d.GetValueOrDefault("dietary") is null) d["dietary"] = u.Dietary;
             if (d.GetValueOrDefault("badgeTitle") is null) d["badgeTitle"] = u.JobTitle;
         }
-        if (s.Creating && d.GetValueOrDefault("speakerId") is string sid && d.GetValueOrDefault("name") is null)
+        if (s.Creating && d.GetValueOrDefault("speakerId") is string sid)
         {
             var sp = await db.Speakers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == sid) ?? throw new UserError("That speaker no longer exists");
-            d["name"] = sp.Name;
+            if (d.GetValueOrDefault("name") is null) d["name"] = sp.Name;
+            if (d.GetValueOrDefault("basedIn") is null) d["basedIn"] = sp.Country;
+            if (s.Sent("fee") && d.GetValueOrDefault("fee") is null && sp.FeeCurrency == s.Event.Currency)
+                d["fee"] = sp.DefaultFee;
             if (d.GetValueOrDefault("badgeTitle") is null) d["badgeTitle"] = sp.Title;
             if (d.GetValueOrDefault("group") is null or PersonGroup.Staff) d["group"] = PersonGroup.Speaker;
         }
