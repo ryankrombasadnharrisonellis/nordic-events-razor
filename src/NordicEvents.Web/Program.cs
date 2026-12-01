@@ -36,7 +36,7 @@ app.UseStatusCodePagesWithReExecute("/status/{0}");
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapStaticAssets();
+app.MapStaticAssets().AllowAnonymous(); // styles, logos and scripts load on the sign-in page too
 app.MapGet("/health", () => Results.Json(new { ok = true, service = "nordic-events-razor", time = DateTime.UtcNow })).AllowAnonymous();
 app.MapRazorPages().WithStaticAssets();
 app.Run();

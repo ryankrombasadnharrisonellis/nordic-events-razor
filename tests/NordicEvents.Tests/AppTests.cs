@@ -43,6 +43,18 @@ public class AppTests : IClassFixture<WebApplicationFactory<Program>>
         Assert.Contains("__RequestVerificationToken", html);
     }
 
+    // The sign-in page needs its styles and logo before anyone is logged in
+    [Theory]
+    [InlineData("/css/app.css", "text/css")]
+    [InlineData("/css/tokens.css", "text/css")]
+    [InlineData("/brand/nordic-dnalife.png", "image/png")]
+    public async Task StylesAndLogosLoadWithoutLogin(string path, string type)
+    {
+        var r = await Client().GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal(type, r.Content.Headers.ContentType?.MediaType);
+    }
+
     [Fact] public async Task PostsWithoutTheFormTokenAreRefused()
     {
         var r = await Client().PostAsync("/login", new FormUrlEncodedContent(new Dictionary<string, string> { ["Username"] = "demo", ["Password"] = "demo1234" }));
