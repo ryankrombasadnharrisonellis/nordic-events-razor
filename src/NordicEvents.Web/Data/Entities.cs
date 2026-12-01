@@ -49,6 +49,8 @@ public class Venue
     public string? WifiInfo { get; set; }
     public string? LoadingInfo { get; set; }
     public string? Notes { get; set; }
+    public string? Website { get; set; }
+    public int? Rating { get; set; } // 1-5, how well it worked for us
 }
 
 public class Event
@@ -357,6 +359,16 @@ public class Supplier
     public string Id { get; set; } = Ids.New();
     public string Name { get; set; } = "";
     public string Category { get; set; } = "";
+    public string? ContactName { get; set; }
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
+    public string? Country { get; set; }
+    public string? Website { get; set; }
+    public string? City { get; set; }
+    public string? Services { get; set; } // what we use them for
+    public bool Preferred { get; set; }
+    public int? Rating { get; set; } // 1-5, how well they worked for us
+    public string? Notes { get; set; }
 }
 
 public class Hotel

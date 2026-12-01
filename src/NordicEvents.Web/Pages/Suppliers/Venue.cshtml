@@ -1,0 +1,63 @@
+@page "/venues/{id}"
+@model NordicEvents.Web.Pages.Suppliers.VenueModel
+@using NordicEvents.Web.Pages.Suppliers
+@using NordicEvents.Web.Records
+@using System.Globalization
+@{
+    var v = Model.V;
+    ViewData["Title"] = v.Name;
+    ViewData["Subtitle"] = string.Join(", ", new[] { v.Address, v.City, v.Country }.Where(x => !string.IsNullOrEmpty(x)));
+    var today = AppPage.TodayUtc;
+    var next = Model.Events.Select(x => x.Event).Where(e => e.EndDate >= today).OrderBy(e => e.StartDate).FirstOrDefault();
+    var map = v.Lat is not null && v.Lng is not null
+        ? string.Create(CultureInfo.InvariantCulture, $"https://www.openstreetmap.org/?mlat={v.Lat}&mlon={v.Lng}#map=16/{v.Lat}/{v.Lng}") : null;
+    var web = SimpleForm.WebLink(v.Website);
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/suppliers?tab=venues">← Venues</a>
+    @if (SupplierDirectory.CanEditVenues(Model.Me)) { <a class="btn" href="/venues/@v.Id/edit">Edit venue</a> }
+}
+@section HeroExtra {
+    <div class="hero-tiles">
+        <div class="hero-tile static"><b>@(Model.Reviews.Count > 0 ? Model.ReviewAvg!.Value.ToString("0.0") : v.Rating?.ToString() ?? "-")</b><small>@(Model.Reviews.Count > 0 ? $"average from {Model.Reviews.Count} review{(Model.Reviews.Count > 1 ? "s" : "")}" : v.Rating is not null ? "our rating (no reviews yet)" : "not rated yet")</small></div>
+        <div class="hero-tile static"><b>@Model.Events.Count</b><small>event@(Model.Events.Count == 1 ? "" : "s") here@(next is null ? "" : $" · next {Fmt.Date(next.StartDate)}")</small></div>
+        <div class="hero-tile static"><b>@(v.Capacity?.ToString("N0", CultureInfo.GetCultureInfo("en-GB")) ?? "-")</b><small>people it holds</small></div>
+    </div>
+}
+<div class="grid-2 wide-left">
+    <div class="col-stack">
+        <section class="card">
+            <div class="card-head"><h3>Events here · @Model.Events.Count</h3></div>
+            @if (Model.Events.Count == 0)
+            {
+                <p class="muted">No events here yet. Pick this venue when you create an event.</p>
+            }
+            else
+            {
+                <ul class="list">
+                    @foreach (var (e, registered) in Model.Events)
+                    {
+                        <li>
+                            <div><a class="strong" href="/events/@e.Id">@e.Name</a>
+                                <div class="muted small">@Fmt.Date(e.StartDate) · @registered registered@(e.ExpectedAttendees is not null ? $" of {e.ExpectedAttendees} expected" : "")@(e.VenueRooms is not null ? $" · {e.VenueRooms}" : "")</div></div>
+                            <span class="row gap"><a class="small" href="/reports/@e.Id">Scorecard</a><span class="badge @Fmt.Tone(e.Status)">@Fmt.Label(e.Status)</span></span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+        <partial name="_Reviews" model='(Model.Reviews, Model.ReviewEvents, "the venue")' />
+    </div>
+    <section class="card">
+        <div class="card-head"><h3>On the day</h3></div>
+        <dl class="dl">
+            <dt>Address</dt><dd>@string.Join(", ", new[] { v.Address, v.Postcode, v.City, v.Country }.Where(x => !string.IsNullOrEmpty(x)))@if (map is not null) { <div><a href="@map" target="_blank" rel="noreferrer">Open map ↗</a></div> }</dd>
+            <dt>Contact</dt><dd>@(v.ContactName ?? "-")@if (v.ContactEmail is not null) { <div><a href="mailto:@v.ContactEmail">@v.ContactEmail</a></div> }@if (v.ContactPhone is not null) { <div><a href="tel:@v.ContactPhone.Replace(" ", "")">@v.ContactPhone</a></div> }</dd>
+            <dt>Website</dt><dd>@if (web is not null) { <a href="@web" target="_blank" rel="noreferrer">@SimpleForm.Host(web) ↗</a> } else { <text>-</text> }</dd>
+            <dt>Deliveries</dt><dd class="pre-line">@(v.LoadingInfo ?? "-")</dd>
+            <dt>Wifi</dt><dd>@(v.WifiInfo ?? "-")</dd>
+            <dt>Our rating</dt><dd><partial name="_Stars" model="((double?)null, 0, v.Rating)" /></dd>
+        </dl>
+        @if (v.Notes is not null) { <h4>Notes</h4><p class="pre-line">@v.Notes</p> }
+    </section>
+</div>

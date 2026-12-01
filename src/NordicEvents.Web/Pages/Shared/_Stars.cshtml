@@ -1,0 +1,16 @@
+@model (double? Avg, int Count, int? Own)
+@* A rating: the average of reviews written after events (with how many), else our own rating *@
+@{
+    var n = Model.Count > 0 ? (int?)Math.Round(Model.Avg ?? 0) : Model.Own;
+}
+@if (n is null or 0)
+{
+    <span class="muted small">Not rated</span>
+}
+else
+{
+    <span title="@(Model.Count > 0 ? $"{Model.Avg:0.0} from {Model.Count} review{(Model.Count > 1 ? "s" : "")} after events" : "Our rating - no reviews after events yet")">
+        <span class="stars" aria-label="@n out of 5">@(new string('★', n.Value))<span class="stars-off">@(new string('★', 5 - n.Value))</span></span>
+        @if (Model.Count > 0) { <span class="muted small">@Model.Avg?.ToString("0.0") · @Model.Count</span> }
+    </span>
+}

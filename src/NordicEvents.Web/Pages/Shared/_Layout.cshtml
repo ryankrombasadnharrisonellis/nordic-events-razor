@@ -13,7 +13,7 @@
     {
         ("Planning", [("/", "Dashboard", true), ("/events", "Events", true), ("/tasks", "Tasks", true), ("/staff", "Staff & travel", true), ("/speakers", "Speakers", true)]),
         ("Materials", [("/catalogue", "Catalogue & warehouse", false), ("/boxes", "Box tracker", false), ("/shipping", "Shipping", false), ("/design", "Design requests", false)]),
-        ("Business", [("/pricing", "Pricing", false), ("/suppliers", "Suppliers & venues", false), ("/reports", "Reports & ROI", false)]),
+        ("Business", [("/pricing", "Pricing", false), ("/suppliers", "Suppliers & venues", true), ("/reports", "Reports & ROI", false)]),
     };
     bool Active(string href) => href == "/" ? path == "/" : path.StartsWith(href, StringComparison.OrdinalIgnoreCase);
 }

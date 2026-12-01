@@ -1,0 +1,116 @@
+@page "/suppliers/{id}"
+@model NordicEvents.Web.Pages.Suppliers.SupplierModel
+@using NordicEvents.Web.Pages.Suppliers
+@using NordicEvents.Web.Records
+@{
+    var s = Model.S;
+    ViewData["Title"] = s.Name;
+    ViewData["Subtitle"] = string.Join(" · ", new[] { s.Category, s.Services }.Where(x => !string.IsNullOrEmpty(x)));
+    var planned = SupplierDirectory.Sum(Model.Uses.Select(u => u.Planned));
+    var actual = SupplierDirectory.Sum(Model.Uses.Select(u => u.Actual));
+    var lines = Model.Uses.SelectMany(u => u.Lines.Select(l => (Line: l, u.Event, u.Money))).ToList();
+    var catering = Model.Uses.SelectMany(u => u.Catering.Select(c => (Order: c, u.Event, u.Money))).OrderByDescending(x => x.Order.Date).ToList();
+    var web = SimpleForm.WebLink(s.Website);
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/suppliers">← Suppliers & venues</a>
+    @if (SupplierDirectory.CanEditSuppliers(Model.Me)) { <a class="btn" href="/suppliers/@s.Id/edit">Edit supplier</a> }
+}
+@section HeroExtra {
+    <div class="hero-tiles">
+        <div class="hero-tile static"><b>@(Model.Reviews.Count > 0 ? Model.ReviewAvg!.Value.ToString("0.0") : s.Rating?.ToString() ?? "-")</b><small>@(Model.Reviews.Count > 0 ? $"average from {Model.Reviews.Count} review{(Model.Reviews.Count > 1 ? "s" : "")}" : s.Rating is not null ? "our rating (no reviews yet)" : "not rated yet")</small></div>
+        <div class="hero-tile static"><b>@Model.Uses.Count</b><small>event@(Model.Uses.Count == 1 ? "" : "s") used on</small></div>
+        @if (Model.SeesMoney)
+        {
+            var p = SupplierDirectory.SpendText(planned);
+            var a = SupplierDirectory.SpendText(actual);
+            <div class="hero-tile static"><b>@(p.Length > 0 ? p : "-")</b><small>planned spend@(a.Length > 0 ? $" · {a} actual" : "")</small></div>
+        }
+    </div>
+}
+<div class="grid-2 wide-left">
+    <div class="col-stack">
+        <section class="card">
+            <div class="card-head"><h3>Events · @Model.Uses.Count</h3></div>
+            @if (Model.Uses.Count == 0)
+            {
+                <p class="muted">Not used on an event yet. Pick this supplier on an event's Food or Budget tab.</p>
+            }
+            else
+            {
+                <ul class="list">
+                    @foreach (var u in Model.Uses)
+                    {
+                        var parts = new List<string>();
+                        if (u.Catering.Count > 0) parts.Add($"{u.Catering.Count} catering order{(u.Catering.Count > 1 ? "s" : "")}");
+                        if (u.Lines.Count > 0) parts.Add($"{u.Lines.Count} budget line{(u.Lines.Count > 1 ? "s" : "")}");
+                        var spend = SupplierDirectory.SpendText(u.Planned);
+                        <li>
+                            <div><a class="strong" href="/events/@u.Event.Id">@u.Event.Name</a>
+                                <div class="muted small">@Fmt.Date(u.Event.StartDate) · @u.Event.City · @string.Join(" · ", parts)</div></div>
+                            <span class="row gap">@if (Model.SeesMoney) { <span class="small">@(spend.Length > 0 ? spend : "-")</span> }<span class="badge @Fmt.Tone(u.Event.Status)">@Fmt.Label(u.Event.Status)</span></span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+        @if (lines.Count > 0)
+        {
+            <section class="card">
+                <div class="card-head"><h3>Budget lines</h3></div>
+                <div class="table-wrap" role="region" aria-label="Budget lines" tabindex="0">
+                    <table>
+                        <thead><tr><th>Event</th><th>What</th><th>Status</th>@if (Model.SeesMoney) { <th class="num">Planned</th><th class="num">Actual</th> }<th>Invoice</th></tr></thead>
+                        <tbody>
+                            @foreach (var (l, e, money) in lines)
+                            {
+                                <tr>
+                                    <td class="small"><a href="/events/@e.Id?tab=budget">@e.Name</a></td>
+                                    <td>@l.Description<div class="muted small">@Fmt.Label(l.Category)</div></td>
+                                    <td><span class="badge @Fmt.Tone(l.Status)">@Fmt.Label(l.Status)</span></td>
+                                    @if (Model.SeesMoney)
+                                    {
+                                        <td class="num">@(money ? Fmt.Money(l.Planned, l.Currency) : "-")</td>
+                                        <td class="num">@(money && l.Actual is not null ? Fmt.Money(l.Actual, l.Currency) : "-")</td>
+                                    }
+                                    <td class="small">@(l.InvoiceRef ?? "-")@if (l.DueDate is not null) { <div class="muted">due @Fmt.Date(l.DueDate)</div> }</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+        @if (catering.Count > 0)
+        {
+            <section class="card">
+                <div class="card-head"><h3>Catering orders</h3></div>
+                <ul class="list">
+                    @foreach (var (c, e, money) in catering)
+                    {
+                        <li>
+                            <div><span class="strong">@Fmt.Label(c.MealType)</span> for @c.Headcount<div class="muted small"><a href="/events/@e.Id?tab=food">@e.Name</a> · @Fmt.Date(c.Date)</div></div>
+                            <span class="row gap">@if (Model.SeesMoney && money && c.TotalCost is not null) { <span class="small">@Fmt.Money(c.TotalCost, c.Currency)</span> }<span class="badge @Fmt.Tone(c.Status)">@Fmt.Label(c.Status)</span></span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    </div>
+    <div class="col-stack">
+        <section class="card">
+            <div class="card-head"><h3>Contact</h3></div>
+            <dl class="dl">
+                <dt>Person</dt><dd>@(s.ContactName ?? "-")</dd>
+                <dt>Email</dt><dd>@if (s.Email is not null) { <a href="mailto:@s.Email">@s.Email</a> } else { <text>-</text> }</dd>
+                <dt>Phone</dt><dd>@if (s.Phone is not null) { <a href="tel:@s.Phone.Replace(" ", "")">@s.Phone</a> } else { <text>-</text> }</dd>
+                <dt>Website</dt><dd>@if (web is not null) { <a href="@web" target="_blank" rel="noreferrer">@SimpleForm.Host(web) ↗</a> } else { <text>-</text> }</dd>
+                <dt>Where</dt><dd>@(string.Join(", ", new[] { s.City, s.Country }.Where(x => !string.IsNullOrEmpty(x))) is { Length: > 0 } w ? w : "-")</dd>
+                <dt>Preferred</dt><dd>@if (s.Preferred) { <span class="badge green">Preferred - use first</span> } else { <text>No</text> }</dd>
+                <dt>Our rating</dt><dd><partial name="_Stars" model="((double?)null, 0, s.Rating)" /></dd>
+            </dl>
+            @if (s.Notes is not null) { <h4>Notes</h4><p class="pre-line">@s.Notes</p> }
+        </section>
+        <partial name="_Reviews" model='(Model.Reviews, Model.ReviewEvents, "the suppliers")' />
+    </div>
+</div>

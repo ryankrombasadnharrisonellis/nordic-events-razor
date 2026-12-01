@@ -1,0 +1,23 @@
+@model (List<NordicEvents.Web.Data.Review> Reviews, Dictionary<string, NordicEvents.Web.Data.Event> Events, string What)
+@* Reviews written after events (Post-event tab), newest first *@
+<section class="card">
+    <div class="card-head"><h3>Reviews after events · @Model.Reviews.Count</h3></div>
+    @if (Model.Reviews.Count == 0)
+    {
+        <p class="muted">No reviews yet. After an event, rate @Model.What on the event's Post-event tab.</p>
+    }
+    else
+    {
+        <ul class="list">
+            @foreach (var r in Model.Reviews)
+            {
+                var e = Model.Events.GetValueOrDefault(r.EventId);
+                <li class="col">
+                    <div class="row between gap"><a class="strong" href="/events/@r.EventId?tab=post">@(e?.Name ?? "Event")</a><partial name="_Stars" model="((double?)null, 0, (int?)r.Rating)" /></div>
+                    @if (r.Comment is not null) { <div>“@r.Comment”</div> }
+                    <span class="muted small">@Fmt.Date(e?.StartDate)@(r.User is null ? "" : $" · {r.User.Name}")</span>
+                </li>
+            }
+        </ul>
+    }
+</section>

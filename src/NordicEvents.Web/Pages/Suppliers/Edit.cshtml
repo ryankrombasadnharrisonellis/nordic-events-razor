@@ -1,0 +1,37 @@
+@page "/suppliers/{id}/edit"
+@model NordicEvents.Web.Pages.Suppliers.EditModel
+@using NordicEvents.Web.Records
+@{
+    ViewData["Title"] = Model.RowName ?? $"Add a {Model.Noun}";
+    ViewData["Subtitle"] = Model.Row is null
+        ? (Model.IsVenue ? "Then pick it when you create an event" : "Then pick it on an event's Food or Budget tab")
+        : $"Edit {Model.Noun}";
+    var back = Model.Row is null ? Model.ListUrl : $"{Model.Base}/{Model.Id}";
+}
+@section HeroActions {
+    <a class="btn-ghost" href="@back">← Back</a>
+}
+<section class="card record-form">
+    @if (Model.Errors.Count > 0) { <div class="error-box" role="alert">Check the highlighted fields: @string.Join(" · ", Model.Errors.Values.Distinct())</div> }
+    <form method="post" novalidate data-record-form>
+        <input type="hidden" name="formId" value="@Model.FormId" />
+        <partial name="~/Pages/Shared/_FieldGrid.cshtml" model="new FieldGrid(Model.Fields, Model.Fields.Select(f => f.Name).ToHashSet(), Model.Values, Model.Errors)" />
+        <div class="form-bar">
+            <button type="submit" class="btn">@(Model.Row is null ? $"Add {Model.Noun}" : "Save changes")</button>
+            <a class="btn-ghost" href="@back">Cancel</a>
+        </div>
+    </form>
+    @if (Model.Row is not null)
+    {
+        <form method="post" action="@Model.Base/@Model.Id/edit?handler=Delete" asp-antiforgery="true" class="delete-bar">
+            @if (Model.IsVenue && Model.EventsUsing > 0)
+            {
+                <span class="muted small">Used by @Model.EventsUsing event@(Model.EventsUsing > 1 ? "s" : "") - move @(Model.EventsUsing > 1 ? "them" : "it") to another venue before removing it.</span>
+            }
+            else
+            {
+                <button type="submit" class="btn-ghost danger-text" data-confirm="@(Model.IsVenue ? "Remove this venue?" : "Remove this supplier? Catering orders and budget lines that use it are kept, without a supplier.")">Remove @Model.Noun</button>
+            }
+        </form>
+    }
+</section>

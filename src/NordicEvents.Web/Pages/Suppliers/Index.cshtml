@@ -1,0 +1,101 @@
+@page "/suppliers"
+@model NordicEvents.Web.Pages.Suppliers.IndexModel
+@using NordicEvents.Web.Pages.Suppliers
+@{
+    ViewData["Title"] = "Suppliers & venues";
+    ViewData["Subtitle"] = "Who we work with and where we've held events - contacts, ratings, and what each one cost us.";
+    var seesMoney = SupplierDirectory.SeesMoney(Model.Me);
+    var today = AppPage.TodayUtc;
+}
+@section HeroActions {
+    @if (!Model.VenuesTab && SupplierDirectory.CanEditSuppliers(Model.Me)) { <a class="btn" href="/suppliers/new">+ Add supplier</a> }
+    @if (Model.VenuesTab && SupplierDirectory.CanEditVenues(Model.Me)) { <a class="btn" href="/venues/new">+ Add venue</a> }
+}
+@section HeroExtra {
+    <div class="hero-tiles">
+        <a class="hero-tile" href="/suppliers"><b>@Model.Suppliers.Count</b><small>suppliers · @Model.Suppliers.Count(s => s.Supplier.Preferred) preferred</small></a>
+        <a class="hero-tile" href="/suppliers?tab=venues"><b>@Model.Venues.Count</b><small>venues · @Model.Venues.Select(v => v.Venue.Country).Distinct().Count() countries</small></a>
+    </div>
+}
+<nav class="seg sub-views" aria-label="Directory">
+    <a href="/suppliers" class="@(!Model.VenuesTab ? "active" : "")">Suppliers <span class="muted">@Model.Suppliers.Count</span></a>
+    <a href="/suppliers?tab=venues" class="@(Model.VenuesTab ? "active" : "")">Venues <span class="muted">@Model.Venues.Count</span></a>
+</nav>
+@if (!Model.VenuesTab)
+{
+    var rows = Model.ShownSuppliers().ToList();
+    <form method="get" class="toolbar wrap" role="search">
+        <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search name, service, contact or city…" aria-label="Search suppliers" />
+        @if (Model.Cat is not null) { <input type="hidden" name="cat" value="@Model.Cat" /> }
+        <label class="check small"><input type="checkbox" name="preferred" value="true" checked="@Model.Preferred" /> Preferred only</label>
+        <button type="submit" class="btn-ghost small">Search</button>
+    </form>
+    <nav class="chips" aria-label="Kind of supplier">
+        <a class="chip@(Model.Cat is null ? " on" : "")" href="/suppliers">All</a>
+        @foreach (var c in SupplierDirectory.Categories.Where(c => Model.Suppliers.Any(s => s.Supplier.Category == c)))
+        {
+            <a class="chip@(Model.Cat == c ? " on" : "")" href="/suppliers?cat=@Uri.EscapeDataString(c)">@c <span class="muted">@Model.Suppliers.Count(s => s.Supplier.Category == c)</span></a>
+        }
+    </nav>
+    <section class="card">
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Supplier</th><th>Contact</th><th>Where</th><th>Rating</th><th>Used on</th>@if (seesMoney) { <th class="right">Spend (planned)</th> }</tr></thead>
+                <tbody>
+                    @foreach (var r in rows)
+                    {
+                        var s = r.Supplier;
+                        var spend = SupplierDirectory.SpendText(SupplierDirectory.Sum(r.Uses.Select(u => u.Planned)));
+                        <tr>
+                            <td><a class="strong" href="/suppliers/@s.Id">@s.Name</a> @if (s.Preferred) { <span class="badge green">Preferred</span> }<div class="muted small">@s.Category@(s.Services is null ? "" : $" · {s.Services}")</div></td>
+                            <td>@if (s.ContactName is not null) { <div>@s.ContactName</div> }<div class="small">@if (s.Email is not null) { <a href="mailto:@s.Email">@s.Email</a> }@if (s.Email is not null && s.Phone is not null) { <text> · </text> }@if (s.Phone is not null) { <a href="tel:@s.Phone.Replace(" ", "")">@s.Phone</a> }</div></td>
+                            <td class="small">@(string.Join(", ", new[] { s.City, s.Country }.Where(x => !string.IsNullOrEmpty(x))) is { Length: > 0 } w ? w : "-")</td>
+                            <td><partial name="_Stars" model="(r.ReviewAvg, r.ReviewCount, s.Rating)" /></td>
+                            <td class="small">@if (r.Uses.Count > 0) { <text>@r.Uses.Count event@(r.Uses.Count > 1 ? "s" : "")</text><div class="muted">Last: <a href="/events/@r.Uses[0].Event.Id">@r.Uses[0].Event.Name</a></div> } else { <span class="muted">Not used yet</span> }</td>
+                            @if (seesMoney) { <td class="right">@(spend.Length > 0 ? spend : "-")</td> }
+                        </tr>
+                    }
+                    @if (rows.Count == 0) { <tr><td colspan="6" class="muted center">No suppliers match. <a href="/suppliers">Clear filters</a></td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <p class="muted small">Suppliers are picked on an event's Food and Budget tabs. Spend adds up catering and budget lines, in each event's currency.</p>
+}
+else
+{
+    var rows = Model.ShownVenues().ToList();
+    <form method="get" class="toolbar wrap" role="search">
+        <input type="hidden" name="tab" value="venues" />
+        <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search venue, city or contact…" aria-label="Search venues" />
+        <button type="submit" class="btn-ghost small">Search</button>
+    </form>
+    <nav class="chips" aria-label="Country">
+        <a class="chip@(Model.Country is null ? " on" : "")" href="/suppliers?tab=venues">All</a>
+        @foreach (var c in Model.Venues.Select(v => v.Venue.Country).Distinct().Order()) { <a class="chip@(Model.Country == c ? " on" : "")" href="/suppliers?tab=venues&country=@Uri.EscapeDataString(c)">@c</a> }
+    </nav>
+    <section class="card">
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Venue</th><th>City</th><th class="right">Holds</th><th>Contact</th><th>Rating</th><th>Events</th></tr></thead>
+                <tbody>
+                    @foreach (var r in rows)
+                    {
+                        var v = r.Venue;
+                        var next = r.Events.Where(e => e.EndDate >= today).OrderBy(e => e.StartDate).FirstOrDefault();
+                        <tr>
+                            <td><a class="strong" href="/venues/@v.Id">@v.Name</a><div class="muted small">@v.Address</div></td>
+                            <td class="small">@v.City, @v.Country</td>
+                            <td class="right">@(v.Capacity?.ToString("N0") ?? "-")</td>
+                            <td class="small">@(v.ContactName ?? "-")@if (v.ContactEmail is not null) { <div><a href="mailto:@v.ContactEmail">@v.ContactEmail</a></div> }</td>
+                            <td><partial name="_Stars" model="(r.ReviewAvg, r.ReviewCount, v.Rating)" /></td>
+                            <td class="small">@if (r.Events.Count > 0) { <text>@r.Events.Count event@(r.Events.Count > 1 ? "s" : "")</text>@if (next is not null) { <div class="muted">Next: <a href="/events/@next.Id">@next.Name</a></div> } } else { <span class="muted">None yet</span> }</td>
+                        </tr>
+                    }
+                    @if (rows.Count == 0) { <tr><td colspan="6" class="muted center">No venues match.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <p class="muted small">Pick a venue (or add a new one) when you create an event.</p>
+}

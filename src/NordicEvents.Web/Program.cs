@@ -34,7 +34,11 @@ builder.Services.AddScoped<NordicEvents.Web.Services.TaskService>();
 builder.Services.AddScoped<NordicEvents.Web.Services.MaterialsService>();
 builder.Services.AddScoped<NordicEvents.Web.Services.DeskService>();
 builder.Services.AddScoped<NordicEvents.Web.Records.RecordService>();
-builder.Services.AddRazorPages(o => { o.Conventions.AddPageRoute("/Events/Edit", "/events/new"); o.Conventions.AddPageRoute("/Speakers/Edit", "/speakers/new"); });
+builder.Services.AddRazorPages(o => { o.Conventions.AddPageRoute("/Events/Edit", "/events/new"); o.Conventions.AddPageRoute("/Speakers/Edit", "/speakers/new");
+    o.Conventions.AddPageRoute("/Suppliers/Edit", "/suppliers/new");
+    o.Conventions.AddPageRoute("/Suppliers/Edit", "/venues/new");
+    o.Conventions.AddPageRoute("/Suppliers/Edit", "/venues/{id}/edit");
+});
 
 // Behind Railway's proxy: trust X-Forwarded-Proto so the app knows the page is https (secure cookies)
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
