@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using NordicEvents.Web.Data;
 using NordicEvents.Web.Lib;
@@ -18,6 +19,8 @@ public class ItemModel(AppDb db, MaterialsService materials) : AppPage(db)
     [BindProperty(SupportsGet = true)] public string? List { get; set; }
     [BindProperty(SupportsGet = true)] public int Side { get; set; }
 
+    [BindProperty(SupportsGet = true, Name = "back")] public string? ReturnTo { get; set; }
+
     public CatalogueItem Item { get; private set; } = null!;
     public sealed record OnEvent(EventKitItem Row, Event Event);
     public List<OnEvent> Events { get; private set; } = [];
@@ -27,8 +30,22 @@ public class ItemModel(AppDb db, MaterialsService materials) : AppPage(db)
     public Event? PlanEvent { get; private set; }
     public CatalogueList? ListBeingMade { get; private set; }
     public bool CanEdit => CatalogueShared.MayEdit(Me);
-    public string Back => PlanEvent is not null ? $"/catalogue?plan={PlanEvent.Id}" : ListBeingMade is not null ? $"/catalogue?list={ListBeingMade.Id}" : "/catalogue";
-    public string Here => $"/catalogue/{Id}{(PlanEvent is not null ? $"?plan={PlanEvent.Id}" : ListBeingMade is not null ? $"?list={ListBeingMade.Id}" : "")}";
+    public string Back =>
+        ReturnTo is { } path && path.StartsWith("/catalogue?", StringComparison.Ordinal) && Url.IsLocalUrl(path) && !path.Contains('#')
+            ? path
+            : QueryHelpers.AddQueryString("/catalogue", new Dictionary<string, string?> { ["plan"] = PlanEvent?.Id, ["list"] = ListBeingMade?.Id });
+
+    public string Here => QueryHelpers.AddQueryString($"/catalogue/{Id}", new Dictionary<string, string?>
+    {
+        ["plan"] = PlanEvent?.Id, ["list"] = ListBeingMade?.Id, ["back"] = ReturnTo is not null ? Back : null
+    });
+
+    private IActionResult ReturnWithConfirmation(string message)
+    {
+        TempData["CatalogueItem"] = Item.Id;
+        TempData["CatalogueAdded"] = message + ".";
+        return LocalRedirect(Back + "#item-" + Uri.EscapeDataString(Item.Id));
+    }
 
     private async Task<bool> LoadAsync()
     {
@@ -69,15 +86,15 @@ public class ItemModel(AppDb db, MaterialsService materials) : AppPage(db)
     {
         if (!await LoadAsync()) return NotFound();
         if (PlanEvent is null) return StatusCode(StatusCodes.Status403Forbidden);
-        try { Flash(await materials.AddFromCatalogueAsync(PlanEvent.Id, Item.Id, quantity, null, false, false, Me) + "."); return Redirect(Back + "#item-" + Item.Id); }
-        catch (UserError ex) { TempData["Problem"] = ex.Message; return Redirect(Here); }
+        try { return ReturnWithConfirmation(await materials.AddFromCatalogueAsync(PlanEvent.Id, Item.Id, quantity, null, false, false, Me)); }
+        catch (UserError ex) { TempData["Problem"] = ex.Message; return Redirect(Side == 1 ? QueryHelpers.AddQueryString(Here, "side", "1") : Here); }
     }
 
     public async Task<IActionResult> OnPostAddToListAsync(int quantity)
     {
         if (!await LoadAsync()) return NotFound();
         if (ListBeingMade is null) return StatusCode(StatusCodes.Status403Forbidden);
-        try { Flash(await CatalogueShared.AddToListAsync(Db, ListBeingMade.Id, Item.Id, quantity) + "."); return Redirect(Back + "#item-" + Item.Id); }
-        catch (UserError ex) { TempData["Problem"] = ex.Message; return Redirect(Here); }
+        try { return ReturnWithConfirmation(await CatalogueShared.AddToListAsync(Db, ListBeingMade.Id, Item.Id, quantity)); }
+        catch (UserError ex) { TempData["Problem"] = ex.Message; return Redirect(Side == 1 ? QueryHelpers.AddQueryString(Here, "side", "1") : Here); }
     }
 }

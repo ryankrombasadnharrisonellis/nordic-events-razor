@@ -626,10 +626,6 @@ th.num, td.num { text-align: right; }
 .kind-pill.print { background: var(--c-grey-soft); color: var(--c-grey); }
 .kind-pill.design { background: var(--tint-25); color: var(--c-primary); }
 .kind-pill.digital { background: var(--c-green-soft); color: var(--c-green); }
-.plan-bar { position: sticky; bottom: var(--space-3); z-index: 20; display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; background: var(--c-primary); color: var(--c-primary-ink); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); box-shadow: 0 8px 24px rgba(0, 60, 82, .25); margin-top: var(--space-4); }
-.plan-bar .btn { background: var(--c-primary-ink); color: var(--c-primary); }
-.plan-bar .btn-ghost { color: var(--c-primary-ink); border-color: rgba(255,255,255,.4); }
-.plan-bar .btn-ghost:hover { background: rgba(255,255,255,.1); }
 .toast { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); z-index: 60; background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: var(--radius-pill); font-size: var(--fs-sm); box-shadow: var(--shadow); max-width: 90vw; }
 .item-detail { display: flex; flex-direction: column; gap: var(--space-3); }
 .item-images { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
@@ -666,7 +662,7 @@ tr.row-warn td { background: var(--c-red-soft); }
 /* Printing the packing list: just the list, with tick boxes */
 .print-only { display: none; }
 @media print {
-  .topbar, .shell-sidebar, .shell-skip, .hero, .no-print, .tabs, .grid-4, .flash, .card-actions, .drawer-backdrop, .toast, .plan-bar { display: none !important; }
+  .topbar, .shell-sidebar, .shell-skip, .hero, .no-print, .tabs, .grid-4, .flash, .card-actions, .drawer-backdrop, .toast { display: none !important; }
   .print-only { display: inline-block; }
   .shell-workspace { display: block; }
   .page-body { padding: 0; max-width: none; }

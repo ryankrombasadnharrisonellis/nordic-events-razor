@@ -64,3 +64,50 @@ document.addEventListener('submit', async (e) => {
     window.location.reload();
   }
 });
+
+// Keep catalogue cards in place while adding. The same forms work with a normal redirect without JavaScript.
+let cataloguePickPending = false;
+document.addEventListener('submit', async (event) => {
+  const form = event.target;
+  const card = form.closest('.cat-card');
+  if (!form.matches('[data-pick-form]') || !card || !window.fetch) return;
+  event.preventDefault();
+  if (cataloguePickPending) return;
+
+  const fields = new FormData(form, event.submitter);
+  const buttons = [...document.querySelectorAll('[data-pick-form] button:not(:disabled)')];
+  cataloguePickPending = true;
+  form.setAttribute('aria-busy', 'true');
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    const response = await fetch(form.action, { method: 'POST', body: fields });
+    if (!response.ok) throw new Error();
+    const snapshot = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const next = snapshot.getElementById(card.id);
+    if (!next) throw new Error();
+    const quantity = form.querySelector('input[type=number]');
+    const nextQuantity = next.querySelector('input[type=number]');
+    if (quantity && nextQuantity) nextQuantity.value = quantity.value;
+    const hadFocus = form.contains(document.activeElement) || document.activeElement === document.body;
+    card.replaceWith(next);
+    const summary = document.querySelector('[data-pick-summary]');
+    const updatedSummary = snapshot.querySelector('[data-pick-summary]');
+    if (summary && updatedSummary) summary.textContent = updatedSummary.textContent;
+    if (hadFocus) {
+      const firstAction = next.querySelector('[data-pick-form] button:not(:disabled), [data-pick-form] input[type=number]');
+      firstAction?.focus({ preventScroll: true });
+    }
+  } catch {
+    // The server might already have accepted the write. Reloading checks the result without sending it again.
+    form.querySelector('.pick-problem')?.remove();
+    const message = document.createElement('p');
+    message.className = 'pick-message pick-problem';
+    message.role = 'alert';
+    message.textContent = 'Could not confirm the change. Reload the page to check the list before trying again.';
+    form.append(message);
+  } finally {
+    cataloguePickPending = false;
+    form.removeAttribute('aria-busy');
+    buttons.forEach(button => { button.disabled = false; });
+  }
+});

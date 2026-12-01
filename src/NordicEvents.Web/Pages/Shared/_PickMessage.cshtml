@@ -1,0 +1,9 @@
+@model (string? Message, string? Problem)
+@if (Model.Problem is not null)
+{
+    <p class="pick-message pick-problem" role="alert">@Model.Problem</p>
+}
+else if (Model.Message is not null)
+{
+    <p class="pick-message" role="status">@Model.Message</p>
+}

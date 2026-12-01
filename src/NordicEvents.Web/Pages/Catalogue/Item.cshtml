@@ -10,24 +10,31 @@
     var side2 = Model.Side == 1 && i.Image2Url is not null;
     var picture = SimpleForm.WebLink(side2 ? i.Image2Url : i.ImageUrl);
     var qty = CatalogueRules.DefaultQty(i);
+    var here = side2 ? Model.Here + (Model.Here.Contains('?') ? "&side=1" : "?side=1") : Model.Here;
     var sep = Model.Here.Contains('?') ? "&" : "?";
 }
 @section HeroActions {
     <a class="btn-ghost" href="/design?itemId=@i.Id">Design requests</a>
-    <a class="btn-ghost" href="@Model.Back#item-@i.Id">← Catalogue</a>
+    <a class="btn-ghost" href="@Model.Back#item-@i.Id">Back to catalogue</a>
     @if (Model.CanEdit) { <a class="btn-ghost" href="/catalogue/@i.Id/edit">Edit details</a> }
     @if (Model.ListBeingMade is not null)
     {
-        <form method="post" action="@(Model.Here)@(sep)handler=AddToList" asp-antiforgery="true" class="inline-form">
-            <input type="hidden" name="quantity" value="@qty" />
-            <button type="submit" class="btn">+ Add @qty to the list</button>
+        <form method="post" action="@(here)@(sep)handler=AddToList" asp-antiforgery="true" class="inline-form">
+            <label class="sr-only" for="list-quantity">Quantity</label>
+            <input id="list-quantity" class="qty" type="number" name="quantity" value="@qty" min="1" max="100000" required />
+            <button type="submit" class="btn">Add to checklist</button>
         </form>
     }
     @if (Model.PlanEvent is not null)
     {
-        <form method="post" action="@(Model.Here)@(sep)handler=Add" asp-antiforgery="true" class="inline-form">
-            <input type="hidden" name="quantity" value="@qty" />
-            <button type="submit" class="btn">+ Add @(i.Kind == MaterialKind.Digital ? "" : $"{qty} ")to @Model.PlanEvent.Name</button>
+        <form method="post" action="@(here)@(sep)handler=Add" asp-antiforgery="true" class="inline-form">
+            @if (i.Kind == MaterialKind.Digital) { <input type="hidden" name="quantity" value="1" /> }
+            else
+            {
+                <label class="sr-only" for="event-quantity">Quantity</label>
+                <input id="event-quantity" class="qty" type="number" name="quantity" value="@qty" min="1" max="100000" required />
+            }
+            <button type="submit" class="btn">Add to materials</button>
         </form>
     }
 }
@@ -73,7 +80,7 @@
                 {
                     <details class="tab-extra">
                         <summary>Recount</summary>
-                        <form method="post" action="@(Model.Here)@(sep)handler=Stock" asp-antiforgery="true" class="row gap wrap">
+                        <form method="post" action="@(here)@(sep)handler=Stock" asp-antiforgery="true" class="row gap wrap">
                             <label class="sr-only" for="count">Stock count</label>
                             <input id="count" type="number" min="0" class="qty" name="stockOnHand" value="@i.StockOnHand" required />
                             <label class="sr-only" for="count-note">Why</label>
@@ -83,7 +90,7 @@
                     </details>
                     <details class="tab-extra">
                         <summary>Move</summary>
-                        <form method="post" action="@(Model.Here)@(sep)handler=Stock" asp-antiforgery="true" class="row gap wrap">
+                        <form method="post" action="@(here)@(sep)handler=Stock" asp-antiforgery="true" class="row gap wrap">
                             <label class="sr-only" for="where">Stored at</label>
                             <input id="where" name="storedAt" value="@i.StoredAt" list="store-places" placeholder="Where it's stored" />
                             <datalist id="store-places">@foreach (var p in CatalogueRules.Places) { <option value="@p"></option> }</datalist>

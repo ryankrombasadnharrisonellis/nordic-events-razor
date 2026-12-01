@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using NordicEvents.Web.Data;
 using NordicEvents.Web.Lib;
@@ -64,11 +65,19 @@ public class CatalogueModel(AppDb db, MaterialsService materials) : AppPage(db)
         return Page();
     }
 
-    public async Task<IActionResult> OnPostAsync(string itemId, int quantity, string? dayBox, bool toOrder, bool allowClash, string? back)
+    public string Link(string? kind, int? limit = null) =>
+        QueryHelpers.AddQueryString($"/events/{Id}/catalogue", new Dictionary<string, string?>
+        {
+            ["q"] = Q, ["box"] = Box, ["free"] = Free ? "true" : null, ["kind"] = kind,
+            ["limit"] = limit is > PageSize ? limit.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : null
+        });
+
+    public async Task<IActionResult> OnPostAsync(string itemId, int quantity, string? dayBox, bool toOrder, bool allowClash)
     {
         if (await LoadAsync() is { } stop) return stop;
-        try { Flash(await materials.AddFromCatalogueAsync(Event.Id, itemId, quantity, dayBox, toOrder, allowClash && CanOverride, Me) + "."); }
-        catch (UserError ex) { TempData["Problem"] = ex.Message; }
-        return Redirect(back is { Length: > 0 } b && b.StartsWith($"/events/{Event.Id}/catalogue") ? b : $"/events/{Event.Id}/catalogue");
+        TempData["EventCatalogueItem"] = itemId;
+        try { TempData["EventCatalogueAdded"] = await materials.AddFromCatalogueAsync(Event.Id, itemId, quantity, dayBox, toOrder, allowClash && CanOverride, Me) + "."; }
+        catch (UserError ex) { TempData["EventCatalogueProblem"] = ex.Message; }
+        return Redirect(Link(Kind, Limit) + "#item-" + Uri.EscapeDataString(itemId));
     }
 }

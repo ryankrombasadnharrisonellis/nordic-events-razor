@@ -207,3 +207,34 @@ a.badge { text-decoration: none; }
 .design-board .design-pic { flex: 0 0 auto; object-fit: cover; }
 .design-picture-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-4); }
 .design-picture-grid img { width: 100%; height: 11rem; object-fit: contain; background: var(--c-surface-2); border-radius: var(--radius); }
+
+.catalogue-pick-bar {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--space-2));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  background: var(--c-surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.catalogue-pick-context { min-width: 0; display: grid; overflow-wrap: anywhere; }
+.catalogue-pick-context strong { color: var(--c-primary-deep); }
+.catalogue-pick-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.catalogue-pick-bar ~ .cat-group .cat-card:target { scroll-margin-top: calc(var(--topbar-h) + 115px); }
+.cat-add .row { flex-wrap: wrap; }
+.pick-message { margin: var(--space-2) 0 0; font-size: var(--fs-sm); color: var(--c-green); overflow-wrap: anywhere; }
+.pick-problem { color: var(--c-red); }
+.event-catalogue-pick > .thumb { flex: 0 0 auto; align-self: flex-start; }
+@media (max-width: 660px) {
+  .catalogue-pick-bar { position: static; }
+  .catalogue-pick-bar ~ .cat-group .cat-card:target { scroll-margin-top: calc(var(--topbar-h) + var(--space-4)); }
+  .pick-list .event-catalogue-pick { flex-wrap: wrap; }
+  .event-catalogue-pick > .grow { flex-basis: calc(100% - 5rem); min-width: 0; }
+}
+@media print { .catalogue-pick-bar { display: none; } }

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using NordicEvents.Web.Data;
 using NordicEvents.Web.Lib;
@@ -93,24 +94,31 @@ public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
         return "/catalogue" + (q.Count > 0 ? "?" + string.Join("&", q) : "");
     }
 
+    public string ItemLink(string id) => QueryHelpers.AddQueryString($"/catalogue/{id}", new Dictionary<string, string?>
+    {
+        ["plan"] = Plan, ["list"] = List, ["back"] = Link()
+    });
+
     public async Task<IActionResult> OnPostAddAsync(string itemId, int quantity, bool toOrder)
     {
         var e = await CatalogueShared.PlanEventAsync(Db, Me, Plan);
         if (e is null) return StatusCode(StatusCodes.Status403Forbidden);
-        try
-        {
-            var msg = await materials.AddFromCatalogueAsync(e.Id, itemId, quantity, null, toOrder, false, Me);
-            Flash(msg.Replace(" to the materials list", toOrder ? " to order" : "").Replace("(design request sent)", "· design request sent to the design team") + ".");
-        }
-        catch (UserError ex) { TempData["Problem"] = ex.Message; }
-        return Redirect(Link() + "#item-" + itemId);
+        try { TempData["CatalogueAdded"] = await materials.AddFromCatalogueAsync(e.Id, itemId, quantity, null, toOrder, false, Me) + "."; }
+        catch (UserError ex) { TempData["CatalogueProblem"] = ex.Message; }
+        return BackToItem(itemId);
     }
 
     public async Task<IActionResult> OnPostAddToListAsync(string itemId, int quantity)
     {
         if (!CanEdit || string.IsNullOrEmpty(List)) return StatusCode(StatusCodes.Status403Forbidden);
-        try { Flash(await CatalogueShared.AddToListAsync(Db, List, itemId, quantity) + "."); }
-        catch (UserError ex) { TempData["Problem"] = ex.Message; }
-        return Redirect(Link() + "#item-" + itemId);
+        try { TempData["CatalogueAdded"] = await CatalogueShared.AddToListAsync(Db, List, itemId, quantity) + "."; }
+        catch (UserError ex) { TempData["CatalogueProblem"] = ex.Message; }
+        return BackToItem(itemId);
+    }
+
+    private RedirectResult BackToItem(string itemId)
+    {
+        TempData["CatalogueItem"] = itemId;
+        return Redirect(Link() + "#item-" + Uri.EscapeDataString(itemId));
     }
 }
