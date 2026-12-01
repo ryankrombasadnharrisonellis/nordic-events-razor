@@ -8,7 +8,9 @@ const log = (...a) => console.log('•', ...a);
 async function nodeLogin(username) {
   const r = await fetch(`${N}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: 'demo1234' }) });
   const cookie = r.headers.get('set-cookie').split(';')[0];
-  return (path, method = 'GET', body) => fetch(`${N}${path}`, { method, headers: { cookie, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }).then((x) => x.json());
+  const call = (path, method = 'GET', body) => fetch(`${N}${path}`, { method, headers: { cookie, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }).then((x) => x.json());
+  call.cookie = cookie;
+  return call;
 }
 async function razor(browser, username) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -126,15 +128,27 @@ async function razor(browser, username) {
   assert.equal((await api(`/events/${id}`)).status, 'CONFIRMED');
   log('status changed to Confirmed (Node agrees)');
 
-  // An event with booked catalogue stock: dates can't move here yet; the message says why
+  // An event with booked catalogue stock: moving its dates runs the stock check - same outcome as the Node API
   const withKit = (await api('/events/nordic-conference-copenhagen-2027'));
   if (withKit.kit.some((k) => k.catalogueItemId)) {
+    const dayOf = (iso) => iso.slice(0, 10);
+    const later = new Date(new Date(withKit.startDate).getTime() + 86400000);
     await page.goto(`${R}/events/${withKit.id}/edit`);
-    await page.getByLabel('Start date', { exact: true }).fill('2027-01-16');
+    await page.getByLabel('Start date', { exact: true }).fill(dayOf(later.toISOString()));
     await page.getByRole('button', { name: 'Save changes' }).click();
-    assert.match(await page.getByRole('alert').innerText(), /catalogue materials booked/);
-    assert.equal((await api(`/events/${withKit.id}`)).startDate, withKit.startDate);
-    log('Copenhagen 2027 (stock booked): moving dates refused with the reason, nothing changed');
+    const movedR = (await api(`/events/${withKit.id}`)).startDate !== withKit.startDate;
+    const why = movedR ? 'saved' : await page.getByRole('alert').innerText();
+    if (movedR) {
+      await page.goto(`${R}/events/${withKit.id}/edit`);
+      await page.getByLabel('Start date', { exact: true }).fill(dayOf(withKit.startDate));
+      await page.getByRole('button', { name: 'Save changes' }).click();
+    } else assert.match(why, /Material booking blocked/);
+    const n = await fetch(`${N}/events/${withKit.id}`, { method: 'PATCH', headers: { cookie: api.cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ startDate: later.toISOString(), shiftTasks: false }) });
+    const movedN = n.status === 200;
+    if (movedN) await fetch(`${N}/events/${withKit.id}`, { method: 'PATCH', headers: { cookie: api.cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ startDate: withKit.startDate, shiftTasks: false }) });
+    assert.equal(movedR, movedN, 'stock check: same outcome as Node');
+    assert.equal((await api(`/events/${withKit.id}`)).startDate, withKit.startDate, 'dates back as they were');
+    log(`Copenhagen 2027 (stock booked): moving the start a day → ${movedR ? 'allowed' : 'refused'} by the stock check, same as Node`);
   }
 
   // Who may: staff can't create; a custom grant without "change details" can't edit; one with it can

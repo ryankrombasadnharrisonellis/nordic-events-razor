@@ -1,0 +1,21 @@
+@model NordicEvents.Web.Pages.Events.YnCell
+@{
+    var tone = Model.Value switch { "YES" => "green", "NO" => "grey", _ => "amber" };
+    var text = Model.Value switch { "YES" => "Yes", "NO" => "No", _ => "TBC" };
+}
+@if (Model.Editable)
+{
+    <form method="post" asp-page-handler="Set" class="inline-form">
+        <input type="hidden" name="kind" value="@Model.Kind" />
+        <input type="hidden" name="rowId" value="@Model.RowId" />
+        <input type="hidden" name="field" value="@Model.Field" />
+        @if (Model.Day is not null) { <input type="hidden" name="day" value="@Model.Day" /> }
+        <input type="hidden" name="value" value="@Model.Next" />
+        <input type="hidden" name="back" value="@Model.Back" />
+        <button type="submit" class="badge @tone yn-btn" title="Click to change">@text</button>
+    </form>
+}
+else
+{
+    <span class="badge @tone">@text</span>
+}

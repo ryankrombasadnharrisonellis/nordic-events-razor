@@ -31,6 +31,7 @@ builder.Services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolic
 builder.Services.AddScoped<NordicEvents.Web.Services.EventWriter>();
 builder.Services.AddScoped<NordicEvents.Web.Services.AccessWriter>();
 builder.Services.AddScoped<NordicEvents.Web.Services.TaskService>();
+builder.Services.AddScoped<NordicEvents.Web.Services.MaterialsService>();
 builder.Services.AddScoped<NordicEvents.Web.Records.RecordService>();
 builder.Services.AddRazorPages(o => o.Conventions.AddPageRoute("/Events/Edit", "/events/new"));
 

@@ -66,11 +66,11 @@ const flash = (page) => page.locator('.flash').innerText();
   const g = await razor(browser, 'grace');
   await g.page.goto(`${R}/events/${ev.id}`);
   const tabs = await g.page.locator('nav.tabs a.tab').allInnerTexts();
-  assert.deepEqual(tabs, ['Overview', 'Tasks']);
+  assert.deepEqual(tabs, ['Overview', 'Tasks', 'Files & notes']);
   assert.match(await g.page.locator('.access-note').innerText(), /some tabs are hidden for you, and budget and revenue figures are hidden/);
   assert.equal((await g.page.goto(`${R}/events/${ev.id}/records/attendees`)).status(), 403, 'hidden area: no form');
   assert.equal((await g.page.goto(`${R}/events/${ev.id}/access`)).status(), 403, 'not an access manager');
-  log('access: Grace sees Overview + Tasks only; attendees form and Team access refused (403)');
+  log('access: Grace sees Overview, Tasks and Files & notes only; attendees form and Team access refused (403)');
 
   // Fine-tune: attendees can edit, abilities; the same form sent twice logs once
   await page.goto(`${R}/events/${ev.id}/access?open=${grace.id}`);
@@ -83,7 +83,7 @@ const flash = (page) => page.locator('.flash').innerText();
   assert.equal(saved.areas.attendees, 'edit'); assert.equal(saved.canChangeStatus, true); assert.equal(saved.areas.budget, 'hidden');
   log('access: fine-tune saved (attendees: edit, change status); sent twice → one activity row');
   await g.page.goto(`${R}/events/${ev.id}`);
-  assert.deepEqual(await g.page.locator('nav.tabs a.tab').allInnerTexts(), ['Overview', 'Tasks', 'Attendees']);
+  assert.deepEqual(await g.page.locator('nav.tabs a.tab').allInnerTexts(), ['Overview', 'Tasks', 'Attendees', 'Files & notes']);
   assert.equal(await g.page.locator('#status-pick').count(), 1, 'can change status');
   log('access: Grace now sees Attendees and the status picker');
 

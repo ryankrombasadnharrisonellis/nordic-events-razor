@@ -25,17 +25,24 @@ same database (see "How parity is checked").
 | Shell, branding, login / logout, status pages | ✅ 30 Nov | Same CSS and logos; 404 / 403 / 400 pages keep their status code |
 | Dashboard | ✅ 30 Nov | Next event, numbers (each opens its rows), schedule, task queue (Overdue / Coming up / Mine / All open), recent activity. Calendar view and materials card not yet |
 | Events list | ✅ 30 Nov | Search, Current / Upcoming / All / by status with counts, budget blank when money hidden |
-| Event page: Overview | ✅ 1 Dec | Details in the event's time zone, Needs attention from the plan (links to the rows on ported tabs), result tile, venue contacts. Material-shortage warnings (added outside the plan in Node) not yet |
+| Event page: Overview | ✅ 1 Dec | Details in the event's time zone, Needs attention from the plan (links to the rows on ported tabs), result tile, venue contacts. Material shortages (another event holds the same stock on overlapping dates) included 1 Dec - the list matches Node's text for text |
 | Event page: Tasks | ✅ 1 Dec | Filters, search, tick, add / edit / delete, several owners, add a checklist's steps (steps already there skipped) |
 | Event page: Attendees | ✅ 1 Dec | Filters, search, check-in, add / edit / remove delegates, walk-ins (staff), payment fields for finance, VMS order fields locked. Event desk (scan, badges, CPD, offline queue) next |
 | Team access | ✅ 1 Dec | `/events/{id}/access` (presets, fine-tune per area, admin abilities, remove) and on the New event form. `Services/AccessWriter.cs`; conditional upsert, one Activity row per real change |
 | Record engine | ✅ 1 Dec | `Records/` = records.js + recordForms.js: field types, required / create-only, role rules (all / own / add-only / some fields), per-event areas, money hidden, one form page `/events/{id}/records/{kind}/{rowId?}`. A new record takes the form's id, so sending it twice adds it once |
 | Calc engine (`server/lib/calc/plan.js`) | ✅ 1 Dec | `Planning/PlanCalculator.cs`. Every field matches Node for 7 demo events (`PlanParityTests`, fixtures from `tools/parity/plan-fixtures.mjs`), plus a control test that a changed input is caught |
 | Event page: Budget | ✅ 1 Dec | Summary, revenue, result, busiest day, venue check, cost lines by group, add / edit / remove cost lines (qty × unit price, VAT %, Approved / Paid for Finance only). Hidden without money access |
-| Create / edit event, status | ✅ 1 Dec | `/events/new`, `/events/{id}/edit`: the wizard's four sections on one form; same validation messages, local times, new venue, lead brand, card colour (from the brand tokens), starting tasks from the checklist (late steps due today with a note), event lead on the guest list, open tasks move with the start. Status picker on the event page. Moving dates (or reopening) an event with catalogue stock booked is refused until the stock check is ported. Team access on create ✅. Checklist editing: next |
+| Create / edit event, status | ✅ 1 Dec | `/events/new`, `/events/{id}/edit`: the wizard's four sections on one form; same validation messages, local times, new venue, lead brand, card colour (from the brand tokens), starting tasks from the checklist (late steps due today with a note), event lead on the guest list, open tasks move with the start. Status picker on the event page. Moving dates or reopening an event runs the stock check (1 Dec; same outcome as Node, checked by event-form.cjs). Team access on create ✅. Checklist editing: next |
 | Tasks page | ✅ 1 Dec | `/tasks`: every task you may see, views with counts (My tasks, All open, Coming up, Overdue, Due in 7 days, No owner, Done), search, event / owner / area filters, tick, delegate ticked tasks (add / only owner / take off / nobody), add a task to an event and come back. Counts and tick / delegate rights match Node's `/tasks` for 7 logins (`tools/parity/tasks.cjs`) |
 | Staff, Speakers | ⏳ | |
-| Event tabs: Staff & travel, Agenda & speakers, Food, Event materials, Budget, Pricing & orders, Post-event, Files & notes | ⏳ | |
+| Event page: Staff & travel | ✅ 1 Dec | Views People / Attendance & dinner / Hotels / Hotel nights / Flights & trains / Travel & fees, the three booking filters from Needs attention, search, group and status filters. Add / edit people (team member, directory speaker, new speaker, anyone), hotel stays, hotels, travel bookings; Yes / No / TBC cells change with a click (same rules as the form; staff change only their own row) |
+| Event page: Agenda & speakers | ✅ 1 Dec | Run of show by day in the event's time zone, clash / no slides / no speaker filters, add / edit sessions with speakers, slides and recorded with a click, speaker checklist |
+| Event page: Food | ✅ 1 Dec | Catering orders (total = headcount × price per head unless typed), dietary needs of team and speakers |
+| Event page: Event materials | ✅ 1 Dec | Materials list in sections (glance tiles, filters, packing zones, quantity / have / where / status changed in the list), "booked by another event" with who and how many are free, add from the catalogue (`/events/{id}/catalogue`, availability for the event's dates), free-text items, day boxes, dispatch and check-in (returned / damaged / missing, unused counted back, stock adjusted), supplements for sale with a pick list, boxes & shipments (read-only). Catalogue stock is protected by `Services/MaterialBookings.cs` (port of material-bookings.js): a change that leaves any day short is refused; only the override login (`MATERIAL_CLASH_OVERRIDE_USERNAME`, default susy) can approve. "Start from another event's list" and the design request board: next |
+| Event page: Pricing & orders | ✅ 1 Dec | Event offers (promo codes), orders taken (read-only, as in Node), stand grid and paying exhibitors; finance changes invoiced / paid / fee only |
+| Event page: Post-event | ✅ 1 Dec | Lead tiles, leads (status changed in the list, follow-up overdue), feedback with rating bars and NPS, lessons learned, venue and supplier ratings (rate another supplier) |
+| Event page: Files & notes | ✅ 1 Dec | Documents (list), team notes (a note sent twice is posted once). File upload: next (as in Node) |
+| Event settings form (packages, VAT & exchange rates, delivery, stock settings) | ⏳ | The Node "Settings" / "VAT & rates" drawer - next |
 | Event desk (Phase 2 in the Node app) | ⏳ | Same endpoint rules: device refs, earliest time wins, separate session attendance |
 | Catalogue & warehouse, Box tracker, Shipping, Design requests | ⏳ | |
 | Pricing, Suppliers & venues, Reports & ROI | ⏳ | |
@@ -56,8 +63,16 @@ same database (see "How parity is checked").
    fine-tune, the person's tabs follow, sent twice → one Activity row, remove), tasks (add with owners, staff edit their own, owners
    change, delete, checklist added once), delegates (email lower-cased and unique, finance payment-only, staff walk-ins), cost lines
    (qty × unit price, VAT %, Paid is Finance only), viewer refused, browser consoles clean.
-7. Plan parity: regenerate fixtures after changing the Node calculator or the demo data
+7. `tools/parity/tabs.cjs` (Razor app only): Staff & travel (add a guest, one-click day, own-row rule, hotel nights, travel checks),
+   agenda (local time → UTC, speakers, slides click), food (total worked out), stands and finance fields, offers, leads (status in
+   the list), lessons, ratings, a note sent twice posted once, materials (free-text item, quantity in the list, a booking that
+   would leave stock short refused, add from the catalogue, dispatch → check in with a damaged box taking stock down).
+8. Plan parity: regenerate fixtures after changing the Node calculator or the demo data
    (`DATABASE_URL=<razor db> node tools/parity/plan-fixtures.mjs`), then `dotnet test`.
 
-Last run 1 Dec 2026: all of the above passed, plus the Budget tab result and Needs attention list against the Node
+Last run 1 Dec 2026 (afternoon): every check above passed (parity, event-form, records, tasks, tabs, 53 unit tests), and every tab,
+sub-view and add form of six events opened for five logins (demo, laura, niamh, grace, viewer: 1,080 pages, all 200 or 403, no
+server errors, consoles clean).
+
+Earlier run 1 Dec 2026: all of the above passed, plus the Budget tab result and Needs attention list against the Node
 API for Copenhagen 2027, PRACS and the Manchester roadshow; no server errors in the log.

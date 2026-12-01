@@ -16,6 +16,11 @@ CLAUDE.md for the product, design rules and branding - they all apply here). Pro
   the database (avatar, event accent) only as `#hex` (checked).
 - Plain English labels, every list searchable and filterable, every number links to its rows, no dead buttons
   (unported screens are marked "coming next").
+- Records inside an event (people, tasks, delegates, cost lines, sessions, materials…) are described once in
+  `Records/Kinds*.cs` (fields, who may change what, checks) and saved by `RecordService`; one form page
+  (`/events/{id}/records/{kind}`) and one-field changes on the tabs (`OnPostSet`) both use them. Add a new kind there.
+- Catalogue stock is booked by date: anything that adds, moves or re-dates catalogue materials runs inside
+  `MaterialBookings.ProtectAsync` (in a transaction).
 - Times: stored UTC, shown in the event's `Timezone` (`Lib/Fmt.cs` → `Tz`). Money: `Fmt.Money` (same output as the Node app).
 - Database: never point `.env` at the live demo database. `nordic_events_razor` on the dev server is this app's own.
   The schema is the Node app's Prisma schema; don't add EF migrations until schema ownership moves here.

@@ -70,6 +70,7 @@ public static partial class Kinds
         // Someone who may only work on their own tasks owns the tasks they add
         Fixed = c => c.Row is null && c.Rule == Rule.Own ? new() { ["ownerIds"] = new List<string> { c.Me.Id } } : [],
         Load = async (db, row) => await db.Entry((EventTask)row).Collection(t => t.Owners).Query().Include(o => o.User).LoadAsync(),
+        LocalValue = (row, name) => name == "ownerIds" ? ((EventTask)row).Owners.Select(o => o.UserId).ToList() : null,
         Prepare = s =>
         {
             if (s.Data.TryGetValue("status", out var st) && st is TaskStatus to && !Equals(to, s.Existing?.GetValueOrDefault("status")))

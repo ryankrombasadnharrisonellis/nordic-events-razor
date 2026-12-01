@@ -18,3 +18,12 @@ document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-confirm]');
   if (btn && !window.confirm(btn.getAttribute('data-confirm'))) e.preventDefault();
 });
+
+// Fields that save as soon as they change (a status on a list): <select data-autosubmit>
+document.addEventListener('change', (e) => {
+  const el = e.target.closest('[data-autosubmit]');
+  if (el && el.form) el.form.requestSubmit();
+});
+
+// Print buttons: <button data-print>
+document.addEventListener('click', (e) => { if (e.target.closest('[data-print]')) window.print(); });

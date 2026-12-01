@@ -24,6 +24,11 @@ async function razor(browser, username, viewport = { width: 1280, height: 900 })
   await page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor();
   return { ctx, page, errors };
 }
+const fs = require('node:fs');
+const path = require('node:path');
+process.env.DATABASE_URL = /DATABASE_URL="?([^"\n]+)/.exec(fs.readFileSync(path.join(__dirname, '../../.env'), 'utf8'))[1];
+const { PrismaClient } = require(path.join(process.env.HOME, 'Projects/nordic-events/node_modules/@prisma/client'));
+const db = new PrismaClient();
 const metric = async (page, label) => Number(await page.locator('.dashboard-metric', { hasText: label }).locator('strong').innerText());
 
 (async () => {
@@ -82,7 +87,9 @@ const metric = async (page, label) => Number(await page.locator('.dashboard-metr
     const first = page.locator('.task-list li').first();
     const title = (await first.locator('.strong').innerText()).trim();
     const before = (await api('/events/pracs-2027')).tasks.find((t) => t.title === title);
-    const countActs = async (summary) => (await (await fetch(`${N}/events/${(await api('/events/pracs-2027')).id}`, {})).json(), (await api('/dashboard')).activity.filter((a) => a.summary === summary).length);
+    // Counted in the database (the dashboard only lists the latest few)
+    const pracsId = (await api('/events/pracs-2027')).id;
+    const countActs = (summary) => db.activity.count({ where: { eventId: pracsId, summary } });
     const actsBefore = await countActs(`Completed "${title}"`);
     const form = first.locator('form');
     const token = await form.locator('input[name="__RequestVerificationToken"]').inputValue();
@@ -133,9 +140,10 @@ const metric = async (page, label) => Number(await page.locator('.dashboard-metr
       const lines = await page.locator('tbody tr:not(.group-row):not(.sum-row)').count();
       assert.ok(lines >= ev.plan.budget.lines.length, `${slug} cost lines`);
       await page.goto(`${R}/events/${slug}`);
-      const shown = await page.locator('.card', { hasText: 'Needs attention' }).locator('li').count();
-      const nodeWarnings = ev.plan.warnings.filter((w) => w.tab !== 'kit'); // material shortages are added outside the plan (not ported yet)
-      assert.equal(shown, nodeWarnings.length, `${slug} needs attention`);
+      const shown = (await page.locator('.card', { hasText: 'Needs attention' }).locator('li').allInnerTexts()).map((t) => t.replace(/ →$/, '').trim());
+      // Same warnings (sessions starting at the same minute may be listed in either order by both apps)
+      const pair = (t) => t.replace(/^Agenda clash: (.+) and (.+) overlap/, (_m, a, b) => `Agenda clash: ${[a, b].sort().join(' and ')} overlap`);
+      assert.deepEqual(shown.map(pair).sort(), ev.plan.warnings.map((w) => pair(w.text)).sort(), `${slug} needs attention (material shortages included)`);
       log(`${slug}: result ${result.trim()}, ${ev.plan.budget.lines.length} cost lines, ${shown} warnings = Node`);
     }
     await page.context().close();
@@ -191,5 +199,6 @@ const metric = async (page, label) => Number(await page.locator('.dashboard-metr
     log(errors.length ? `console errors: ${errors}` : 'no console errors (viewer)');
   }
   await browser.close();
+  await db.$disconnect();
   console.log('RAZOR UI OK');
 })().catch((e) => { console.error('FAILED:', e.message); process.exit(1); });

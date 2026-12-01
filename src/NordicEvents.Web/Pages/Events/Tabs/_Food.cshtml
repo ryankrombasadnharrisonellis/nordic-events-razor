@@ -1,0 +1,30 @@
+@model NordicEvents.Web.Pages.Events.DetailModel
+@* Food: catering orders, and the dietary needs of the team and speakers (the Node app's Food tab) *@
+@{
+    var e = Model.Event;
+    var team = e.Staff.Where(s => !string.IsNullOrWhiteSpace(s.Dietary) && s.Status != AttendanceStatus.Declined).Select(s => $"{s.Name} ({s.Dietary})").ToList();
+}
+<section class="card">
+    <div class="card-head"><h3>Catering</h3>@if (Model.CanAdd("catering")) { <a class="btn small" href="@Model.AddLink("catering")">+ Add catering</a> }</div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Date</th><th>Meal</th><th>Supplier</th><th class="right">Headcount</th><th>Dietary</th>@if (Model.Rights.Money) { <th class="right">Cost</th> }<th>Status</th></tr></thead>
+            <tbody>
+                @foreach (var c in e.Catering.OrderBy(c => c.Date).ThenBy(c => c.MealType))
+                {
+                    <tr id="c-@c.Id">
+                        <td>@Fmt.Date(c.Date)</td>
+                        <td>@if (Model.CanOpen("catering", c)) { <a class="strong" href="@Model.EditLink("catering", c.Id)">@Fmt.Label(c.MealType)</a> } else { @Fmt.Label(c.MealType) }</td>
+                        <td>@(c.Supplier?.Name ?? "-")</td>
+                        <td class="right">@c.Headcount</td>
+                        <td class="small">@c.DietaryNotes</td>
+                        @if (Model.Rights.Money) { <td class="right">@Fmt.Money(c.TotalCost, c.Currency)</td> }
+                        <td><span class="badge @Fmt.Tone(c.Status)">@Fmt.Label(c.Status)</span></td>
+                    </tr>
+                }
+                @if (e.Catering.Count == 0) { <tr><td colspan="7" class="muted center">No catering yet</td></tr> }
+            </tbody>
+        </table>
+    </div>
+    <p class="muted small">Team & speaker dietary needs: @(team.Count > 0 ? string.Join(", ", team) : "none recorded")</p>
+</section>

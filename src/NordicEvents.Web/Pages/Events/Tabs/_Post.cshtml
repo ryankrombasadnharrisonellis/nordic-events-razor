@@ -1,0 +1,171 @@
+@model NordicEvents.Web.Pages.Events.DetailModel
+@using NordicEvents.Web.Records
+@*
+  Post-event: leads to follow up, feedback, lessons learned, and how the venue and suppliers did
+  (the Node app's plan/PostEvent.jsx). Everything here feeds Reports & ROI.
+*@
+@{
+    var e = Model.Event;
+    var leads = e.Leads.OrderBy(l => l.FollowUpDue ?? DateTime.MaxValue).ThenBy(l => l.Name).ToList();
+    var today = AppPage.TodayUtc;
+    bool Overdue(Lead l) => l.FollowUpDue is { } d && d.Date < today && l.Status is LeadStatus.New or LeadStatus.Contacted;
+    var firstOrders = leads.Count(l => l.Status == LeadStatus.FirstOrder);
+    var rated = e.Feedback.ToList();
+    double? avg = rated.Count > 0 ? rated.Average(f => f.Rating) : null;
+    var npsRows = e.Feedback.Where(f => f.Nps is not null).ToList();
+    int? nps = npsRows.Count > 0 ? (int)Math.Round((npsRows.Count(f => f.Nps >= 9) - npsRows.Count(f => f.Nps <= 6)) * 100.0 / npsRows.Count) : null;
+    var statusFilter = Context.Request.Query["leads"].FirstOrDefault() ?? "";
+    var shown = leads.Where(l => statusFilter.Length == 0 || (statusFilter == "overdue" ? Overdue(l) : Fmt.Code(l.Status) == statusFilter)).ToList();
+    var leadStatuses = new Opt[] { new("NEW", "New"), new("CONTACTED", "Contacted"), new("MEETING_BOOKED", "Meeting booked"), new("FIRST_ORDER", "First order"), new("NOT_INTERESTED", "Not interested") };
+    string Pct(int a, int b) => b == 0 ? "-" : $"{Math.Round(a * 100.0 / b)}%";
+    var sources = new Dictionary<string, string> { ["ATTENDEE"] = "Delegate", ["STAFF"] = "Team", ["SPEAKER"] = "Speaker" };
+    string Stars(int n) => new string('★', n);
+    var targets = Model.ReviewTargets();
+    var others = Model.Suppliers.Where(s => targets.All(t => t.SupplierId != s.Id)).ToList();
+    var extra = Context.Request.Query["rate"].FirstOrDefault();
+    if (extra is not null && others.FirstOrDefault(s => s.Id == extra) is { } x) { targets.Add(($"s:{x.Id}", x.Id, null, x.Name, x.Category)); }
+}
+<div class="post-tiles">
+    <div class="post-tile"><b>@leads.Count</b><span>leads captured</span><small>@leads.Count(l => (l.Rating ?? 0) >= 4) hot</small></div>
+    <div class="post-tile"><b>@firstOrders</b><span>first orders</span><small>@Pct(firstOrders, leads.Count) of leads</small></div>
+    <div class="post-tile"><b>@(avg is null ? "-" : avg.Value.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))</b><span>average rating</span><small>@rated.Count response@(rated.Count == 1 ? "" : "s")</small></div>
+    <div class="post-tile"><b>@(nps is null ? "-" : $"{(nps > 0 ? "+" : "")}{nps}")</b><span>NPS</span><small>@(npsRows.Count > 0 ? $"{npsRows.Count} answered" : "Ask \"would you recommend us?\"")</small></div>
+</div>
+
+<section class="card" id="leads">
+    <div class="card-head"><h3>Leads to follow up · @leads.Count</h3>@if (Model.CanAdd("leads")) { <a class="btn small" href="@Model.AddLink("leads")">+ Add lead</a> }</div>
+    <nav class="chips" aria-label="Lead status">
+        <a class="chip@(statusFilter == "" ? " on" : "")" href="?tab=post#leads">All @leads.Count</a>
+        @foreach (var o in leadStatuses) { <a class="chip@(statusFilter == o.Value ? " on" : "")" href="?tab=post&leads=@o.Value#leads">@o.Label @leads.Count(l => Fmt.Code(l.Status) == o.Value)</a> }
+        @if (leads.Any(Overdue)) { <a class="chip@(statusFilter == "overdue" ? " on" : "")" href="?tab=post&leads=overdue#leads">Follow-up overdue @leads.Count(Overdue)</a> }
+    </nav>
+    @if (leads.Count == 0)
+    {
+        <p class="muted">No leads yet. Add the people you met at the stand - who they are, what they're interested in and who follows up.</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Name</th><th>Interested in</th><th>How hot</th><th>Followed up by</th><th>Follow up by</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var l in shown)
+                    {
+                        <tr id="l-@l.Id">
+                            <td>@if (Model.CanOpen("leads", l)) { <a class="strong" href="@Model.EditLink("leads", l.Id)">@l.Name</a> } else { <span class="strong">@l.Name</span> }
+                                <div class="muted small">@l.Organisation@if (l.Email is not null) { <text> · </text><a href="mailto:@l.Email">@l.Email</a> }</div></td>
+                            <td class="small">@(l.Interest ?? "-")</td>
+                            <td><span class="heat" aria-label="@(l.Rating ?? 0) out of 5">@(new string('●', l.Rating ?? 0))<span class="stars-off">@(new string('●', 5 - (l.Rating ?? 0)))</span></span></td>
+                            <td class="small">@if (l.OwnerName is null) { <span class="text-amber">Nobody yet</span> } else { @l.OwnerName }</td>
+                            <td class="small">@if (l.FollowUpDue is { } due) { <span class="@(Overdue(l) ? "text-red strong" : "")">@Fmt.DayMonth(due)</span> } else { <text>-</text> }</td>
+                            <td><partial name="~/Pages/Events/Tabs/_SetCell.cshtml" model='Model.Cell("leads", l, l.Id, "status", Fmt.Code(l.Status), $"Status of {l.Name}", Fmt.Label(l.Status), leadStatuses)' /></td>
+                        </tr>
+                    }
+                    @if (shown.Count == 0) { <tr><td colspan="6" class="muted center">No leads with this status.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<div class="grid-2">
+    <section class="card" id="feedback">
+        <div class="card-head"><h3>Feedback · @e.Feedback.Count</h3>@if (Model.CanAdd("feedback")) { <a class="btn small" href="@Model.AddLink("feedback")">+ Add feedback</a> }</div>
+        @if (rated.Count > 0)
+        {
+            <div class="rating-bars">
+                @foreach (var r in new[] { 5, 4, 3, 2, 1 })
+                {
+                    var n = rated.Count(f => f.Rating == r);
+                    <div class="rating-bar"><span>@(r)★</span><span class="rating-track"><span style="width: @(Math.Round(n * 100.0 / rated.Count))%"></span></span><span class="muted small">@n</span></div>
+                }
+            </div>
+        }
+        @if (e.Feedback.Count == 0) { <p class="muted">No feedback yet. Add what delegates, the team and speakers said.</p> }
+        <ul class="list">
+            @foreach (var f in e.Feedback.OrderByDescending(f => f.CreatedAt).Take(30))
+            {
+                <li id="f-@f.Id">
+                    <div><span class="stars" aria-label="@f.Rating out of 5">@Stars(f.Rating)<span class="stars-off">@Stars(5 - f.Rating)</span></span>
+                        <span class="muted small">@(sources.GetValueOrDefault(f.Source, f.Source))@(f.Nps is null ? "" : $" · would recommend {f.Nps}/10")</span>
+                        @if (f.Comment is not null) { <div>“@f.Comment”</div> }</div>
+                    @if (Model.CanOpen("feedback", f)) { <a class="btn-ghost small" href="@Model.EditLink("feedback", f.Id)">Edit</a> }
+                </li>
+            }
+        </ul>
+    </section>
+    <section class="card" id="lessons">
+        <div class="card-head"><h3>Lessons learned</h3></div>
+        @if (Model.CanWritePost)
+        {
+            <form method="post" asp-page-handler="Report" class="form-grid one">
+                <label class="field wide"><span class="field-label">What went well</span>
+                    <textarea name="whatWentWell" rows="4" maxlength="5000" placeholder="e.g. Smoothie bar pulled people to the stand all day">@e.Report?.WhatWentWell</textarea></label>
+                <label class="field wide"><span class="field-label">What to do differently next time</span>
+                    <textarea name="whatToImprove" rows="4" maxlength="5000" placeholder="e.g. Book the loading bay earlier; bring more test-kit brochures">@e.Report?.WhatToImprove</textarea></label>
+                <div class="wide"><button type="submit" class="btn small">Save lessons learned</button></div>
+            </form>
+        }
+        else if (e.Report?.WhatWentWell is not null || e.Report?.WhatToImprove is not null)
+        {
+            <h4>What went well</h4><p class="pre-line">@(e.Report!.WhatWentWell ?? "-")</p>
+            <h4>What to do differently next time</h4><p class="pre-line">@(e.Report.WhatToImprove ?? "-")</p>
+        }
+        else { <p class="muted">Nothing written yet.</p> }
+    </section>
+</div>
+
+<section class="card" id="reviews">
+    <div class="card-head"><h3>How did the venue and suppliers do?</h3></div>
+    <p class="muted small">Ratings show on each supplier and venue, so the next event can pick who worked well.</p>
+    @if (targets.Count == 0) { <p class="muted">No venue or suppliers on this event yet.</p> }
+    <ul class="list review-list">
+        @foreach (var t in targets)
+        {
+            var review = e.Reviews.FirstOrDefault(r => t.VenueId is not null ? r.VenueId == t.VenueId : r.SupplierId == t.SupplierId);
+            <li class="col">
+                <div class="row between gap wrap">
+                    <div><span class="strong">@t.Name</span> <span class="muted small">@t.Kind</span></div>
+                    @if (!Model.CanWritePost) { if (review is null) { <span class="muted small">-</span> } else { <span class="stars">@Stars(review.Rating)<span class="stars-off">@Stars(5 - review.Rating)</span></span> } }
+                </div>
+                @if (Model.CanWritePost)
+                {
+                    <form method="post" asp-page-handler="Review" class="row gap wrap">
+                        <input type="hidden" name="supplierId" value="@t.SupplierId" />
+                        <input type="hidden" name="venueId" value="@t.VenueId" />
+                        <span class="star-pick" role="radiogroup" aria-label="Rating for @t.Name">
+                            @foreach (var n in new[] { 5, 4, 3, 2, 1 }) @* shown 1 → 5 (row-reverse), so a checked star lights up the ones before it *@
+                            {
+                                <label><input type="radio" name="rating" value="@n" checked="@(review?.Rating == n)" required /><span aria-hidden="true">★</span><span class="sr-only">@n star@(n > 1 ? "s" : "")</span></label>
+                            }
+                        </span>
+                        <label class="sr-only" for="rc-@t.Key">Comment on @t.Name</label>
+                        <input id="rc-@t.Key" class="grow" name="comment" value="@review?.Comment" maxlength="5000" placeholder="What went well or badly? (optional)" />
+                        <button type="submit" class="btn small" aria-label="@(review is null ? "Save" : "Update") the rating for @t.Name">@(review is null ? "Save rating" : "Update rating")</button>
+                    </form>
+                    @if (review is not null)
+                    {
+                        <form method="post" asp-page-handler="ReviewDelete" class="inline-form">
+                            <input type="hidden" name="reviewId" value="@review.Id" />
+                            <span class="muted small">Rated by @(review.User?.Name ?? "someone")</span>
+                            <button type="submit" class="btn-ghost small danger-text" data-confirm="Remove the review of @t.Name?">Remove</button>
+                        </form>
+                    }
+                }
+                else if (review?.Comment is not null) { <div class="small">“@review.Comment”</div> }
+            </li>
+        }
+    </ul>
+    @if (Model.CanWritePost && others.Count > 0)
+    {
+        <form method="get" class="status-form">
+            <input type="hidden" name="tab" value="post" />
+            <label class="sr-only" for="rate-other">Rate another supplier</label>
+            <select id="rate-other" name="rate" required data-autosubmit>
+                <option value="">+ Rate another supplier…</option>
+                @foreach (var s in others) { <option value="@s.Id">@s.Name · @s.Category</option> }
+            </select>
+            <noscript><button type="submit" class="btn-ghost small">Add</button></noscript>
+        </form>
+    }
+</section>

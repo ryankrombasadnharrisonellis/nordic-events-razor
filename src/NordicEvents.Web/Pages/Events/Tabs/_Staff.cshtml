@@ -1,0 +1,295 @@
+@model NordicEvents.Web.Pages.Events.DetailModel
+@using NordicEvents.Web.Records
+@using NordicEvents.Web.Planning
+@*
+  Staff & travel: everyone at the event (team, speakers, VIPs, guests, sales reps) on one list, with views for
+  attendance, hotels, hotel nights, flights & trains, and travel & fees (the Node app's plan/People.jsx).
+  Yes / No / TBC cells change with a click, with the same rules as the person's form.
+*@
+@{
+    var e = Model.Event;
+    var plan = Model.Plan;
+    var cur = e.Currency;
+    var view = Model.View ?? "roster";
+    var q = (Model.Q ?? "").Trim();
+    var group = Context.Request.Query["group"].FirstOrDefault() ?? "all";
+    var status = Context.Request.Query["status"].FirstOrDefault() ?? "";
+    PlanCalculator.PersonResult? Calc(EventStaff p) => plan.People.GetValueOrDefault(p.Id);
+    bool Off(EventStaff p) => p.Status == AttendanceStatus.Declined;
+    var active = e.Staff.Where(p => !Off(p)).ToList();
+    var hotels = e.Hotels.ToDictionary(h => h.Id);
+    var filters = new (string Key, string Title, Func<EventStaff, bool> Test, string View)[]
+    {
+        ("rooms-to-book", "Hotel rooms not booked", p => p.Stay == StayType.Hotel && p.Rooms != 0 && p.HotelBooked != YesNoTbc.Yes, "nights"),
+        ("tbc-nights", "Hotel guests with TBC nights", p => Kinds.IsAway(p.Stay) && (Calc(p)?.TbcNights ?? 0) > 0, "nights"),
+        ("travel-to-book", "Travel not booked", p => Calc(p)?.TravelToBook == true, "flights"),
+    };
+    var only = filters.FirstOrDefault(f => f.Key == Model.Only);
+    var groups = new (string Key, string Title)[] { ("all", "Everyone"), ("STAFF", "Team"), ("SPEAKER", "Speakers"), ("SALES_REP", "Sales reps"), ("other", "VIPs, guests & others") };
+    var views = new (string Key, string Title)[] { ("roster", "People"), ("days", "Attendance & dinner"), ("hotels", "Hotels"), ("nights", "Hotel nights"), ("flights", "Flights & trains"), ("travel", "Travel & fees") };
+    var rows = e.Staff
+        .Where(p => group == "all" || (group == "other" ? p.Group is not (PersonGroup.Staff or PersonGroup.Speaker or PersonGroup.SalesRep) : Fmt.Code(p.Group) == group))
+        .Where(p => q.Length == 0 || $"{p.Name} {p.EventRole} {p.Team} {p.BasedIn}".Contains(q, StringComparison.OrdinalIgnoreCase))
+        .Where(p => status.Length == 0 || Fmt.Code(p.Status) == status)
+        .Where(p => only.Key is null || (!Off(p) && only.Test(p)))
+        .OrderBy(p => Off(p)).ThenBy(p => p.Name).ToList();
+    string Link(string v, string? onlyKey = null) => $"?tab=staff&view={v}{(onlyKey is null ? "" : "&only=" + onlyKey)}";
+    var canAddPerson = Model.CanAdd("staff");
+}
+<div class="tiles-row">
+    <a href="@Link("roster")" class="@(Model.Only is null && view == "roster" ? "on" : "")"><strong>@active.Count</strong>People expected</a>
+    @foreach (var f in filters)
+    {
+        <a href="@Link(f.View, f.Key)" class="@(Model.Only == f.Key ? "on" : "")" aria-current="@(Model.Only == f.Key ? "true" : null)"><strong>@active.Count(f.Test)</strong>@f.Title</a>
+    }
+</div>
+<nav class="seg sub-views" aria-label="Staff and travel views">
+    @foreach (var (key, title) in views)
+    {
+        <a href="@Link(key)" class="@(view == key ? "active" : "")" aria-current="@(view == key ? "page" : null)">@title</a>
+    }
+</nav>
+
+@if (view == "hotels")
+{
+    var hotelRows = e.Hotels.Where(h => q.Length == 0 || $"{h.Name} {h.Address} {h.Role}".Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+    <section class="card">
+        <div class="card-head"><h3>Hotels & houses</h3>@if (Model.CanAdd("hotels")) { <a class="btn small" href="@Model.AddLink("hotels")">+ Add hotel</a> }</div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Hotel</th><th>Used for</th>@if (Model.Rights.Money) { <th class="right">Package</th><th class="right">Per night</th> }<th class="right">Guests</th><th class="right">Room nights</th>@if (Model.Rights.Money) { <th class="right">Cost</th> }<th>Ref</th></tr></thead>
+                <tbody>
+                    @foreach (var h in hotelRows)
+                    {
+                        var guests = active.Where(p => p.HotelId == h.Id).ToList();
+                        <tr id="h-@h.Id">
+                            <td>@if (Model.CanOpen("hotels", h)) { <a class="strong" href="@Model.EditLink("hotels", h.Id)">@h.Name</a> } else { <span class="strong">@h.Name</span> }<div class="muted small">@h.Address</div></td>
+                            <td>@(h.Role ?? "-")</td>
+                            @if (Model.Rights.Money)
+                            {
+                                <td class="right">@(h.IsFree ? "No cost" : h.PackagePrice is null ? "-" : $"{Fmt.Money(h.PackagePrice, cur)} / {h.PackageNights} nights")</td>
+                                <td class="right calc">@(plan.Hotels.GetValueOrDefault(h.Id)?.RatePerNight is double r ? Fmt.Money((decimal)r, cur) : "")</td>
+                            }
+                            <td class="right">@guests.Count</td>
+                            <td class="right calc">@guests.Where(p => p.Rooms != 0).Sum(p => (Calc(p)?.Nights ?? 0) * Math.Max(1, p.Rooms))</td>
+                            @if (Model.Rights.Money) { <td class="right calc">@Fmt.Money((decimal)guests.Sum(p => Calc(p)?.HotelCost ?? 0), cur)</td> }
+                            <td><code>@(h.BookingRef ?? "-")</code></td>
+                        </tr>
+                    }
+                    @if (hotelRows.Count == 0) { <tr><td colspan="8" class="muted center">@(e.Hotels.Count > 0 ? "No hotels match this search." : "Add a hotel so people can be assigned to it.")</td></tr> }
+                </tbody>
+            </table>
+        </div>
+        @if (e.HotelCheckInTime is not null) { <p class="muted small">Check-in @e.HotelCheckInTime · check-out @(e.HotelCheckOutTime ?? "-")</p> }
+    </section>
+    var stays = active.Where(p => Kinds.IsAway(p.Stay)).ToList();
+    var newStays = active.Where(p => !Kinds.IsAway(p.Stay) && Model.CanOpen("hotel-stay", p)).ToList();
+    <section class="card">
+        <div class="card-head"><h3>Guest hotel bookings</h3>
+            @if (newStays.Count > 0)
+            {
+                <form method="get" class="status-form" action="/events/@e.Id/records/hotel-stay">
+                    <input type="hidden" name="back" value="@Model.Here" />
+                    <input type="hidden" name="d.stay" value="HOTEL" />
+                    <input type="hidden" name="d.rooms" value="1" />
+                    <label class="sr-only" for="stay-person">Person to book a stay for</label>
+                    <select id="stay-person" name="row" required>
+                        <option value="">Choose a guest</option>
+                        @foreach (var p in newStays) { <option value="@p.Id">@p.Name</option> }
+                    </select>
+                    <button type="submit" class="btn-ghost small">+ Add stay</button>
+                </form>
+            }
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Name</th><th>Hotel</th><th>Check-in → out</th><th>Room</th><th>Booked</th><th>Reference</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var p in stays)
+                    {
+                        var c = Calc(p);
+                        <tr id="p-@p.Id">
+                            <td class="strong">@p.Name</td>
+                            <td>@(p.HotelId is not null && hotels.TryGetValue(p.HotelId, out var hh) ? hh.Name : "Not assigned")</td>
+                            <td>@(c?.CheckIn is null ? "—" : $"{PlanCalculator.DayName(c.CheckIn)} → {PlanCalculator.DayName(c.CheckOut!)}")</td>
+                            <td>@(p.RoomType ?? "—")</td>
+                            <td><partial name="~/Pages/Events/Tabs/_YesNo.cshtml" model='Model.Yn("staff", p, p.Id, "hotelBooked", Fmt.Code(p.HotelBooked))' /></td>
+                            <td>@(p.HotelBookingRef ?? "—")</td>
+                            <td>@if (Model.CanOpen("hotel-stay", p)) { <a class="btn-ghost small" href="@Model.EditLink("hotel-stay", p.Id)">@(p.HotelId is null ? "Assign hotel" : "Edit stay")</a> }</td>
+                        </tr>
+                    }
+                    @if (stays.Count == 0) { <tr><td colspan="7" class="muted center">No guest stays yet. Choose a stay on the person's record to start.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+else if (view == "flights")
+{
+    var people = e.Staff.ToDictionary(p => p.Id);
+    var legStatus = Context.Request.Query["legs"].FirstOrDefault() ?? "";
+    var legs = e.TravelLegs.Where(l => people.ContainsKey(l.PersonId))
+        .Where(l => legStatus.Length == 0 || Fmt.Code(l.Status) == legStatus)
+        .Where(l => only.Key is null || l.Status is BookingStatus.ToBook or BookingStatus.Requested)
+        .Where(l => q.Length == 0 || $"{people[l.PersonId].Name} {l.FromLocation} {l.ToLocation} {l.Carrier} {l.ServiceNo} {l.BookingRef}".Contains(q, StringComparison.OrdinalIgnoreCase))
+        .OrderBy(l => l.DepartAt ?? DateTime.MaxValue).ToList();
+    var needing = active.Where(p => p.TravelMode is TravelMode.Flight or TravelMode.Train or TravelMode.Car && !e.TravelLegs.Any(l => l.PersonId == p.Id && l.Status != BookingStatus.Cancelled))
+        .Where(p => only.Key is null || only.Test(p)).ToList();
+    string Trip(DateTime? d) => d is null ? "—" : d.Value.ToString("d MMM HH:mm", Values.Inv);
+    <section class="card">
+        <div class="card-head"><h3>Flights & trains</h3>@if (Model.CanAdd("travel-legs") && active.Count > 0) { <a class="btn small" href="@Model.AddLink("travel-legs")">+ Add travel booking</a> }</div>
+        <form method="get" class="toolbar wrap" role="search">
+            <input type="hidden" name="tab" value="staff" /><input type="hidden" name="view" value="flights" />
+            @if (Model.Only is not null) { <input type="hidden" name="only" value="@Model.Only" /> }
+            <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search traveller, route or reference" aria-label="Search travel bookings" />
+            <select name="legs" aria-label="Booking status"><option value="">All statuses</option>@foreach (var st in Enum.GetValues<BookingStatus>()) { <option value="@Fmt.Code(st)" selected="@(legStatus == Fmt.Code(st))">@Fmt.Label(st)</option> }</select>
+            <button type="submit" class="btn-ghost small">Filter</button>
+            @if (only.Key is not null) { <a class="filter-chip" href="@Link("flights")">@only.Title ✕</a> }
+        </form>
+        <div class="table-wrap dense">
+            <table>
+                <thead><tr><th>Traveller</th><th>Route</th><th>Depart (UTC)</th><th>Arrive (UTC)</th><th>Booking</th>@if (Model.Rights.Money) { <th class="right">Cost</th> }</tr></thead>
+                <tbody>
+                    @foreach (var l in legs)
+                    {
+                        <tr id="tl-@l.Id">
+                            <td class="strong">@people[l.PersonId].Name</td>
+                            <td>@if (Model.CanOpen("travel-legs", l)) { <a class="strong" href="@Model.EditLink("travel-legs", l.Id)">@l.FromLocation → @l.ToLocation</a> } else { <span class="strong">@l.FromLocation → @l.ToLocation</span> }<div class="muted small">@string.Join(" · ", new[] { Fmt.Label(l.Type), l.Carrier, l.ServiceNo }.Where(x => !string.IsNullOrEmpty(x)))</div></td>
+                            <td class="small">@Trip(l.DepartAt)</td>
+                            <td class="small">@Trip(l.ArriveAt)</td>
+                            <td><span class="badge @Fmt.Tone(l.Status)">@Fmt.Label(l.Status)</span>@if (l.BookingRef is not null) { <div class="muted small">@l.BookingRef</div> }</td>
+                            @if (Model.Rights.Money) { <td class="right">@Fmt.Money(l.Cost, cur, 2)</td> }
+                        </tr>
+                    }
+                    @if (legs.Count == 0) { <tr><td colspan="6" class="muted center">No travel bookings match this view.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+        @if (needing.Count > 0 && legStatus.Length == 0)
+        {
+            <h4>Travellers without a booking record</h4>
+            <ul class="list">
+                @foreach (var p in needing)
+                {
+                    <li><div><strong>@p.Name</strong><div class="muted small">@string.Join(" · ", new[] { Fmt.Label(p.TravelMode), p.Arrival, p.Departure }.Where(x => !string.IsNullOrEmpty(x)))</div></div>
+                        @if (Model.CanAdd("travel-legs")) { <a class="btn-ghost small" href="@Model.AddLink("travel-legs", $"d.personId={p.Id}&d.type={Fmt.Code(p.TravelMode!.Value)}&d.fromLocation={Uri.EscapeDataString(p.BasedIn ?? "")}")">Add booking</a> }</li>
+                }
+            </ul>
+        }
+    </section>
+}
+else
+{
+    var title = views.First(v => v.Key == view).Title;
+    <section class="card">
+        <div class="card-head"><h3>@title</h3>@if (canAddPerson) { <a class="btn small" href="@Model.AddLink("staff")">+ Add person</a> }</div>
+        <form method="get" class="toolbar wrap" role="search">
+            <input type="hidden" name="tab" value="staff" /><input type="hidden" name="view" value="@view" />
+            @if (Model.Only is not null) { <input type="hidden" name="only" value="@Model.Only" /> }
+            <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search name, role, team or city" aria-label="Search event staff" />
+            <select name="group" aria-label="Group">@foreach (var (k, t) in groups) { <option value="@k" selected="@(group == k)">@t</option> }</select>
+            <select name="status" aria-label="Attendance status"><option value="">All statuses</option>@foreach (var st in e.Staff.Select(p => p.Status).Distinct().Order()) { <option value="@Fmt.Code(st)" selected="@(status == Fmt.Code(st))">@Fmt.Label(st)</option> }</select>
+            <button type="submit" class="btn-ghost small">Filter</button>
+        </form>
+        <p class="muted small">@rows.Count of @e.Staff.Count people
+            @if (only.Key is not null) { <text> · </text><a class="filter-chip" href="@Link(view)">@only.Title ✕</a> }
+            @if (view == "nights" && Model.Rights.Money) { <text> · Total hotel cost </text><strong>@Fmt.Money((decimal)active.Sum(p => Calc(p)?.HotelCost ?? 0), cur)</strong> }
+        </p>
+        <div class="table-wrap dense">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        @switch (view)
+                        {
+                            case "days":
+                                <th>Team</th><th>Status</th>
+                                foreach (var k in plan.Days) { <th class="center@(Model.Day == k ? " calc" : "")">@PlanCalculator.DayName(k)</th> }
+                                <th class="center">Dinner</th><th>Dietary</th>
+                                break;
+                            case "nights":
+                                <th>Stays at</th>
+                                foreach (var k in plan.Nights) { <th class="center" title="Night of @PlanCalculator.DayName(k)">@PlanCalculator.DayName(k)</th> }
+                                <th class="right calc">Nights</th><th class="calc">Check-in → out</th>
+                                if (Model.Rights.Money) { <th class="right calc">Rate</th><th class="right calc">Hotel cost</th> }
+                                <th class="center">Booked</th><th></th>
+                                break;
+                            case "travel":
+                                <th>From</th><th>Travel</th><th>Arrives</th><th>Leaves</th><th class="center">Booked</th>
+                                if (Model.Rights.Money) { <th class="right">Travel cost</th><th class="right">Fee</th> }
+                                <th>Status</th>
+                                break;
+                            default:
+                                <th>Team</th><th>Status</th><th>Attending</th><th>Accommodation</th><th>Travel</th>
+                                break;
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in rows)
+                    {
+                        var c = Calc(p);
+                        var days = PlanCalculator.EventDays(e);
+                        <tr id="p-@p.Id" class="@(Off(p) ? "row-off" : "")">
+                            <td>@if (Model.CanOpen("staff", p)) { <a class="strong" href="@Model.EditLink("staff", p.Id)">@p.Name</a> } else { <span class="strong">@p.Name</span> }
+                                <div class="muted small">@string.Join(" · ", new[] { Kinds.GroupLabel(p.Group), p.EventRole }.Where(x => !string.IsNullOrEmpty(x)))</div></td>
+                            @switch (view)
+                            {
+                                case "days":
+                                    var dayMap = NordicEvents.Web.Pages.Events.DetailModel.Map(p.Days);
+                                    <td class="small">@(p.Team ?? "-")</td><td><span class="badge @Fmt.Tone(p.Status)">@Fmt.Label(p.Status)</span></td>
+                                    foreach (var k in plan.Days)
+                                    {
+                                        <td class="center"><partial name="~/Pages/Events/Tabs/_YesNo.cshtml" model='Model.Yn("staff", p, p.Id, "days", dayMap.GetValueOrDefault(k, "TBC"), k)' /></td>
+                                    }
+                                    <td class="center"><partial name="~/Pages/Events/Tabs/_YesNo.cshtml" model='Model.Yn("staff", p, p.Id, "dinner", Fmt.Code(p.Dinner))' /></td>
+                                    <td class="small">@(p.Dietary ?? "-")</td>
+                                    break;
+                                case "nights":
+                                    var nightMap = NordicEvents.Web.Pages.Events.DetailModel.Map(p.Nights);
+                                    <td class="small">@Kinds.StayLabel(p.Stay)@if (p.HotelId is not null && hotels.TryGetValue(p.HotelId, out var ph)) { <br /><span class="muted">@ph.Name</span> } else if (p.Stay == StayType.Hotel) { <br /><span class="text-amber">Hotel not chosen</span> }@if (p.SharingWithId is not null) { <br /><span class="muted">sharing</span> }</td>
+                                    foreach (var k in plan.Nights)
+                                    {
+                                        <td class="center">@if (Kinds.IsAway(p.Stay)) { <partial name="~/Pages/Events/Tabs/_YesNo.cshtml" model='Model.Yn("staff", p, p.Id, "nights", nightMap.GetValueOrDefault(k, "TBC"), k)' /> } else { <span class="muted">-</span> }</td>
+                                    }
+                                    <td class="right calc">@(c?.Nights is > 0 ? c.Nights.ToString() : "")</td>
+                                    <td class="calc small">@(c?.CheckIn is null ? "" : $"{PlanCalculator.DayName(c.CheckIn)} → {PlanCalculator.DayName(c.CheckOut!)}")</td>
+                                    if (Model.Rights.Money)
+                                    {
+                                        <td class="right calc">@(c?.RatePerNight is double r ? Fmt.Money((decimal)r, cur) : "")</td>
+                                        <td class="right calc">@(c is { HotelCost: > 0 } ? Fmt.Money((decimal)c.HotelCost, cur) : "")</td>
+                                    }
+                                    <td class="center">@if (Kinds.IsAway(p.Stay)) { <partial name="~/Pages/Events/Tabs/_YesNo.cshtml" model='Model.Yn("staff", p, p.Id, "hotelBooked", Fmt.Code(p.HotelBooked))' /> }</td>
+                                    <td>@if (Kinds.IsAway(p.Stay) && Model.CanOpen("hotel-stay", p)) { <a class="btn-ghost small" href="@Model.EditLink("hotel-stay", p.Id)">Edit stay</a> }</td>
+                                    break;
+                                case "travel":
+                                    <td class="small">@(p.BasedIn ?? "-")</td>
+                                    <td>@if (p.TravelMode is null) { <span class="text-amber small">Not decided</span> } else { @Fmt.Label(p.TravelMode) }</td>
+                                    <td class="small">@(p.Arrival ?? "-")</td>
+                                    <td class="small">@(p.Departure ?? "-")</td>
+                                    <td class="center">@if (c?.HasTravelLegs == true) { <a href="@Link("flights")">@(c.TravelToBook ? "Needs booking" : "View bookings")</a> } else if (p.TravelMode is TravelMode.Flight or TravelMode.Train or TravelMode.Car) { <partial name="~/Pages/Events/Tabs/_YesNo.cshtml" model='Model.Yn("staff", p, p.Id, "travelBooked", Fmt.Code(p.TravelBooked))' /> }</td>
+                                    if (Model.Rights.Money)
+                                    {
+                                        <td class="right">@(c is { TravelCost: > 0 } ? Fmt.Money((decimal)c.TravelCost, cur) : "")</td>
+                                        <td class="right">@(p.Fee is > 0 ? Fmt.Money(p.Fee, cur) : "")</td>
+                                    }
+                                    <td><span class="badge @Fmt.Tone(p.Status)">@Fmt.Label(p.Status)</span></td>
+                                    break;
+                                default:
+                                    var attending = days.Count(k => NordicEvents.Web.Pages.Events.DetailModel.Map(p.Days).GetValueOrDefault(k) == "YES");
+                                    <td>@(p.Team ?? "—")</td>
+                                    <td><span class="badge @Fmt.Tone(p.Status)">@Fmt.Label(p.Status)</span></td>
+                                    <td>@(attending > 0 ? $"{attending} / {days.Count} days" : "—")</td>
+                                    <td>@(p.HotelId is not null && hotels.TryGetValue(p.HotelId, out var hh2) ? hh2.Name : Kinds.StayLabel(p.Stay))</td>
+                                    <td>@(p.TravelMode is null ? "TBC" : Fmt.Label(p.TravelMode))</td>
+                                    break;
+                            }
+                        </tr>
+                    }
+                    @if (rows.Count == 0) { <tr><td colspan="20" class="muted center">@(e.Staff.Count > 0 ? "No people match these filters." : "Add the first person to this event.")</td></tr> }
+                </tbody>
+            </table>
+        </div>
+        @if (view is "days" or "nights") { <p class="muted small">Click a Yes, No or TBC to change it.</p> }
+    </section>
+}

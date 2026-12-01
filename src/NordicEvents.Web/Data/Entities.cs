@@ -16,6 +16,8 @@ public class User
     public string? JobTitle { get; set; }
     public string? HomeCity { get; set; }
     public string? AvatarColor { get; set; }
+    public string? Department { get; set; }
+    public string? Dietary { get; set; }
     public bool Active { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
@@ -113,6 +115,15 @@ public class Event
     public List<Exhibitor> Exhibitors { get; set; } = [];
     public List<StockLine> StockLines { get; set; } = [];
     public List<BudgetLine> BudgetLines { get; set; } = [];
+    public List<CateringOrder> Catering { get; set; } = [];
+    public List<Comment> Comments { get; set; } = [];
+    public List<Document> Documents { get; set; } = [];
+    public List<EventOffer> Offers { get; set; } = [];
+    public List<EventOrder> Orders { get; set; } = [];
+    public List<Lead> Leads { get; set; } = [];
+    public List<Feedback> Feedback { get; set; } = [];
+    public List<Review> Reviews { get; set; } = [];
+    public EventReport? Report { get; set; }
 }
 
 public class EventBrand
@@ -190,6 +201,19 @@ public class EventStaff
     public YesNoTbc TravelBooked { get; set; } = YesNoTbc.No;
     public decimal? TravelCost { get; set; }
     public decimal? Fee { get; set; }
+    public string? BadgeTitle { get; set; }
+    public string? Dietary { get; set; }
+    public string? RoomType { get; set; }
+    public string? SharingWithId { get; set; }
+    public string? HotelBookingRef { get; set; }
+    public string? Arrival { get; set; }
+    public string? Departure { get; set; }
+    public bool ContractSigned { get; set; }
+    public bool BioReceived { get; set; }
+    public string? AvNeeds { get; set; }
+    public string? ShiftNotes { get; set; }
+    public string? Notes { get; set; }
+    public Speaker? Speaker { get; set; }
 }
 
 public class Session
@@ -205,6 +229,11 @@ public class Session
     public string? TimeLabel { get; set; }
     public bool SlidesReceived { get; set; }
     public bool Recorded { get; set; }
+    public string? Description { get; set; }
+    public string? Track { get; set; }
+    public int? Capacity { get; set; }
+    public bool IsPublic { get; set; } = true;
+    public string? Notes { get; set; }
     public List<SessionSpeaker> Speakers { get; set; } = [];
 }
 
@@ -220,6 +249,10 @@ public class Speaker
 {
     public string Id { get; set; } = Ids.New();
     public string Name { get; set; } = "";
+    public string? Title { get; set; }
+    public string? Organisation { get; set; }
+    public string? Email { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
 public class Attendee
@@ -314,6 +347,11 @@ public class Hotel
     public decimal? PackagePrice { get; set; } // incl. VAT
     public int? PackageNights { get; set; }
     public bool IsFree { get; set; }
+    public string? Address { get; set; }
+    public string? Role { get; set; }
+    public string? BookingRef { get; set; }
+    public string? Contact { get; set; }
+    public string? Notes { get; set; }
 }
 
 public class TravelLeg
@@ -330,6 +368,8 @@ public class TravelLeg
     public string? ServiceNo { get; set; }
     public BookingStatus Status { get; set; } = BookingStatus.ToBook;
     public decimal? Cost { get; set; }
+    public string? BookingRef { get; set; }
+    public string? Notes { get; set; }
 }
 
 public class EventKitItem
@@ -344,6 +384,19 @@ public class EventKitItem
     public int? QtyHave { get; set; }
     public string? CurrentlyAt { get; set; } // EVENT_OFFICE | UK | OTHER
     public decimal? Cost { get; set; }
+    public string? DayBox { get; set; } // "pre" = before the event, "1", "2"… = that day's box, empty = whole event
+    public string? Timing { get; set; }
+    public int? QuantityReturned { get; set; }
+    public int? QuantityLeftover { get; set; }
+    public int? QuantityDamaged { get; set; }
+    public int? QuantityMissing { get; set; }
+    public string? BoxLabel { get; set; }
+    public int SortOrder { get; set; }
+    public string? Notes { get; set; }
+    public string? PreviousQty { get; set; }
+    public string? PackingZone { get; set; }
+    public string? OwnerId { get; set; }
+    public CatalogueItem? CatalogueItem { get; set; }
 }
 
 public class Exhibitor
@@ -354,6 +407,12 @@ public class Exhibitor
     public string? Company { get; set; }
     public decimal? FeeExclVat { get; set; }
     public bool IsOwnStand { get; set; }
+    public string? ContactPerson { get; set; }
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
+    public YesNoTbc Invoiced { get; set; } = YesNoTbc.No;
+    public YesNoTbc Paid { get; set; } = YesNoTbc.No;
+    public string? Notes { get; set; }
 }
 
 public class StockLine
@@ -365,6 +424,10 @@ public class StockLine
     public int FromPreviousEvent { get; set; }
     public int ShipFromWarehouse { get; set; }
     public int? DirectQty { get; set; }
+    public string? Bin { get; set; }
+    public int? InBin { get; set; }
+    public bool ToConfirm { get; set; }
+    public string? Note { get; set; }
     public Product? Product { get; set; }
 }
 
@@ -375,12 +438,184 @@ public class Product
     public string Name { get; set; } = "";
     public decimal ListPrice { get; set; }
     public string Currency { get; set; } = "GBP";
+    public string? Category { get; set; }
+    public string? Manufacturer { get; set; }
+    public string? Size { get; set; }
+    public bool Active { get; set; } = true;
 }
 
 public class Asset
 {
     public string Id { get; set; } = Ids.New();
     public AssetStatus Status { get; set; }
+    public string AssetTag { get; set; } = "";
+    public string CatalogueItemId { get; set; } = "";
+    public string LocationName { get; set; } = "";
+    public string? EventId { get; set; }
+    public CatalogueItem? CatalogueItem { get; set; }
+}
+
+public class CatalogueItem
+{
+    public string Id { get; set; } = Ids.New();
+    public string Sku { get; set; } = "";
+    public string Name { get; set; } = "";
+    public MaterialKind Kind { get; set; } = MaterialKind.Stock;
+    public int StockOnHand { get; set; }
+    public bool IsReusable { get; set; } = true;
+    public bool Active { get; set; } = true;
+    public string? Section { get; set; }
+    public string? Format { get; set; }
+    public string? StoredAt { get; set; }
+    public string? ImageUrl { get; set; }
+    public string? Language { get; set; }
+    public int? UsualQty { get; set; }
+    public string? BrandLabel { get; set; }
+}
+
+public class Shipment
+{
+    public string Id { get; set; } = Ids.New();
+    public string Number { get; set; } = "";
+    public ShipmentStatus Status { get; set; } = ShipmentStatus.Draft;
+    public string? EventId { get; set; }
+    public string FromName { get; set; } = "";
+    public string ToName { get; set; } = "";
+    public string? Carrier { get; set; }
+    public string? TrackingNumber { get; set; }
+    public DateTime? DeliverBy { get; set; }
+    public DateTime? DeliveredAt { get; set; }
+    public List<AssetMovement> Parcels { get; set; } = [];
+}
+
+public class AssetMovement
+{
+    public string Id { get; set; } = Ids.New();
+    public string AssetId { get; set; } = "";
+    public string? ShipmentId { get; set; }
+    public Asset? Asset { get; set; }
+}
+
+public class CateringOrder
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public DateTime Date { get; set; }
+    public MealType MealType { get; set; } = MealType.Lunch;
+    public string? SupplierId { get; set; }
+    public int Headcount { get; set; }
+    public string? DietaryNotes { get; set; }
+    public decimal? CostPerHead { get; set; }
+    public decimal? TotalCost { get; set; }
+    public string Currency { get; set; } = "GBP";
+    public BookingStatus Status { get; set; } = BookingStatus.ToBook;
+    public string? Notes { get; set; }
+    public Supplier? Supplier { get; set; }
+}
+
+public class Comment
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public string UserId { get; set; } = "";
+    public string Body { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public User? User { get; set; }
+}
+
+public class Document
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Type { get; set; } = "";
+    public string Url { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class EventOffer
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public string ProductId { get; set; } = "";
+    public decimal EventPrice { get; set; }
+    public string? PromoCode { get; set; }
+    public DateTime? ValidUntil { get; set; }
+    public string? Notes { get; set; }
+    public Product? Product { get; set; }
+}
+
+public class EventOrder
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public string? AttendeeId { get; set; }
+    public OrderStatus Status { get; set; } = OrderStatus.Draft;
+    public decimal Total { get; set; }
+    public string Currency { get; set; } = "GBP";
+    [JsonConverter(typeof(RawJson))] public string? Lines { get; set; } // jsonb: [{ sku, name, qty, price }]
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public Attendee? Attendee { get; set; }
+}
+
+public class Lead
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public string? AttendeeId { get; set; }
+    public string Name { get; set; } = "";
+    public string? Organisation { get; set; }
+    public string? Email { get; set; }
+    public string? Interest { get; set; }
+    public int? Rating { get; set; }
+    public LeadStatus Status { get; set; } = LeadStatus.New;
+    public string? OwnerName { get; set; }
+    public DateTime? FollowUpDue { get; set; }
+    public string? Notes { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class Feedback
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public string? AttendeeId { get; set; }
+    public string Source { get; set; } = "ATTENDEE"; // ATTENDEE | STAFF | SPEAKER
+    public int Rating { get; set; }
+    public int? Nps { get; set; }
+    public string? Comment { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public Attendee? Attendee { get; set; }
+}
+
+public class Review
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public string? SupplierId { get; set; }
+    public string? VenueId { get; set; }
+    public int Rating { get; set; }
+    public string? Comment { get; set; }
+    public string? UserId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public Supplier? Supplier { get; set; }
+    public Venue? Venue { get; set; }
+    public User? User { get; set; }
+}
+
+public class EventReport
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public int? AttendeesActual { get; set; }
+    public int? LeadsCaptured { get; set; }
+    public int? OrdersCount { get; set; }
+    public decimal? Revenue { get; set; }
+    public decimal? TotalCost { get; set; }
+    public string? WhatWentWell { get; set; }
+    public string? WhatToImprove { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
 // The steps that become tasks for a new event (Checklists page in the Node app)
@@ -403,4 +638,32 @@ public class ChecklistTemplateItem
     public int DaysFromStart { get; set; } // negative = before the event starts, positive = after it ends
     public Priority Priority { get; set; } = Priority.Medium;
     public int SortOrder { get; set; }
+}
+
+public class StockMovement
+{
+    public string Id { get; set; } = Ids.New();
+    public string CatalogueItemId { get; set; } = "";
+    public string? EventId { get; set; }
+    public StockMovementType Type { get; set; }
+    public int Quantity { get; set; }
+    public string? Note { get; set; }
+    public string? UserId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+// A request to the design team (Design requests board in the Node app): made when a design item goes on an event's list
+public class DesignJob
+{
+    public string Id { get; set; } = Ids.New();
+    public string Title { get; set; } = "";
+    public string Type { get; set; } = "";
+    public string? EventId { get; set; }
+    public string? CatalogueItemId { get; set; }
+    public string? Markets { get; set; }
+    public int? Copies { get; set; }
+    public DateTime? NeededBy { get; set; }
+    public string? RequestedById { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }

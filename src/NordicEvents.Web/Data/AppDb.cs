@@ -35,6 +35,20 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<SessionSpeaker> SessionSpeakers => Set<SessionSpeaker>();
     public DbSet<ChecklistTemplate> ChecklistTemplates => Set<ChecklistTemplate>();
     public DbSet<ChecklistTemplateItem> ChecklistTemplateItems => Set<ChecklistTemplateItem>();
+    public DbSet<CateringOrder> Catering => Set<CateringOrder>();
+    public DbSet<Comment> Comments => Set<Comment>();
+    public DbSet<Document> Documents => Set<Document>();
+    public DbSet<EventOffer> Offers => Set<EventOffer>();
+    public DbSet<EventOrder> Orders => Set<EventOrder>();
+    public DbSet<Lead> Leads => Set<Lead>();
+    public DbSet<Feedback> Feedback => Set<Feedback>();
+    public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<EventReport> Reports => Set<EventReport>();
+    public DbSet<CatalogueItem> CatalogueItems => Set<CatalogueItem>();
+    public DbSet<Shipment> Shipments => Set<Shipment>();
+    public DbSet<AssetMovement> AssetMovements => Set<AssetMovement>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<DesignJob> DesignJobs => Set<DesignJob>();
 
     // One shared translator: EF Core compares options between DbContexts, and a new instance per request
     // would make it build a new internal service provider every time (it refuses after 20)
@@ -64,6 +78,12 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         o.MapEnum<SpendStatus>("SpendStatus", nameTranslator: t);
         o.MapEnum<KitStatus>("KitStatus", nameTranslator: t);
         o.MapEnum<StockSource>("StockSource", nameTranslator: t);
+        o.MapEnum<MealType>("MealType", nameTranslator: t);
+        o.MapEnum<OrderStatus>("OrderStatus", nameTranslator: t);
+        o.MapEnum<LeadStatus>("LeadStatus", nameTranslator: t);
+        o.MapEnum<ShipmentStatus>("ShipmentStatus", nameTranslator: t);
+        o.MapEnum<MaterialKind>("MaterialKind", nameTranslator: t);
+        o.MapEnum<StockMovementType>("StockMovementType", nameTranslator: t);
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
@@ -96,6 +116,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<EventStaff>().Property(x => x.Days).HasColumnType("jsonb");
         m.Entity<EventStaff>().Property(x => x.Nights).HasColumnType("jsonb");
         m.Entity<Event>().Property(x => x.FxRates).HasColumnType("jsonb");
+        m.Entity<EventOrder>().Property(x => x.Lines).HasColumnType("jsonb");
+        m.Entity<Event>().HasOne(x => x.Report).WithOne().HasForeignKey<EventReport>(r => r.EventId);
+        m.Entity<Shipment>().HasMany(x => x.Parcels).WithOne().HasForeignKey(x => x.ShipmentId);
 
         foreach (var entity in m.Model.GetEntityTypes())
         {

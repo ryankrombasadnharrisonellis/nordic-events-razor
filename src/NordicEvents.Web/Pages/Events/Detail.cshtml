@@ -63,7 +63,6 @@
     {
         <a class="tab@(Model.Tab == key ? " active" : "")" href="@Here(key)" aria-current="@(Model.Tab == key ? "page" : null)">@text</a>
     }
-    <span class="tab muted small" title="Staff & travel, agenda, food, materials, budget, pricing, post-event and files follow in the next increments">More tabs coming next</span>
 </nav>
 
 @if (Model.Tab == "overview")
@@ -109,7 +108,7 @@
                     {
                         if (href is null)
                         {
-                            <li><span>@text</span><span class="muted small">tab coming next</span></li>
+                            <li><span>@text</span></li>
                         }
                         else
                         {
@@ -223,6 +222,13 @@ else if (Model.Tab == "tasks")
         }
     </section>
 }
+else if (Model.Tab == "staff") { <partial name="~/Pages/Events/Tabs/_Staff.cshtml" model="Model" /> }
+else if (Model.Tab == "agenda") { <partial name="~/Pages/Events/Tabs/_Agenda.cshtml" model="Model" /> }
+else if (Model.Tab == "food") { <partial name="~/Pages/Events/Tabs/_Food.cshtml" model="Model" /> }
+else if (Model.Tab == "kit") { <partial name="~/Pages/Events/Tabs/_Kit.cshtml" model="Model" /> }
+else if (Model.Tab == "sales") { <partial name="~/Pages/Events/Tabs/_Sales.cshtml" model="Model" /> }
+else if (Model.Tab == "post") { <partial name="~/Pages/Events/Tabs/_Post.cshtml" model="Model" /> }
+else if (Model.Tab == "files") { <partial name="~/Pages/Events/Tabs/_Files.cshtml" model="Model" /> }
 else if (Model.Tab == "budget")
 {
     var b = Model.Plan.Budget;

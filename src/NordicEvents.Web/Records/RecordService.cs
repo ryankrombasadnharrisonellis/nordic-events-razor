@@ -97,6 +97,8 @@ public class RecordService(AppDb db)
         Suppliers = await db.Suppliers.AsNoTracking().OrderBy(s => s.Name).ToListAsync(),
         Events = (await db.Events.AsNoTracking().OrderByDescending(e => e.StartDate).Select(e => new { e.Id, e.Name, e.StartDate }).ToListAsync())
             .Select(e => (e.Id, e.Name, e.StartDate)).ToList(),
+        Speakers = await db.Speakers.AsNoTracking().OrderBy(s => s.Name).ToListAsync(),
+        Products = await db.Products.AsNoTracking().Where(p => p.Active).OrderBy(p => p.Name).ToListAsync(),
     };
 
     public async Task<object?> LoadAsync(RecordKind kind, string eventId, string id)
@@ -281,10 +283,14 @@ public class RecordService(AppDb db)
             kind.Entity.GetProperty("Id")!.SetValue(row, id);
             kind.Entity.GetProperty("EventId")!.SetValue(row, ctx.Event.Id);
             Apply(row, data);
-            db.Add(row);
-            await db.SaveChangesAsync();
             save.Row = row;
-            if (kind.AfterSave is not null) await kind.AfterSave(save);
+            async Task Work()
+            {
+                db.Add(row);
+                await db.SaveChangesAsync();
+                if (kind.AfterSave is not null) await kind.AfterSave(save);
+            }
+            if (kind.Guard is not null) await kind.Guard(save, Work); else await Work();
             var what = await kind.Describe(row, db);
             Log(ctx, "created", kind, id, Summary(kind, "Added", what, Snapshot(row), null));
             foreach (var line in save.ExtraLog) Log(ctx, "updated", kind, id, line);
@@ -322,8 +328,13 @@ public class RecordService(AppDb db)
             Apply(row, data);
             var after = Snapshot(row);
             var fieldsChanged = after.Any(kv => kv.Key != "updatedAt" && !Same(kv.Value, before.GetValueOrDefault(kv.Key)));
-            if (fieldsChanged) await db.SaveChangesAsync();
-            var othersChanged = kind.AfterSave is not null && await kind.AfterSave(save);
+            var othersChanged = false;
+            async Task Work()
+            {
+                if (fieldsChanged) await db.SaveChangesAsync();
+                othersChanged = kind.AfterSave is not null && await kind.AfterSave(save);
+            }
+            if (kind.Guard is not null && fieldsChanged) await kind.Guard(save, Work); else await Work();
             // Only a real change is logged: the same form sent twice adds nothing to the activity feed
             if (fieldsChanged) Log(ctx, "updated", kind, id, Summary(kind, "Updated", await kind.Describe(row, db), after, before));
             foreach (var line in save.ExtraLog) Log(ctx, "updated", kind, id, line);

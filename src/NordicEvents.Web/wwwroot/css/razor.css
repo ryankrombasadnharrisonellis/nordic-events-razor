@@ -58,3 +58,26 @@ a.hero-tile { text-decoration: none; }
 .tab-extra[open] > summary { margin-bottom: var(--space-3); }
 .check-chip { position: relative; }
 @media (max-width: 760px) { .record-form .form-grid, .tab-extra .form-grid { grid-template-columns: 1fr; } }
+.yn-btn { border: 0; cursor: pointer; font: inherit; font-size: var(--fs-xs); font-weight: 600; }
+.yn-btn:hover { filter: brightness(.95); outline: 1px solid currentColor; }
+.sub-views { margin-bottom: var(--space-4); }
+.tiles-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+.tiles-row a, .tiles-row div { background: var(--c-surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--space-3); text-decoration: none; color: var(--c-text); display: flex; flex-direction: column; gap: 2px; }
+.tiles-row strong { font-family: var(--font-head); font-size: var(--fs-xl); color: var(--c-primary-deep); }
+.tiles-row a.on { outline: 2px solid var(--c-primary); }
+.tiles-row small { color: var(--c-muted); font-size: var(--fs-xs); }
+.row-off td { color: var(--c-muted); }
+.inline-select { display: inline-flex; gap: 4px; align-items: center; }
+.inline-select select, .inline-select input { padding: 2px 6px; font-size: var(--fs-sm); max-width: 160px; }
+.inline-select input[type=number] { width: 72px; }
+.stages { display: flex; gap: var(--space-2); list-style: none; padding: 0; margin: 0 0 var(--space-3); flex-wrap: wrap; }
+.stages li { font-family: var(--font-head); font-size: var(--fs-sm); font-weight: 600; padding: 4px 12px; border-radius: var(--radius-pill); background: var(--c-surface-2); color: var(--c-muted); }
+.stages li.on { background: var(--c-primary); color: var(--c-primary-ink); }
+.star-pick { display: inline-flex; flex-direction: row-reverse; }
+.star-pick label { cursor: pointer; font-size: 20px; color: var(--c-border); position: relative; padding: 0 1px; }
+.star-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.star-pick label:has(input:checked), .star-pick label:has(input:checked) ~ label, .star-pick label:hover, .star-pick label:hover ~ label { color: var(--c-amber); }
+.star-pick label:has(input:focus-visible) { outline: 2px solid var(--c-primary); }
+a.stand { text-decoration: none; color: inherit; }
+a.glance-item { text-decoration: none; }
+.filter-chip { text-decoration: none; }

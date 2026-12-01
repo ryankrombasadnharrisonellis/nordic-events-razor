@@ -76,6 +76,7 @@ public sealed class RecordCtx
     public required Lookups Lookups { get; init; }
     public object? Row { get; init; } // the record being edited (null when adding)
     public Rule Rule { get; init; }
+    public bool CanOverrideClash { get; init; } // the one login allowed to approve a material clash
     public string Currency => Event.Currency;
 }
 
@@ -110,6 +111,8 @@ public sealed class RecordKind
     public Func<SaveCtx, Task<bool>>? AfterSave { get; init; } // true when it changed something
     public Func<SaveCtx, Task>? BeforeDelete { get; init; }
     public Func<AppDb, object, Task>? Load { get; init; } // load what the rules need (e.g. task owners)
+    public Func<object, string, object?>? LocalValue { get; init; } // the value of a non-column field on a row (task owners, session speakers)
+    public Func<SaveCtx, Func<Task>, Task>? Guard { get; init; } // wraps the save (e.g. the stock check for catalogue materials)
     public required Func<object, AppDb, Task<string>> Describe { get; init; }
     public Func<string, string, IReadOnlyDictionary<string, object?>, IReadOnlyDictionary<string, object?>?, string>? Summary { get; init; }
     public Func<RecordCtx, Dictionary<string, object?>>? Defaults { get; init; }
@@ -137,6 +140,8 @@ public sealed class Lookups
     public List<User> Users { get; init; } = [];
     public List<Supplier> Suppliers { get; init; } = [];
     public List<(string Id, string Name, DateTime Start)> Events { get; init; } = [];
+    public List<Speaker> Speakers { get; init; } = [];
+    public List<Product> Products { get; init; } = [];
 }
 
 public sealed class UserError(string message) : Exception(message);

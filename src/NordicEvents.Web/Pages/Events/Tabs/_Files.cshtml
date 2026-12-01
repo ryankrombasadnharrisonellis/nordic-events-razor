@@ -1,0 +1,35 @@
+@model NordicEvents.Web.Pages.Events.DetailModel
+@* Files & notes: the event's documents and the team's notes (the Node app's Files tab) *@
+@{ var e = Model.Event; }
+<div class="grid-2">
+    <section class="card">
+        <div class="card-head"><h3>Documents</h3></div>
+        <ul class="list">
+            @foreach (var d in e.Documents.OrderBy(d => d.Name))
+            {
+                <li><span>📄 @d.Name</span><span class="badge grey">@d.Type</span></li>
+            }
+        </ul>
+        @if (e.Documents.Count == 0) { <p class="muted">No documents yet.</p> }
+        <p class="muted small">Uploading files is coming next.</p>
+    </section>
+    <section class="card">
+        <div class="card-head"><h3>Team notes</h3></div>
+        @if (Model.CanPostNotes)
+        {
+            <form method="post" asp-page-handler="Comment" class="row gap">
+                <input type="hidden" name="formId" value="@NordicEvents.Web.Data.Ids.New()" />
+                <label class="sr-only" for="note-body">Note for the team</label>
+                <input id="note-body" class="search grow" name="body" required maxlength="5000" placeholder="Write a note for the team…" />
+                <button type="submit" class="btn">Post</button>
+            </form>
+        }
+        <ul class="list">
+            @foreach (var c in e.Comments.OrderByDescending(c => c.CreatedAt))
+            {
+                <li class="col" id="n-@c.Id"><span>@c.Body</span><span class="muted small">@c.User?.Name · @Fmt.Date(Tz.Local(c.CreatedAt, e.Timezone), "d MMM yyyy HH:mm")</span></li>
+            }
+        </ul>
+        @if (e.Comments.Count == 0) { <p class="muted">No notes yet.</p> }
+    </section>
+</div>

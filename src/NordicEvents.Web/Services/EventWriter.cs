@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using NordicEvents.Web.Data;
 using NordicEvents.Web.Lib;
 using NordicEvents.Web.Planning;
+using NordicEvents.Web.Records;
 using NordicEvents.Web.Security;
 
 namespace NordicEvents.Web.Services;
@@ -275,13 +276,18 @@ public class EventWriter(AppDb db)
         var (err, start, end, setup, ship, back) = await CheckAsync(f);
         if (err.Count > 0) return new(null, err);
 
-        // Stock bookings follow the event's dates. Until the materials check is in this version, dates can't move
-        // on an event that has catalogue items booked - change them in the Node app, which checks for clashes.
+        // Stock bookings follow the event's dates: moving them is refused when it leaves another event short (MaterialBookings)
         var datesMove = start != e.StartDate || end != e.EndDate || ship != e.ShipBy || back != e.ReturnBy;
-        if (datesMove && await db.Kit.AnyAsync(k => k.EventId == e.Id && k.CatalogueItemId != null))
-            return new(null, new() { ["StartDate"] = "This event has catalogue materials booked. Moving its dates needs the stock check, which isn't in this version yet - change the dates in the current app." });
+        var booked = datesMove ? await db.Kit.Where(k => k.EventId == e.Id && k.CatalogueItemId != null).Select(k => k.CatalogueItemId).Distinct().ToListAsync() : [];
 
         await using var tx = await db.Database.BeginTransactionAsync();
+        try { await MaterialBookings.ProtectAsync(db, me, booked, e.Id, false, Save); }
+        catch (UserError ex) { return new(null, new() { ["StartDate"] = ex.Message }); }
+        await tx.CommitAsync();
+        return new(e, []);
+
+        async Task Save()
+        {
         var (venueId, city, country) = await VenueAsync(f);
         var changed = new List<string>();
         void Set<T>(string label, T before, T after, Action<T> apply)
@@ -335,8 +341,7 @@ public class EventWriter(AppDb db)
                 await db.SaveChangesAsync();
             }
         }
-        await tx.CommitAsync();
-        return new(e, []);
+        }
     }
 
     // ── Status ──
@@ -346,17 +351,25 @@ public class EventWriter(AppDb db)
         if (e is null) return "Event not found";
         if (e.Status == to) return null;
         var from = e.Status;
-        // Bringing a cancelled or closed event back books its materials again: that needs the stock check (not in this version yet)
-        if (from is EventStatus.Cancelled or EventStatus.Closed && to is not (EventStatus.Cancelled or EventStatus.Closed)
-            && await db.Kit.AnyAsync(k => k.EventId == e.Id && k.CatalogueItemId != null))
-            return "This event has catalogue materials. Reopening it needs the stock check, which isn't in this version yet - change the status in the current app.";
+        // A cancelled or closed event releases its planned materials; reopening it books them again (stock check)
+        var booked = await db.Kit.Where(k => k.EventId == e.Id && k.CatalogueItemId != null).Select(k => k.CatalogueItemId).Distinct().ToListAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
-        // Conditional: two people changing it at once → one change, one activity row
-        var n = await db.Events.Where(x => x.Id == eventId && x.Status == from).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, to).SetProperty(x => x.UpdatedAt, DateTime.UtcNow));
-        if (n == 0) return null; // someone else changed it first
-        Log(me, e.Id, "status", "Event", e.Id, $"Status changed: {Fmt.Label(from)} → {Fmt.Label(to)}");
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
+        var n = 0;
+        try
+        {
+            await MaterialBookings.ProtectAsync(db, me, booked, e.Id, false, async () =>
+            {
+                // Conditional: two people changing it at once → one change, one activity row
+                n = await db.Events.Where(x => x.Id == eventId && x.Status == from).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, to).SetProperty(x => x.UpdatedAt, DateTime.UtcNow));
+                if (n > 0)
+                {
+                    Log(me, e.Id, "status", "Event", e.Id, $"Status changed: {Fmt.Label(from)} → {Fmt.Label(to)}");
+                    await db.SaveChangesAsync();
+                }
+            });
+        }
+        catch (UserError ex) { return ex.Message; }
+        if (n > 0) await tx.CommitAsync();
         return null;
     }
 }

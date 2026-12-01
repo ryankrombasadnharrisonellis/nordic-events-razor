@@ -87,7 +87,7 @@
                             break;
                         default:
                             <label class="field-label" for="@id">@f.Label@if (f.Required) { <span class="req" aria-hidden="true"> *</span> }</label>
-                            @if (f.Type is FieldType.Enum or FieldType.Ref or FieldType.Currency && (f.Options is not null || f.EnumType is not null))
+                            @if (f.Options is not null || f.EnumType is not null)
                             {
                                 var cur = One(f.Name) ?? "";
                                 var choices = f.Choices().ToList();

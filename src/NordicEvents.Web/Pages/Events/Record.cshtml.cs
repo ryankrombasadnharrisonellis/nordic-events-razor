@@ -40,7 +40,11 @@ public class RecordModel(AppDb db, RecordService records) : AppPage(db)
     {
         if (RecordService.Find(KindKey) is not { } kind) return NotFound();
         Kind = kind;
-        var e = await Db.Events.AsNoTracking().Include(x => x.Brands).ThenInclude(b => b.Brand).FirstOrDefaultAsync(x => x.Id == Id || x.Slug == Id);
+        // The event with what the forms pick from (people, hotels, sessions, delegates, stands, stock, offers, materials)
+        var e = await Db.Events.AsNoTracking().AsSplitQuery().Include(x => x.Brands).ThenInclude(b => b.Brand)
+            .Include(x => x.Staff).Include(x => x.Hotels).Include(x => x.Sessions).Include(x => x.Attendees).Include(x => x.Exhibitors)
+            .Include(x => x.StockLines).Include(x => x.Offers).Include(x => x.Kit)
+            .FirstOrDefaultAsync(x => x.Id == Id || x.Slug == Id);
         if (e is null) return NotFound();
         Event = e;
         Id = e.Id;
@@ -54,7 +58,11 @@ public class RecordModel(AppDb db, RecordService records) : AppPage(db)
             if (row is null) return NotFound();
         }
         if (!RecordService.CanOpen(kind, Me, rights, row)) return StatusCode(StatusCodes.Status403Forbidden);
-        Ctx = new RecordCtx { Event = e, Me = Me, Rights = rights, Lookups = await records.LookupsAsync(), Row = row, Rule = RecordService.RuleFor(kind, Me, rights) };
+        Ctx = new RecordCtx
+        {
+            Event = e, Me = Me, Rights = rights, Lookups = await records.LookupsAsync(), Row = row, Rule = RecordService.RuleFor(kind, Me, rights),
+            CanOverrideClash = kind.Guard is not null && await NordicEvents.Web.Services.MaterialBookings.CanOverrideAsync(Db, Me),
+        };
         Fields = kind.Fields(Ctx).Where(f => !f.IsInput || RecordService.Shown(f, Ctx)).ToList();
         EditableNames = RecordService.Editable(kind, Ctx).Select(f => f.Name).ToHashSet();
         CanDelete = row is not null && RecordService.MayDelete(kind, Me, rights, row);
@@ -66,14 +74,20 @@ public class RecordModel(AppDb db, RecordService records) : AppPage(db)
         var defaults = Ctx.Row is null ? Kind.Defaults?.Invoke(Ctx) ?? [] : [];
         foreach (var f in Fields.Where(f => f.IsInput))
         {
-            object? v = Ctx.Row is null ? defaults.GetValueOrDefault(f.Name) : RecordService.Get(Ctx.Row, f);
-            if (Ctx.Row is EventTask t && f.Name == "ownerIds") v = t.Owners.Select(o => o.UserId).ToList();
+            object? v = Ctx.Row is null ? defaults.GetValueOrDefault(f.Name) : f.Local ? Kind.LocalValue?.Invoke(Ctx.Row, f.Name) : RecordService.Get(Ctx.Row, f);
             Values[f.Name] = RecordService.FormValue(f, v, Event);
         }
+        // A link can start the form with some values filled in: ?d.phase=ON_SITE
+        foreach (var (key, value) in Request.Query.Where(q => q.Key.StartsWith("d.")))
+            if (Fields.Any(f => f.Name == key[2..] && EditableNames.Contains(f.Name))) Values[key[2..]] = value.Select(x => x ?? "").ToArray();
     }
 
     public async Task<IActionResult> OnGetAsync()
     {
+        // A picker on a tab chose the row: /records/{kind}?row={id} → /records/{kind}/{id}
+        if (string.IsNullOrEmpty(RowId) && Request.Query["row"].FirstOrDefault() is { Length: > 0 } row)
+            return Redirect($"/events/{Uri.EscapeDataString(Id)}/records/{Uri.EscapeDataString(KindKey)}/{Uri.EscapeDataString(row)}" +
+                QueryString.Create(Request.Query.Where(q => q.Key != "row")).ToUriComponent());
         if (await LoadAsync() is { } stop) return stop;
         FillFromRow();
         return Page();

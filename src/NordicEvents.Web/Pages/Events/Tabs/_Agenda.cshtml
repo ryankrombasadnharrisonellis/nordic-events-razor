@@ -1,0 +1,92 @@
+@model NordicEvents.Web.Pages.Events.DetailModel
+@using NordicEvents.Web.Records
+@*
+  Agenda & speakers: the run of show by day (event's own time zone), with "slides received?" and "recorded?" on every
+  session, and the speakers with contract, bio, slides, fee and bookings (the Node app's plan/Agenda.jsx).
+*@
+@{
+    var e = Model.Event;
+    var tz = e.Timezone;
+    SessionType[] talks = [SessionType.Keynote, SessionType.Talk, SessionType.Panel, SessionType.Workshop, SessionType.Demo];
+    var ids = (Model.Ids ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+    bool Show(Session s) => Model.Only switch
+    {
+        "clash" => ids.Contains(s.Id),
+        "slides" => talks.Contains(s.Type) && !s.SlidesReceived,
+        "speaker" => talks.Contains(s.Type) && s.Speakers.Count == 0,
+        _ => true,
+    };
+    var byDay = e.Sessions.OrderBy(s => s.StartsAt).GroupBy(s => Tz.DayKey(s.StartsAt, tz)).OrderBy(g => g.Key).ToList();
+    var sessions = e.Sessions.Where(s => talks.Contains(s.Type)).ToList();
+    var speakers = e.Staff.Where(p => p.SpeakerId is not null || p.Group == PersonGroup.Speaker).OrderBy(p => p.Status == AttendanceStatus.Declined).ThenBy(p => p.Name).ToList();
+    var onlyLabel = Model.Only switch { "clash" => "Clashing sessions", "slides" => "Sessions without slides", "speaker" => "Sessions without a speaker", _ => null };
+}
+<div class="grid-2 wide-left">
+    <section class="card">
+        <div class="card-head"><h3>Run of show @if (e.AgendaLockedAt is not null) { <span class="badge green">Final · @Fmt.Date(Tz.Local(e.AgendaLockedAt.Value, tz), "d MMM HH:mm")</span> }</h3>
+            @if (Model.CanAdd("sessions")) { <a class="btn small" href="@Model.AddLink("sessions")">+ Add session</a> }
+        </div>
+        <p class="muted small">Times in @Tz.City(tz) time · @sessions.Count sessions · @sessions.Count(s => s.SlidesReceived) with slides · @sessions.Count(s => s.Recorded) recorded
+            @if (onlyLabel is not null) { <text> · </text><a class="filter-chip" href="?tab=agenda">@onlyLabel ✕</a> }</p>
+        @if (e.Sessions.Count == 0) { <p class="muted">No sessions yet.</p> }
+        @{ var dayNo = 0; }
+        @foreach (var day in byDay)
+        {
+            dayNo++;
+            var list = day.Where(Show).ToList();
+            if (list.Count == 0) { continue; }
+            <div class="agenda-day">
+                <h4>@NordicEvents.Web.Planning.PlanCalculator.DayName(day.Key, "dddd d MMMM") · Day @dayNo</h4>
+                @foreach (var s in list)
+                {
+                    var isTalk = talks.Contains(s.Type);
+                    var evening = s.TimeLabel == "Evening" || Tz.Local(s.StartsAt, tz).Hour >= 17;
+                    <div id="s-@s.Id" class="agenda-item type-@Fmt.Code(s.Type).ToLowerInvariant()@(isTalk && !s.SlidesReceived ? " no-slides" : "")@(evening && !isTalk ? " evening" : "")@(!isTalk && !evening ? " muted-row" : "")">
+                        <div class="agenda-time">@(s.TimeLabel ?? Tz.Time(s.StartsAt, tz))<br /><span class="muted">@(s.TimeLabel is null ? Tz.Time(s.EndsAt, tz) : "")</span></div>
+                        <div class="grow">
+                            @if (Model.CanOpen("sessions", s)) { <a class="strong" href="@Model.EditLink("sessions", s.Id)">@s.Title</a> } else { <div class="strong">@s.Title</div> }
+                            <div class="muted small">@string.Join(" · ", new[] { Fmt.Label(s.Type), s.Room }.Where(x => !string.IsNullOrEmpty(x)))</div>
+                            @if (isTalk) { <div class="small">@if (s.Speakers.Count > 0) { @string.Join(", ", s.Speakers.Select(x => x.Speaker?.Name)) } else { <span class="text-amber">Speaker TBC</span> }</div> }
+                            @if (s.Notes is not null) { <div class="task-note">@s.Notes</div> }
+                        </div>
+                        @if (isTalk)
+                        {
+                            <span class="row gap small">
+                                <span title="Slides received">Slides <partial name="~/Pages/Events/Tabs/_YesNo.cshtml" model='Model.Yn("sessions", s, s.Id, "slidesReceived", s.SlidesReceived ? "YES" : "NO", isBool: true)' /></span>
+                                <span title="Recorded">Rec. <partial name="~/Pages/Events/Tabs/_YesNo.cshtml" model='Model.Yn("sessions", s, s.Id, "recorded", s.Recorded ? "YES" : "NO", isBool: true)' /></span>
+                            </span>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </section>
+    <section class="card">
+        <div class="card-head"><h3>Speakers · @speakers.Count(p => p.Status != AttendanceStatus.Declined)</h3>
+            @if (Model.CanAdd("staff") && RecordService.RuleFor(Kinds.Staff, Model.Me, Model.Rights) == Rule.All) { <a class="btn-ghost small" href="@Model.AddLink("staff", "d.personType=speaker&d.group=SPEAKER")">+ Add speaker</a> }
+        </div>
+        @if (speakers.Count == 0) { <p class="muted">No speakers yet.</p> }
+        <ul class="list">
+            @foreach (var p in speakers)
+            {
+                var mine = e.Sessions.Where(s => s.Speakers.Any(x => x.SpeakerId == p.SpeakerId)).ToList();
+                string Check(bool ok, string text) => (ok ? "✓ " : "○ ") + text;
+                <li class="col@(p.Status == AttendanceStatus.Declined ? " muted" : "")" id="p-@p.Id">
+                    <div class="row between">
+                        @if (Model.CanOpen("staff", p)) { <a class="strong" href="@Model.EditLink("staff", p.Id)">@p.Name</a> } else { <span class="strong">@p.Name</span> }
+                        <span class="badge @Fmt.Tone(p.Status)">@Fmt.Label(p.Status)</span>
+                    </div>
+                    <div class="muted small">@string.Join(" · ", new[] { p.BadgeTitle, p.Speaker?.Organisation, p.BasedIn }.Where(x => !string.IsNullOrEmpty(x)))</div>
+                    <div class="row gap small wrap">
+                        <span class="@(p.ContractSigned ? "text-green" : "text-amber")">@Check(p.ContractSigned, "Contract")</span>
+                        <span class="@(p.BioReceived ? "text-green" : "text-amber")">@Check(p.BioReceived, "Bio")</span>
+                        <span class="@(mine.Count > 0 && mine.All(s => s.SlidesReceived) ? "text-green" : "text-amber")">@Check(mine.Count > 0 && mine.All(s => s.SlidesReceived), $"Slides {mine.Count(s => s.SlidesReceived)}/{mine.Count}")</span>
+                        @if (p.TravelMode is TravelMode.Flight or TravelMode.Train) { <span class="@(p.TravelBooked == YesNoTbc.Yes ? "text-green" : "text-amber")">@Check(p.TravelBooked == YesNoTbc.Yes, "Travel")</span> }
+                        @if (p.Stay == StayType.Hotel) { <span class="@(p.HotelBooked == YesNoTbc.Yes ? "text-green" : "text-amber")">@Check(p.HotelBooked == YesNoTbc.Yes, "Hotel")</span> }
+                        @if (Model.Rights.Money) { <span class="muted">@(p.Fee is > 0 ? Fmt.Money(p.Fee, e.Currency) : "No fee")</span> }
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+</div>

@@ -1,0 +1,304 @@
+@model NordicEvents.Web.Pages.Events.DetailModel
+@using NordicEvents.Web.Records
+@using NordicEvents.Web.Services
+@*
+  Event materials (the Node app's Kit tab): the materials list in sections, day boxes with dispatch and check-in,
+  supplements for sale at the event, and the boxes & shipments going there. Catalogue stock is booked by date:
+  rows another event also holds show who else has them.
+*@
+@{
+    var e = Model.Event;
+    var cur = e.Currency;
+    var view = Model.View ?? "list";
+    var views = new (string Key, string Title)[] { ("list", "Materials list"), ("clashes", "Booked by another event"), ("boxes", "Day boxes, dispatch & check-in"), ("stock", "Supplements at the event"), ("assets", "Boxes & shipments") };
+    string NameOf(EventKitItem k) => k.CatalogueItem?.Name ?? k.ItemName ?? "Item";
+    var canKit = Model.CanAdd("kit");
+    var stage = MaterialsService.StageOf(e.Kit);
+    var planning = stage is MaterialsService.Stage.Planning or MaterialsService.Stage.Empty;
+    var locations = Kinds.Locations(e.City);
+    var statuses = Enum.GetValues<KitStatus>().Select(s => new Opt(Fmt.Code(s), Fmt.Label(s))).ToList();
+}
+<nav class="seg sub-views" aria-label="Event materials views">
+    @foreach (var (key, title) in views)
+    {
+        <a href="?tab=kit&view=@key" class="@(view == key ? "active" : "")" aria-current="@(view == key ? "page" : null)">@title@if (key == "clashes" && Model.Clashes.Count > 0) { <text> </text><span class="muted">@Model.Clashes.Count</span> }</a>
+    }
+</nav>
+
+@if (view is "list" or "clashes")
+{
+    var show = Context.Request.Query["show"].FirstOrDefault() ?? (view == "clashes" ? "clashes" : "all");
+    var zone = Context.Request.Query["zone"].FirstOrDefault() ?? "";
+    var q = (Model.Q ?? "").Trim();
+    NordicEvents.Web.Planning.PlanCalculator.KitResult? Calc(EventKitItem k) => Model.Plan.Kit.GetValueOrDefault(k.Id);
+    var filters = new (string Key, string Title, Func<EventKitItem, bool> Test)[]
+    {
+        ("all", "Everything", _ => true),
+        ("order", "To print / order", k => Calc(k)?.ToOrder > 0 || k.Status == KitStatus.ToOrder),
+        ("ship", "Ship from the UK", k => k.CurrentlyAt == "UK"),
+        ("nowhere", "No location yet", k => k.CurrentlyAt is null && k.Status != KitStatus.NotNeeded),
+        ("clashes", "Booked by another event", k => Model.Clashes.ContainsKey(k.Id)),
+    };
+    var test = filters.FirstOrDefault(f => f.Key == show).Test ?? (_ => true);
+    var live = e.Kit.Where(k => k.Status != KitStatus.NotNeeded).ToList();
+    var rows = e.Kit.Where(k => zone.Length == 0 || k.PackingZone == zone)
+        .Where(k => q.Length == 0 || $"{NameOf(k)} {k.Group} {k.Notes} {k.CatalogueItem?.Sku}".Contains(q, StringComparison.OrdinalIgnoreCase))
+        .Where(test).ToList();
+    string SectionOf(EventKitItem k) => k.Group ?? "Other";
+    var order = Kinds.Sections.Concat(e.Kit.Select(SectionOf)).Distinct().ToList();
+    var sections = order.Select(s => (s, rows.Where(k => SectionOf(k) == s).OrderBy(k => k.SortOrder).ToList())).Where(x => x.Item2.Count > 0).ToList();
+    var number = e.Kit.OrderBy(k => order.IndexOf(SectionOf(k))).ThenBy(k => k.SortOrder).Select((k, i) => (k.Id, i + 1)).ToDictionary(x => x.Id, x => x.Item2);
+    var shortCount = live.Count(k => Model.Clashes.GetValueOrDefault(k.Id)?.Short == true);
+    string Link(string s) => $"?tab=kit&view=list&show={s}{(zone.Length > 0 ? "&zone=" + Uri.EscapeDataString(zone) : "")}";
+    <section class="card">
+        <div class="card-head"><h3>Event materials · @e.Kit.Count items</h3>
+            <span class="row gap wrap">
+                @if (canKit) { <a class="btn-ghost small" href="@Model.AddLink("kit")">+ Something to print or buy</a> }
+                @if (canKit && Model.CanChangeMaterials) { <a class="btn small" href="/events/@e.Id/catalogue">+ Add from catalogue</a> }
+            </span>
+        </div>
+        <p class="muted small">Plan the quantity, pick where each item is now and how many we have - the list shows what to print or order and what has to be shipped or brought. Costs go into the budget.</p>
+        <div class="glance">
+            @if (Model.Rights.Money) { <a class="glance-item" href="@Link("all")"><span class="stat-label">Total cost</span><span class="stat-value">@Fmt.Money(live.Sum(k => k.Cost ?? 0), cur)</span><span class="meaning">Incl. VAT, not counting "not needed"</span></a> }
+            <a class="glance-item @(live.Any(filters[2].Test) ? "" : "ok")" href="@Link("ship")"><span class="stat-label">To ship from the UK</span><span class="stat-value">@live.Count(filters[2].Test)</span><span class="meaning">Book a courier</span></a>
+            <a class="glance-item @(live.Any(filters[1].Test) ? "warn" : "ok")" href="@Link("order")"><span class="stat-label">To print / order</span><span class="stat-value">@live.Count(filters[1].Test)</span><span class="meaning">We have fewer than needed</span></a>
+            <a class="glance-item @(live.Any(filters[3].Test) ? "warn" : "ok")" href="@Link("nowhere")"><span class="stat-label">No location yet</span><span class="stat-value">@live.Count(filters[3].Test)</span><span class="meaning">Find out where these are</span></a>
+            <a class="glance-item @(shortCount > 0 ? "warn" : Model.Clashes.Count > 0 ? "" : "ok")" href="@Link("clashes")"><span class="stat-label">Booked by another event</span><span class="stat-value">@live.Count(filters[4].Test)</span><span class="meaning">@(shortCount > 0 ? $"{shortCount} short for these dates" : Model.Clashes.Count > 0 ? "Enough for everyone" : "No clashes")</span></a>
+        </div>
+        <form method="get" class="toolbar wrap" role="search">
+            <input type="hidden" name="tab" value="kit" /><input type="hidden" name="view" value="list" /><input type="hidden" name="show" value="@show" />
+            <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search items, sections or notes" aria-label="Search event materials" />
+            <select name="zone" aria-label="Packing zone"><option value="">All packing zones</option>@foreach (var z in Kinds.Zones) { <option selected="@(zone == z)">@z</option> }</select>
+            <button type="submit" class="btn-ghost small">Filter</button>
+        </form>
+        <nav class="chips" aria-label="Show">
+            @foreach (var f in filters) { <a class="chip@(show == f.Key ? " on" : "")" href="@Link(f.Key)">@f.Title <span class="muted">@e.Kit.Count(f.Test)</span></a> }
+        </nav>
+        @if (sections.Count == 0) { <p class="muted">@(e.Kit.Count > 0 ? "Nothing matches." : "No materials yet. Add from the catalogue, or add something to print or buy.")</p> }
+        else
+        {
+            <div class="table-wrap dense materials-sheet">
+                <table>
+                    <thead><tr><th>#</th><th>Item</th><th class="num">Last time</th><th class="num">Qty needed</th><th>Currently at</th><th class="num">Qty we have</th><th class="num calc">To print / order</th><th class="calc">Bring / ship</th><th>Packing zone</th><th>Status</th>@if (Model.Rights.Money) { <th class="num">Cost</th> }<th>Notes</th></tr></thead>
+                    @foreach (var (sec, list) in sections)
+                    {
+                        <tbody>
+                            <tr class="section-row"><th colspan="12"><span class="row gap"><span>@sec</span><span class="muted small">@list.Count item@(list.Count == 1 ? "" : "s")</span><span class="grow"></span>@if (canKit) { <a class="btn-ghost small" href="@Model.AddLink("kit", "d.group=" + Uri.EscapeDataString(sec))">+ Add to @sec</a> }</span></th></tr>
+                            @foreach (var k in list)
+                            {
+                                var c = Calc(k);
+                                var clash = Model.Clashes.GetValueOrDefault(k.Id);
+                                <tr id="k-@k.Id" class="@(k.Status == KitStatus.NotNeeded ? "row-off" : "")">
+                                    <td class="muted small">@number[k.Id]</td>
+                                    <td class="item-cell">@if (Model.CanOpen("kit", k)) { <a class="strong" href="@Model.EditLink("kit", k.Id)">@NameOf(k)</a> } else { <span class="strong">@NameOf(k)</span> }
+                                        <div class="muted small">@(k.CatalogueItem?.Sku ?? "Not in the catalogue")</div>
+                                        @if (clash is not null)
+                                        {
+                                            <div class="small @(clash.Short ? "text-red strong" : "text-amber")" title="@string.Join("\n", clash.Holders.Select(h => $"{h.Name}: {h.Qty}"))">@(clash.Owned == 0 ? "No stock count yet - also booked by" : clash.Short ? $"⚠ Only {clash.Free} of {clash.Owned} free - also booked by" : "Also booked by") @string.Join(", ", clash.Holders.Select(h => h.Name))</div>
+                                        }
+                                    </td>
+                                    <td class="num muted small">@k.PreviousQty</td>
+                                    <td class="num"><partial name="~/Pages/Events/Tabs/_SetCell.cshtml" model='Model.Cell("kit", k, k.Id, "quantity", k.Quantity.ToString(), $"Quantity needed: {NameOf(k)}", k.Quantity.ToString(), null, 1)' /></td>
+                                    <td><partial name="~/Pages/Events/Tabs/_SetCell.cshtml" model='Model.Cell("kit", k, k.Id, "currentlyAt", k.CurrentlyAt, $"Currently at: {NameOf(k)}", locations.FirstOrDefault(l => l.Value == k.CurrentlyAt)?.Label ?? "Not known", locations.Prepend(new Opt("", "Not known")).ToList())' /></td>
+                                    <td class="num"><partial name="~/Pages/Events/Tabs/_SetCell.cshtml" model='Model.Cell("kit", k, k.Id, "qtyHave", k.QtyHave?.ToString(), $"Quantity we have: {NameOf(k)}", k.QtyHave?.ToString() ?? "")' /></td>
+                                    <td class="num calc">@if (c?.ToOrder > 0) { <strong class="text-amber">@c.ToOrder</strong> } else if (c?.ToOrder == 0) { <text>0</text> }</td>
+                                    <td class="calc small">@c?.BringOrShip</td>
+                                    <td class="small">@(k.PackingZone ?? "-")</td>
+                                    <td><partial name="~/Pages/Events/Tabs/_SetCell.cshtml" model='Model.Cell("kit", k, k.Id, "status", Fmt.Code(k.Status), $"Status of {NameOf(k)}", Fmt.Label(k.Status), statuses)' /></td>
+                                    @if (Model.Rights.Money) { <td class="num small">@(k.Cost is > 0 ? Fmt.Money(k.Cost, cur) : "")</td> }
+                                    <td class="small notes-cell" title="@k.Notes">@k.Notes</td>
+                                </tr>
+                            }
+                        </tbody>
+                    }
+                </table>
+            </div>
+        }
+        <p class="muted small">Change Qty needed, Qty we have, where it is and the status straight in the list; click an item for everything else. Grey columns are worked out: to print / order = needed − have; bring / ship follows where the item is now.</p>
+    </section>
+}
+else if (view == "boxes")
+{
+    var days = Math.Max(Math.Min(7, (int)Math.Round((e.EndDate.Date - e.StartDate.Date).TotalDays) + 1), e.Kit.Select(k => int.TryParse(k.DayBox, out var d) ? d : 0).DefaultIfEmpty(0).Max());
+    var boxes = new List<(string Key, string Title)> { ("pre", "Before the event"), ("", "Whole event") };
+    boxes.AddRange(Enumerable.Range(1, days).Select(i => (i.ToString(), $"Day {i}")));
+    var used = e.Kit.Select(k => k.DayBox ?? "").ToHashSet();
+    var checkIn = Context.Request.Query["checkin"].FirstOrDefault() == "1" && stage == MaterialsService.Stage.Out;
+    var stages = new[] { (MaterialsService.Stage.Planning, "Plan the list"), (MaterialsService.Stage.Out, "Dispatched"), (MaterialsService.Stage.CheckedIn, "Checked in") };
+    var outRows = e.Kit.Where(k => MaterialBookings.Out.Contains(k.Status)).ToList();
+    <section class="card">
+        <div class="card-head"><h3>Materials by day box</h3>
+            <span class="row gap wrap">
+                @if (planning && canKit && Model.CanChangeMaterials) { <a class="btn small" href="/events/@e.Id/catalogue">+ Add from catalogue</a> }
+                @if (planning && canKit) { <a class="btn-ghost small" href="@Model.AddLink("kit")">+ Something to print or buy</a> }
+            </span>
+        </div>
+        <ol class="stages">
+            @foreach (var (st, label) in stages) { <li class="@(st == stage || (st == MaterialsService.Stage.Planning && stage == MaterialsService.Stage.Empty) ? "on" : "")">@label</li> }
+        </ol>
+        @foreach (var (key, title) in boxes.Where(b => planning || used.Contains(b.Key)))
+        {
+            var list = e.Kit.Where(k => (k.DayBox ?? "") == key).ToList();
+            if (list.Count == 0 && !planning) { continue; }
+            <h4>@title <span class="muted small">@list.Count line@(list.Count == 1 ? "" : "s")</span></h4>
+            @if (list.Count == 0) { <p class="muted small">Nothing in this box.</p> continue; }
+            <ul class="list">
+                @foreach (var k in list)
+                {
+                    <li id="kb-@k.Id"><span>@k.Quantity× @if (Model.CanOpen("kit", k)) { <a href="@Model.EditLink("kit", k.Id)">@NameOf(k)</a> } else { @NameOf(k) }</span>
+                        <span class="row gap"><span class="badge @Fmt.Tone(k.Status)">@Fmt.Label(k.Status)</span>
+                            @if (planning) { <partial name="~/Pages/Events/Tabs/_SetCell.cshtml" model='Model.Cell("kit", k, k.Id, "dayBox", k.DayBox ?? "", $"Day box of {NameOf(k)}", "", boxes.Select(b => new Opt(b.Key, b.Title)).ToList())' /> }
+                        </span></li>
+                }
+            </ul>
+        }
+        @if (Model.CanChangeMaterials && planning && e.Kit.Any(k => MaterialBookings.Planned.Contains(k.Status)))
+        {
+            <form method="post" asp-page-handler="Dispatch" class="form-bar">
+                <button type="submit" class="btn" data-confirm="Dispatch everything planned? Stock is taken out of the warehouse.">Dispatch everything planned</button>
+                <span class="muted small">Marks every planned line as shipped and takes the stock out of the warehouse.</span>
+            </form>
+        }
+        @if (Model.CanChangeMaterials && stage == MaterialsService.Stage.Out && !checkIn)
+        {
+            <p><a class="btn" href="?tab=kit&view=boxes&checkin=1">Check in after the event</a></p>
+        }
+    </section>
+    @if (checkIn)
+    {
+        <section class="card" id="checkin">
+            <div class="card-head"><h3>Check in</h3></div>
+            <p class="muted small">Count every box that went out: returned, damaged or missing. Printed and consumable items: how many came back unused.</p>
+            <form method="post" asp-page-handler="MaterialsCheckIn">
+                <div class="table-wrap dense">
+                    <table>
+                        <thead><tr><th>Item</th><th class="num">Sent</th><th class="num">Returned</th><th class="num">Damaged</th><th class="num">Missing</th><th class="num">Unused, back</th><th>Note</th></tr></thead>
+                        <tbody>
+                            @foreach (var k in outRows)
+                            {
+                                var stockLike = k.CatalogueItem is null || k.CatalogueItem.Kind == MaterialKind.Stock;
+                                <tr>
+                                    <td>@NameOf(k)</td>
+                                    <td class="num">@k.Quantity</td>
+                                    @if (stockLike)
+                                    {
+                                        <td class="num"><input type="number" min="0" name="returned_@k.Id" value="@k.Quantity" aria-label="Returned: @NameOf(k)" /></td>
+                                        <td class="num"><input type="number" min="0" name="damaged_@k.Id" value="0" aria-label="Damaged: @NameOf(k)" /></td>
+                                        <td class="num"><input type="number" min="0" name="missing_@k.Id" value="0" aria-label="Missing: @NameOf(k)" /></td>
+                                        <td></td>
+                                    }
+                                    else
+                                    {
+                                        <td></td><td></td><td></td>
+                                        <td class="num"><input type="number" min="0" max="@k.Quantity" name="leftover_@k.Id" value="0" aria-label="Unused, back: @NameOf(k)" /></td>
+                                    }
+                                    <td><input name="note_@k.Id" maxlength="500" aria-label="Note: @NameOf(k)" /></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="form-bar"><button type="submit" class="btn">Check in</button><a class="btn-ghost" href="?tab=kit&view=boxes">Cancel</a></div>
+            </form>
+        </section>
+    }
+}
+else if (view == "stock")
+{
+    var lines = e.StockLines;
+    var pcur = lines.FirstOrDefault()?.Product?.Currency ?? "EUR";
+    string M(double v) => Fmt.Money((decimal)v, pcur, 2);
+    NordicEvents.Web.Planning.PlanCalculator.StockResult? Calc(StockLine s) => Model.Plan.Stock.GetValueOrDefault(s.Id);
+    var pick = lines.Where(s => s.Source == StockSource.Warehouse && s.ShipFromWarehouse > 0).OrderBy(s => s.Bin).ToList();
+    double Value(IEnumerable<StockLine> list) => list.Sum(s => (Calc(s)?.TotalAtEvent ?? 0) * (Calc(s)?.EventPrice ?? 0));
+    var picklist = Context.Request.Query["pick"].FirstOrDefault() == "1";
+    if (picklist)
+    {
+        <section class="card">
+            <div class="card-head"><h3>Pick list · @pick.Count lines</h3><span class="row gap"><a class="btn-ghost small" href="?tab=kit&view=stock">← Back to stock</a><button type="button" class="btn small" data-print>Print</button></span></div>
+            <p class="muted small">@e.Name · ship from the warehouse, sorted by bin. Lines from the supplier aren't picked.</p>
+            <div class="table-wrap"><table>
+                <thead><tr><th>Bin</th><th>Code</th><th>Product</th><th>Size</th><th class="num">Pick</th><th>✓</th></tr></thead>
+                <tbody>@foreach (var s in pick) { <tr><td><code>@s.Bin</code></td><td><code>@s.Product?.Sku</code></td><td>@s.Product?.Name<div class="muted small">@s.Product?.Manufacturer</div></td><td>@s.Product?.Size</td><td class="num strong">@s.ShipFromWarehouse</td><td class="check-box">☐</td></tr> }</tbody>
+            </table></div>
+        </section>
+    }
+    else
+    {
+        <section class="card">
+            <div class="card-head"><h3>Stock for sale · @lines.Count lines</h3>
+                <span class="row gap wrap">
+                    @if (pick.Count > 0) { <a class="btn-ghost small" href="?tab=kit&view=stock&pick=1">Print pick list</a> }
+                    @if (Model.CanAdd("stock-lines")) { <a class="btn small" href="@Model.AddLink("stock-lines")">+ Add product</a> }
+                </span>
+            </div>
+            <p class="small">Event discount <strong>@Math.Round((e.StockDiscount ?? 0) * 100, 2)%</strong> · VAT on stock <strong>@Math.Round((e.StockVatRate ?? e.VatRate) * 100, 2)%</strong></p>
+            <div class="table-wrap dense">
+                <table>
+                    <thead><tr><th>Product</th><th>Bin</th><th class="num">In bin</th><th class="num">Back from last event</th><th class="num">Ship</th><th class="num calc">At event</th><th class="num">Price excl. VAT</th><th class="num calc">Incl. VAT</th><th class="num calc">Event price</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var src in new[] { StockSource.Warehouse, StockSource.Direct })
+                        {
+                            var list = lines.Where(s => s.Source == src).ToList();
+                            if (list.Count == 0) { continue; }
+                            <tr class="group-row"><td colspan="10">@(src == StockSource.Warehouse ? "From our warehouse" : "Direct from the supplier (not picked)")</td></tr>
+                            foreach (var maker in list.Select(s => s.Product?.Manufacturer ?? "Other").Distinct().Order())
+                            {
+                                var mine = list.Where(s => (s.Product?.Manufacturer ?? "Other") == maker).ToList();
+                                foreach (var s in mine)
+                                {
+                                    var c = Calc(s);
+                                    <tr id="sl-@s.Id" class="@(s.ToConfirm ? "row-hl" : "")">
+                                        <td>@if (Model.CanOpen("stock-lines", s)) { <a href="@Model.EditLink("stock-lines", s.Id)">@s.Product?.Name</a> } else { @s.Product?.Name }
+                                            <div class="muted small">@string.Join(" · ", new[] { maker, s.Product?.Size, s.Product?.Sku }.Where(x => !string.IsNullOrEmpty(x)))@(s.Note is null ? "" : $" · {s.Note}")</div></td>
+                                        <td><code>@(s.Bin ?? "-")</code></td>
+                                        <td class="num">@s.InBin</td>
+                                        <td class="num">@(src == StockSource.Warehouse ? s.FromPreviousEvent.ToString() : "")</td>
+                                        <td class="num">@(src == StockSource.Warehouse ? s.ShipFromWarehouse : s.DirectQty)</td>
+                                        <td class="num calc strong">@c?.TotalAtEvent</td>
+                                        <td class="num">@M(c?.PriceExVat ?? 0)</td>
+                                        <td class="num calc">@M(c?.PriceInclVat ?? 0)</td>
+                                        <td class="num calc strong">@M(c?.EventPrice ?? 0)</td>
+                                        <td>@if (s.ToConfirm) { <span class="badge amber">To confirm</span> } else { <span class="badge green">Confirmed</span> }</td>
+                                    </tr>
+                                }
+                                <tr class="sum-row"><td colspan="5">@maker</td><td class="num">@mine.Sum(s => Calc(s)?.TotalAtEvent ?? 0)</td><td colspan="2"></td><td class="num">@M(Value(mine))</td><td></td></tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (lines.Count == 0) { <p class="muted">No stock for sale yet.</p> }
+            <p class="small"><strong>@lines.Sum(s => Calc(s)?.TotalAtEvent ?? 0)</strong> units at the event, worth <strong>@M(Value(lines))</strong> at the event price · <strong>@pick.Count</strong> lines to pick from the warehouse · <strong class="@(lines.Any(s => s.ToConfirm) ? "text-amber" : "")">@lines.Count(s => s.ToConfirm)</strong> lines still to confirm</p>
+        </section>
+    }
+}
+else
+{
+    var stepLabel = new Dictionary<ShipmentStatus, (string Tone, string Text)> { [ShipmentStatus.Draft] = ("amber", "Waybill to do"), [ShipmentStatus.Ready] = ("blue", "Ready for collection"), [ShipmentStatus.InTransit] = ("blue", "On the way"), [ShipmentStatus.Delivered] = ("green", "Arrived") };
+    <section class="card">
+        <div class="card-head"><h3>Boxes & assets for this event</h3><span class="muted small">World tracker and shipping: coming next</span></div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Tag</th><th>Item</th><th>Where now</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var a in Model.Assets) { <tr><td><code>@a.AssetTag</code></td><td>@a.CatalogueItem?.Name</td><td>@a.LocationName</td><td><span class="badge @Fmt.Tone(a.Status)">@Fmt.Label(a.Status)</span></td></tr> }
+                    @if (Model.Assets.Count == 0) { <tr><td colspan="4" class="muted center">No boxes assigned yet</td></tr> }
+                </tbody>
+            </table>
+        </div>
+        <h4>Shipments</h4>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Waybill</th><th>Route</th><th>Boxes</th><th>Courier</th><th>Due</th><th>Step</th></tr></thead>
+                <tbody>
+                    @foreach (var s in Model.Shipments)
+                    {
+                        <tr><td class="strong">@s.Number</td><td>@s.FromName → @s.ToName</td><td class="small">@string.Join(", ", s.Parcels.Select(p => p.Asset?.AssetTag))</td><td>@(s.Carrier ?? "-") @s.TrackingNumber</td><td>@Fmt.Date(s.DeliveredAt ?? s.DeliverBy)</td><td><span class="badge @stepLabel[s.Status].Tone">@stepLabel[s.Status].Text</span></td></tr>
+                    }
+                    @if (Model.Shipments.Count == 0) { <tr><td colspan="6" class="muted center">No shipments yet</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

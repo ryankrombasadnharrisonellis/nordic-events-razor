@@ -22,3 +22,9 @@ public enum BudgetCategory { Venue, StandSpace, Travel, Accommodation, Catering,
 public enum SpendStatus { Estimate, Quoted, Approved, Ordered, Invoiced, Paid, InHouse }
 public enum KitStatus { ToOrder, NotNeeded, Requested, Reserved, Packed, Shipped, AtVenue, Returning, Returned, Consumed, Missing }
 public enum StockSource { Warehouse, Direct }
+public enum MealType { Breakfast, CoffeeBreak, Lunch, Dinner, DrinksReception, StaffMeal, Snacks }
+public enum OrderStatus { Draft, PaymentLinkSent, Paid, SyncedToVms, FailedSync, Cancelled, Refunded }
+public enum LeadStatus { New, Contacted, MeetingBooked, FirstOrder, NotInterested }
+public enum ShipmentStatus { Draft, Ready, InTransit, Delivered }
+public enum MaterialKind { Stock, Consumable, Print, Design, Digital }
+public enum StockMovementType { Dispatch, Return, Leftover, Damaged, Missing, Moved, Adjust }

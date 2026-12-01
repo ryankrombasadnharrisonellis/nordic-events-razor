@@ -1,0 +1,25 @@
+@model NordicEvents.Web.Pages.Events.SetCell
+@if (Model.Editable)
+{
+    <form method="post" asp-page-handler="Set" class="inline-select">
+        <input type="hidden" name="kind" value="@Model.Kind" />
+        <input type="hidden" name="rowId" value="@Model.RowId" />
+        <input type="hidden" name="field" value="@Model.Field" />
+        <input type="hidden" name="back" value="@Model.Back" />
+        @if (Model.Options is not null)
+        {
+            <select name="value" aria-label="@Model.Label" data-autosubmit>
+                @foreach (var o in Model.Options) { <option value="@o.Value" selected="@(o.Value == (Model.Value ?? ""))">@o.Label</option> }
+            </select>
+        }
+        else
+        {
+            <input type="number" name="value" value="@Model.Value" min="@Model.Min" aria-label="@Model.Label" data-autosubmit />
+        }
+        <noscript><button type="submit" class="btn-ghost small">Save</button></noscript>
+    </form>
+}
+else
+{
+    <span>@Model.Display</span>
+}
