@@ -70,7 +70,10 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         if (Tab == "kit")
         {
             Assets = await Db.Assets.AsNoTracking().Include(a => a.CatalogueItem).Where(a => a.EventId == Event.Id).OrderBy(a => a.AssetTag).ToListAsync();
-            Shipments = await Db.Shipments.AsNoTracking().Include(s => s.Parcels).ThenInclude(p => p.Asset).Where(s => s.EventId == Event.Id).OrderBy(s => s.Number).ToListAsync();
+            var rights = await Access.MapAsync(Db, Me);
+            Shipments = (await Db.Shipments.AsNoTracking().Include(s => s.Parcels).ThenInclude(p => p.Asset)
+                .Where(s => s.EventId == Event.Id).OrderBy(s => s.Number).ToListAsync())
+                .Where(s => s.Parcels.All(p => MaterialsService.CanSeeEvent(p.Asset?.EventId, rights))).ToList();
         }
         if (Tab is "staff" or "agenda" && Rights.Sees("staff"))
         {

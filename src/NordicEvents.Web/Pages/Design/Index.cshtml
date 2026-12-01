@@ -1,0 +1,54 @@
+@page "/design"
+@model NordicEvents.Web.Pages.Design.IndexModel
+@using NordicEvents.Web.Services
+@{
+    ViewData["Title"] = "Design requests";
+    ViewData["Subtitle"] = "Track event artwork, print requests and ideas for new materials.";
+}
+@section HeroActions {
+    @if (Model.CanCreate) { <a class="btn" href="/design/new?eventId=@Model.EventId&itemId=@Model.ItemId">New request</a> }
+}
+<form method="get" class="toolbar wrap" role="search">
+    <input type="hidden" name="itemId" value="@Model.ItemId" />
+    <input type="search" class="grow" name="q" value="@Model.Q" aria-label="Search design requests" placeholder="Request, designer, market or event" />
+    <select asp-for="EventId" aria-label="Event"><option value="">All events</option>@foreach (var e in Model.Events) { <option value="@e.Id">@e.Name</option> }</select>
+    <label><input type="checkbox" name="IncludeClosed" value="true" checked="@Model.IncludeClosed" /> Show not needed</label>
+    <button class="btn-ghost" type="submit">Filter</button>
+    @if (Model.ItemId is not null) { <a href="/design">Clear item filter</a> }
+</form>
+<div class="design-board" role="region" aria-label="Design request board" tabindex="0">
+@foreach (var status in DesignRules.Statuses.Where(s => Model.IncludeClosed || s != DesignJobStatus.NotNow))
+{
+    var jobs = Model.Rows.Where(x => x.Job.Status == status).ToList();
+    <section class="kanban-col">
+        <h2 class="kanban-head">@DesignRules.StatusLabel(status) <span class="muted">@jobs.Count</span></h2>
+        @if (jobs.Count == 0) { <p class="muted small">No requests</p> }
+        @foreach (var row in jobs)
+        {
+            var j = row.Job;
+            <article class="design-card">
+                @if (row.PictureId is { } picture) { <img class="design-pic" src="/design/picture/@picture" alt="" loading="lazy" /> }
+                else if (j.CatalogueItem is { } item) { <partial name="/Pages/Catalogue/_Thumb.cshtml" model='(item, "sm")' /> }
+                <div class="grow">
+                    <a class="strong" href="/design/@j.Id">@j.Title</a>
+                    <div class="small muted">@j.Type</div>
+                    @if (j.Event is { } e) { <a class="small" href="/events/@e.Id?tab=kit">@e.Name</a> }
+                    @if (j.NeededBy is { } due)
+                    { <div class="small @(due < AppPage.TodayUtc && DesignRules.Open.Contains(status) ? "text-red" : "muted")">Needed by @Fmt.Date(due)</div> }
+                    @if (j.AssignedTo is not null) { <div class="small muted">@j.AssignedTo</div> }
+                    @if (Model.CanEdit(j))
+                    {
+                        <form method="post" asp-page-handler="Status" asp-route-q="@Model.Q" asp-route-eventId="@Model.EventId" asp-route-itemId="@Model.ItemId" asp-route-includeClosed="@Model.IncludeClosed">
+                            <input type="hidden" name="jobId" value="@j.Id" />
+                            <select class="status-mini" name="status" aria-label="Status of @j.Title" data-autosubmit>
+                                @foreach (var step in DesignRules.Statuses) { <option value="@step" selected="@(step == status)">@DesignRules.StatusLabel(step)</option> }
+                            </select>
+                            <noscript><button class="btn-ghost small" type="submit">Save status</button></noscript>
+                        </form>
+                    }
+                </div>
+            </article>
+        }
+    </section>
+}
+</div>

@@ -1,0 +1,63 @@
+@page "/reports/{eventId?}"
+@model NordicEvents.Web.Pages.Reports.IndexModel
+@using NordicEvents.Web.Pages.Reports
+@{
+    ViewData["Title"] ??= "Reports & ROI";
+    ViewData["Subtitle"] ??= "Compare attendance, follow-up, feedback and event return.";
+}
+@section HeroActions {
+    @if (Model.Scorecard is { } scorecard)
+    {
+        <a class="btn-ghost" href="/reports">All reports</a>
+        <a class="btn" href="/events/@scorecard.Event.Id">Open event</a>
+    }
+}
+@if (Model.Scorecard is { } card)
+{
+    <partial name="_Scorecard" model="card" />
+}
+else
+{
+    <form method="get" class="toolbar wrap" role="search">
+        <input type="search" class="grow" name="q" value="@Model.Q" aria-label="Search events" placeholder="Search events, cities or countries" />
+        <select asp-for="Period" aria-label="Event period"><option value="">Events with figures</option><option value="finished">Finished</option><option value="upcoming">Upcoming</option><option value="all">All events</option></select>
+        <select asp-for="Brand" aria-label="Brand"><option value="">All brands</option>@foreach (var b in Model.Brands) { <option value="@b.Id">@b.Name</option> }</select>
+        <select asp-for="Type" aria-label="Event type"><option value="">All types</option>@foreach (var t in Enum.GetValues<EventType>()) { <option value="@t">@Fmt.Label(t)</option> }</select>
+        <select asp-for="Sort" aria-label="Sort events"><option value="">Newest first</option><option value="attendance">Most check-ins</option><option value="leads">Most leads</option>@if (Model.CanSeeMoney) { <option value="roi">Highest ROI</option> }</select>
+        <button class="btn-ghost" type="submit">Filter</button>
+    </form>
+    @if (Model.Rows.Any(r => r.Financials is not null))
+    {
+        <div class="post-tiles">
+            @foreach (var currency in Model.Rows.Where(r => r.Financials is not null).GroupBy(r => r.Event.Currency).OrderBy(g => g.Key))
+            {
+                var total = new IndexModel.Money(currency.Sum(r => r.Financials!.Cost), currency.Sum(r => r.Financials!.Revenue));
+                <div class="post-tile"><b>@IndexModel.Cash(total.Result, currency.Key)</b><span>@currency.Key event result</span>
+                    <small>@IndexModel.Percent(total.Roi) ROI · @currency.Count() events</small></div>
+            }
+        </div>
+    }
+    <section class="card">
+        <div class="card-head"><h2>Event comparison</h2><span class="muted small">@Model.Rows.Count events</span></div>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Event</th><th>Date</th><th>Registered</th><th>Checked in</th><th>Leads</th><th>Lead conversion</th><th>Rating</th>
+                @if (Model.CanSeeMoney) { <th class="right">Cost</th><th class="right">Revenue</th><th class="right">Result</th><th class="right">ROI</th> }</tr></thead>
+            <tbody>
+            @foreach (var r in Model.Rows)
+            {
+                var e = r.Event;
+                <tr><td><a class="strong" href="/reports/@e.Id">@e.Name</a><div class="small muted">@EventView.LeadBrand(e)?.Name · @Fmt.Label(e.Status)</div></td>
+                    <td>@Fmt.Range(e.StartDate, e.EndDate)</td><td>@(r.Registered?.ToString() ?? "—")</td><td>@(r.CheckedIn?.ToString() ?? "—")</td>
+                    <td>@(r.Leads?.ToString() ?? "—")</td><td>@IndexModel.Percent(r.Leads is > 0 ? (double?)r.FirstOrders / r.Leads : null)</td><td>@(r.Rating?.ToString("0.0") ?? "—")</td>
+                    @if (Model.CanSeeMoney)
+                    {
+                        <td class="right">@IndexModel.Cash(r.Financials?.Cost, e.Currency)</td><td class="right">@IndexModel.Cash(r.Financials?.Revenue, e.Currency)</td>
+                        <td class="right strong">@IndexModel.Cash(r.Financials?.Result, e.Currency)</td><td class="right">@IndexModel.Percent(r.Financials?.Roi)</td>
+                    }
+                </tr>
+            }
+            @if (Model.Rows.Count == 0) { <tr><td colspan="@(Model.CanSeeMoney ? 11 : 7)" class="muted">No events match these filters.</td></tr> }
+            </tbody>
+        </table></div>
+    </section>
+}

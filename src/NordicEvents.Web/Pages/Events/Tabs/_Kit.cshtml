@@ -18,6 +18,7 @@
     var locations = Kinds.Locations(e.City);
     var statuses = Enum.GetValues<KitStatus>().Select(s => new Opt(Fmt.Code(s), Fmt.Label(s))).ToList();
 }
+<div class="toolbar"><a class="btn-ghost small" href="/design?eventId=@e.Id">Design requests for this event</a></div>
 <nav class="seg sub-views" aria-label="Event materials views">
     @foreach (var (key, title) in views)
     {
@@ -287,12 +288,13 @@ else
 {
     var stepLabel = new Dictionary<ShipmentStatus, (string Tone, string Text)> { [ShipmentStatus.Draft] = ("amber", "Waybill to do"), [ShipmentStatus.Ready] = ("blue", "Ready for collection"), [ShipmentStatus.InTransit] = ("blue", "On the way"), [ShipmentStatus.Delivered] = ("green", "Arrived") };
     <section class="card">
-        <div class="card-head"><h3>Boxes & assets for this event</h3><span class="muted small">World tracker and shipping: coming next</span></div>
+        <div class="card-head"><h3>Boxes & assets for this event</h3><div class="row gap wrap"><a class="btn-ghost small" href="/boxes?eventId=@e.Id">Box tracker</a><a class="btn-ghost small" href="/shipping?eventId=@e.Id">All shipments</a>
+        @if (NordicEvents.Web.Services.MaterialsService.MayChange(Model.Me, Model.Rights)) { <a class="btn small" href="/shipping/new?eventId=@e.Id">Send boxes</a> }</div></div>
         <div class="table-wrap">
             <table>
                 <thead><tr><th>Tag</th><th>Item</th><th>Where now</th><th>Status</th></tr></thead>
                 <tbody>
-                    @foreach (var a in Model.Assets) { <tr><td><code>@a.AssetTag</code></td><td>@a.CatalogueItem?.Name</td><td>@a.LocationName</td><td><span class="badge @Fmt.Tone(a.Status)">@Fmt.Label(a.Status)</span></td></tr> }
+                    @foreach (var a in Model.Assets) { <tr><td><a class="strong" href="/boxes?boxId=@a.Id#box-details">@a.AssetTag</a></td><td>@a.CatalogueItem?.Name</td><td>@a.LocationName</td><td><span class="badge @Fmt.Tone(a.Status)">@Fmt.Label(a.Status)</span></td></tr> }
                     @if (Model.Assets.Count == 0) { <tr><td colspan="4" class="muted center">No boxes assigned yet</td></tr> }
                 </tbody>
             </table>
@@ -304,7 +306,7 @@ else
                 <tbody>
                     @foreach (var s in Model.Shipments)
                     {
-                        <tr><td class="strong">@s.Number</td><td>@s.FromName → @s.ToName</td><td class="small">@string.Join(", ", s.Parcels.Select(p => p.Asset?.AssetTag))</td><td>@(s.Carrier ?? "-") @s.TrackingNumber</td><td>@Fmt.Date(s.DeliveredAt ?? s.DeliverBy)</td><td><span class="badge @stepLabel[s.Status].Tone">@stepLabel[s.Status].Text</span></td></tr>
+                        <tr><td><a class="strong" href="/shipping/@s.Id">@s.Number</a></td><td>@s.FromName → @s.ToName</td><td class="small">@string.Join(", ", s.Parcels.Select(p => p.Asset?.AssetTag))</td><td>@(s.Carrier ?? "-") @s.TrackingNumber</td><td>@Fmt.Date(s.DeliveredAt ?? s.DeliverBy)</td><td><span class="badge @stepLabel[s.Status].Tone">@stepLabel[s.Status].Text</span></td></tr>
                     }
                     @if (Model.Shipments.Count == 0) { <tr><td colspan="6" class="muted center">No shipments yet</td></tr> }
                 </tbody>

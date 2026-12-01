@@ -1,0 +1,180 @@
+@page "/shipping/{id}"
+@model NordicEvents.Web.Pages.Logistics.ShipmentModel
+@using NordicEvents.Web.Services
+@{
+    var s = Model.Shipment;
+    var lines = s.Parcels.OrderBy(p => p.Asset?.AssetTag).ToList();
+    var pending = lines.Where(p => p.Status != MovementStatus.Delivered).ToList();
+    var collection = new[] { s.FromCompany, s.FromAddress, s.FromPostcode, s.FromCity, s.FromCountry, s.FromContact, s.FromPhone, s.FromEmail };
+    var delivery = new[] { s.ToCompany, s.ToAddress, s.ToPostcode, s.ToCity, s.ToCountry, s.ToContact, s.ToPhone, s.ToEmail };
+    ViewData["Title"] = $"Shipment {s.Number}";
+    ViewData["Subtitle"] = $"{s.FromName} → {s.ToName}";
+}
+@section HeroActions {
+    <a href="/shipping" class="btn-ghost">All shipments</a>
+    @if (s.Status != ShipmentStatus.Draft) { <button type="button" class="btn" data-print>Print waybill & labels</button> }
+}
+<div asp-validation-summary="All" class="profile-validation no-print" role="alert"></div>
+<div class="toolbar no-print">
+    <span class="badge @Fmt.Tone(s.Status)">@BoxShipping.Step(s.Status)</span>
+    @if (s.Event is { } e) { <a href="/events/@e.Id?tab=kit&view=assets">@e.Name</a> }
+</div>
+@if (s.Status == ShipmentStatus.Draft && Model.CanEdit)
+{
+    <form method="post" class="waybill-form no-print">
+        <div class="grid-2">
+            <section class="card">
+                <h2>Sender</h2><p class="muted">@s.FromName</p>
+                <div class="form-grid">
+                    <label class="field"><span>Sender company</span><input asp-for="Form.FromCompany" /></label>
+                    <label class="field"><span>Sender address</span><textarea asp-for="Form.FromAddress" rows="2"></textarea></label>
+                    <label class="field"><span>Sender postcode</span><input asp-for="Form.FromPostcode" /></label>
+                    <label class="field"><span>Sender city</span><input asp-for="Form.FromCity" /></label>
+                    <label class="field"><span>Sender country</span><input asp-for="Form.FromCountry" /></label>
+                    <label class="field"><span>Sender contact</span><input asp-for="Form.FromContact" /></label>
+                    <label class="field"><span>Sender phone</span><input asp-for="Form.FromPhone" type="tel" /></label>
+                    <label class="field"><span>Sender email</span><input asp-for="Form.FromEmail" type="email" /></label>
+                </div>
+            </section>
+            <section class="card">
+                <h2>Receiver</h2><p class="muted">@s.ToName</p>
+                <div class="form-grid">
+                    <label class="field"><span>Receiver company</span><input asp-for="Form.ToCompany" /></label>
+                    <label class="field"><span>Receiver address</span><textarea asp-for="Form.ToAddress" rows="2"></textarea></label>
+                    <label class="field"><span>Receiver postcode</span><input asp-for="Form.ToPostcode" /></label>
+                    <label class="field"><span>Receiver city</span><input asp-for="Form.ToCity" /></label>
+                    <label class="field"><span>Receiver country</span><input asp-for="Form.ToCountry" /></label>
+                    <label class="field"><span>Receiver contact</span><input asp-for="Form.ToContact" /></label>
+                    <label class="field"><span>Receiver phone</span><input asp-for="Form.ToPhone" type="tel" /></label>
+                    <label class="field"><span>Receiver email</span><input asp-for="Form.ToEmail" type="email" /></label>
+                </div>
+            </section>
+        </div>
+        <section class="card">
+            <h2>Courier & customs</h2>
+            <div class="form-grid">
+                <label class="field"><span>Courier</span><input asp-for="Form.Carrier" /></label>
+                <label class="field"><span>Service</span><input asp-for="Form.Service" /></label>
+                <label class="field"><span>Collection date</span><input asp-for="Form.CollectionDate" type="date" /></label>
+                <label class="field"><span>Deliver by</span><input asp-for="Form.DeliverBy" type="date" /></label>
+                <label class="field"><span>Tracking number</span><input asp-for="Form.TrackingNumber" /></label>
+                <label class="field"><span>Reference</span><input asp-for="Form.Reference" /></label>
+                @if (Model.CanSeeCosts) { <label class="field"><span>Shipping cost (@s.Currency)</span><input asp-for="Form.Cost" type="number" step=".01" min="0" /></label> }
+                <label class="field"><span>Delivery instructions</span><textarea asp-for="Form.Instructions" rows="2"></textarea></label>
+                <label><input asp-for="Form.Customs" /> Customs details required</label>
+                <label class="field"><span>Reason for export</span><input asp-for="Form.CustomsReason" /></label>
+                <label class="field"><span>Customs description</span><textarea asp-for="Form.CustomsDescription" rows="2"></textarea></label>
+                @if (Model.CanSeeCosts) { <label class="field"><span>Customs value (@s.Currency)</span><input asp-for="Form.CustomsValue" type="number" step=".01" min="0" /></label> }
+            </div>
+        </section>
+        <section class="card">
+            <h2>Packed boxes</h2>
+            @foreach (var parcel in lines)
+            {
+                var fields = Model.Parcels.GetValueOrDefault(parcel.Id);
+                <div class="logistics-parcel">
+                    <h3><a href="/boxes?boxId=@parcel.AssetId#box-details">@parcel.Asset?.AssetTag</a></h3>
+                    <div class="form-grid">
+                        <label class="field"><span>Contents</span><input name="Parcels[@parcel.Id].Contents" value="@(fields is null ? parcel.Contents : fields.Contents)" /></label>
+                        <label class="field"><span>Packed weight (kg)</span><input name="Parcels[@parcel.Id].WeightKg" type="number" min=".01" step="any" value="@((fields is null ? parcel.WeightKg : fields.WeightKg)?.ToString(System.Globalization.CultureInfo.InvariantCulture))" /></label>
+                        <label class="field"><span>Dimensions</span><input name="Parcels[@parcel.Id].Dimensions" value="@(fields is null ? parcel.Dimensions : fields.Dimensions)" /></label>
+                    </div>
+                    @if (lines.Count > 1)
+                    {
+                        <button class="btn-ghost small" type="submit" form="shipment-remove-@parcel.Id">Remove @parcel.Asset?.AssetTag</button>
+                    }
+                </div>
+            }
+        </section>
+        <div class="waybill-actions">
+            <button type="submit" name="action" value="save" class="btn-ghost">Save draft</button>
+            <button type="submit" name="action" value="ready" class="btn">Make waybill</button>
+            <button type="submit" form="shipment-cancel" class="btn-ghost" data-confirm="Cancel this shipment? The boxes will stay at the collection point.">Cancel shipment</button>
+        </div>
+    </form>
+    @if (lines.Count > 1)
+    {
+        @foreach (var parcel in lines)
+        {
+            <form method="post" id="shipment-remove-@parcel.Id"><input type="hidden" name="action" value="remove" /><input type="hidden" name="parcelId" value="@parcel.Id" /></form>
+        }
+    }
+    <form method="post" id="shipment-cancel"><input type="hidden" name="action" value="cancel" /></form>
+}
+else
+{
+    @if (Model.CanEdit && s.Status == ShipmentStatus.Ready)
+    {
+        <form method="post" class="toolbar no-print">
+            <label class="field"><span>Tracking number</span><input asp-for="Form.TrackingNumber" /></label>
+            <button name="action" value="collect" class="btn" type="submit">Mark collected</button>
+            <button name="action" value="reopen" class="btn-ghost" type="submit">Reopen waybill</button>
+        </form>
+    }
+    @if (s.Status == ShipmentStatus.InTransit && pending.Count > 0)
+    {
+        <form method="post" asp-page-handler="Arrive" class="card no-print">
+            <h2>Confirm box arrivals</h2>
+            <div class="logistics-arrival">
+                @foreach (var p in pending)
+                {
+                    <label><input type="checkbox" name="assetIds" value="@p.AssetId" checked="@(pending.Count == 1)" /> @p.Asset?.AssetTag</label>
+                }
+                <label><input type="checkbox" name="damaged" value="true" /> Selected boxes arrived damaged</label>
+                <label class="field"><span>Arrival note</span><input name="note" maxlength="500" /></label>
+                <div><button class="btn" type="submit">Mark selected arrived</button></div>
+            </div>
+        </form>
+    }
+    @if (Model.CanEdit && s.Status is ShipmentStatus.InTransit or ShipmentStatus.Delivered)
+    {
+        <form method="post" class="toolbar no-print">
+            <label class="field"><span>Tracking number</span><input asp-for="Form.TrackingNumber" /></label>
+            @if (Model.CanSeeCosts) { <label class="field"><span>Shipping cost (@s.Currency)</span><input asp-for="Form.Cost" type="number" step=".01" min="0" /></label> }
+            <button type="submit" name="action" value="tracking" class="btn-ghost">Save tracking</button>
+        </form>
+    }
+    <article class="waybill">
+        <header class="waybill-head"><div><p class="waybill-kicker">Nordic Events waybill</p><h2>@s.Number</h2></div><img src="/brand/nordic-dnalife.png" alt="Nordic Laboratories and dnalife" /></header>
+        <div class="waybill-parties">
+            <section><h3>Collect from</h3><p class="strong">@s.FromName</p>@foreach (var line in collection.OfType<string>()) { <p class="waybill-pre">@line</p> }</section>
+            <section><h3>Deliver to</h3><p class="strong">@s.ToName</p>@foreach (var line in delivery.OfType<string>()) { <p class="waybill-pre">@line</p> }</section>
+        </div>
+        <dl class="waybill-service">
+            <div><dt>Courier</dt><dd>@s.Carrier @s.Service</dd></div><div><dt>Collection</dt><dd>@Fmt.Date(s.CollectionDate)</dd></div>
+            <div><dt>Deliver by</dt><dd>@Fmt.Date(s.DeliverBy)</dd></div><div><dt>Tracking</dt><dd>@s.TrackingNumber</dd></div>
+            @if (s.Reference is not null) { <div><dt>Reference</dt><dd>@s.Reference</dd></div> }
+            @if (s.Cost is not null && Model.CanSeeCosts) { <div class="no-print"><dt>Shipping cost</dt><dd>@Fmt.Money(s.Cost, s.Currency, 2)</dd></div> }
+        </dl>
+        @if (s.Instructions is not null) { <p class="waybill-note waybill-pre">@s.Instructions</p> }
+        @if (s.Customs)
+        {
+            <section class="waybill-customs"><h3>Customs information</h3><p>@s.CustomsReason</p><p>@s.CustomsDescription</p>
+                @if (Model.CanSeeCosts && s.CustomsValue.HasValue) { <p>Declared value @Fmt.Money(s.CustomsValue, s.Currency, 2)</p> }
+            </section>
+        }
+        <table class="waybill-table">
+            <thead><tr><th>Box</th><th>Contents</th><th>Dimensions</th><th>Weight</th><th class="no-print">Status</th></tr></thead>
+            <tbody>@foreach (var p in lines)
+            {
+                <tr><td><a href="/boxes?boxId=@p.AssetId#box-details">@p.Asset?.AssetTag</a></td><td>@p.Contents</td><td>@p.Dimensions</td><td>@(p.WeightKg is { } w ? $"{w:g} kg" : "—")</td><td class="no-print">@Fmt.Label(p.Status)</td></tr>
+            }</tbody>
+        </table>
+        @if (s.Status != ShipmentStatus.Draft)
+        {
+            <div class="waybill-sign"><div><span>Sender</span><span>Signature and date</span></div><div><span>Courier</span><span>Signature and date</span></div><div><span>Receiver</span><span>Signature and date</span></div></div>
+        }
+    </article>
+    @if (s.Status != ShipmentStatus.Draft)
+    {
+        @foreach (var (parcel, index) in lines.Select((p, i) => (p, i + 1)))
+        {
+            <section class="box-label">
+                <div class="box-label-top"><span>@s.Number</span><span>@index of @lines.Count · @parcel.Asset?.AssetTag</span></div>
+                <p class="box-label-to-head">Deliver to</p><p class="box-label-to">@s.ToName</p>
+                @foreach (var line in delivery.OfType<string>()) { <p>@line</p> }
+                <div class="box-label-foot"><span>From @s.FromName</span><span>@s.Carrier @s.TrackingNumber</span><span>@Fmt.Date(s.DeliverBy)</span></div>
+            </section>
+        }
+    }
+}

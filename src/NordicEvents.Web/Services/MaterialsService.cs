@@ -12,6 +12,12 @@ public class MaterialsService(AppDb db)
     // Who may: anyone but viewers, and on a custom grant only with Event materials: edit (records.js kit + requireArea)
     public static bool MayChange(CurrentUser me, EventRights r) => Access.CanEdit(me.Role) && (!r.Custom || r.Edits("kit"));
 
+    public static bool CanSeeEvent(string? eventId, Func<string, EventRights> rights) =>
+        eventId is null || rights(eventId).Sees("kit");
+
+    public static bool CanChangeEvent(string? eventId, CurrentUser user, Func<string, EventRights> rights) =>
+        eventId is null ? Access.CanEdit(user.Role) : MayChange(user, rights(eventId));
+
     public enum Stage { Empty, Planning, Out, CheckedIn }
     public static Stage StageOf(IReadOnlyCollection<EventKitItem> rows)
     {

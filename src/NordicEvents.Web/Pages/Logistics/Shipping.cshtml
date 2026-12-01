@@ -1,0 +1,44 @@
+@page "/shipping"
+@model NordicEvents.Web.Pages.Logistics.ShippingModel
+@using NordicEvents.Web.Services
+@{
+    ViewData["Title"] = "Shipping";
+    ViewData["Subtitle"] = "Make waybills, print box labels and follow shipments from collection to arrival.";
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/boxes">Box tracker</a>
+    @if (Model.CanSend) { <a class="btn" href="/shipping/new?eventId=@Model.EventId">Send boxes</a> }
+}
+<nav class="seg sub-tabs" aria-label="Shipment status">
+    <a class="@(!Model.Status.HasValue ? "active" : null)" asp-page="./Shipping" asp-route-q="@Model.Q" asp-route-eventId="@Model.EventId">All shipments</a>
+    @foreach (var status in Enum.GetValues<ShipmentStatus>())
+    {
+        <a class="@(Model.Status == status ? "active" : null)" asp-page="./Shipping" asp-route-status="@status" asp-route-q="@Model.Q" asp-route-eventId="@Model.EventId">@BoxShipping.Step(status) · @Model.Counts.GetValueOrDefault(status)</a>
+    }
+</nav>
+<form method="get" class="toolbar wrap" role="search">
+    <input class="grow" type="search" name="q" value="@Model.Q" placeholder="Waybill, box, place or tracking number" aria-label="Search shipments" />
+    <input type="hidden" name="status" value="@Model.Status" />
+    <label class="sr-only" for="shipment-event">Event</label>
+    <select asp-for="EventId" id="shipment-event"><option value="">All events</option>
+    @foreach (var e in Model.Events) { <option value="@e.Id">@e.Name</option> }
+    </select>
+    <button class="btn-ghost" type="submit">Filter</button>
+    <span class="muted small">@Model.Rows.Count shown</span>
+</form>
+<section class="card">
+    <div class="table-wrap"><table>
+        <thead><tr><th>Waybill</th><th>Route</th><th>Boxes</th><th>Courier</th><th>Deliver by</th><th>Status</th></tr></thead>
+        <tbody>
+        @foreach (var s in Model.Rows)
+        {
+            <tr>
+                <td><a class="strong" href="/shipping/@s.Id">@s.Number</a>@if (s.Event is { } e) { <div class="small muted">@e.Name</div> }</td>
+                <td>@s.FromName → @s.ToName</td><td>@s.Parcels.Count</td><td>@(s.Carrier ?? "—") @s.TrackingNumber</td>
+                <td>@Fmt.Date(s.DeliverBy)</td><td><span class="badge @Fmt.Tone(s.Status)">@BoxShipping.Step(s.Status)</span></td>
+            </tr>
+        }
+        @if (Model.Rows.Count == 0) { <tr><td colspan="6" class="muted">No shipments match these filters.</td></tr> }
+        </tbody>
+    </table></div>
+</section>

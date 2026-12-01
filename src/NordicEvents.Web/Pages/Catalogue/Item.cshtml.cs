@@ -4,6 +4,8 @@ using NordicEvents.Web.Data;
 using NordicEvents.Web.Lib;
 using NordicEvents.Web.Records;
 using NordicEvents.Web.Services;
+using NordicEvents.Web.Security;
+
 
 namespace NordicEvents.Web.Pages.Catalogue;
 
@@ -44,7 +46,9 @@ public class ItemModel(AppDb db, MaterialsService materials) : AppPage(db)
         Events = await (from k in Db.Kit join e in Db.Events on k.EventId equals e.Id where k.CatalogueItemId == Item.Id orderby e.StartDate descending select new OnEvent(k, e))
             .AsNoTracking().Take(12).ToListAsync();
         if (Item.DesignId is not null) Versions = await Db.CatalogueItems.AsNoTracking().Where(c => c.DesignId == Item.DesignId && c.Id != Item.Id).ToListAsync();
-        Jobs = await Db.DesignJobs.AsNoTracking().Where(j => j.CatalogueItemId == Item.Id).OrderByDescending(j => j.CreatedAt).ToListAsync();
+        var rights = await Access.MapAsync(Db, Me);
+        Jobs = (await Db.DesignJobs.AsNoTracking().Where(j => j.CatalogueItemId == Item.Id).OrderByDescending(j => j.CreatedAt).ToListAsync())
+            .Where(j => MaterialsService.CanSeeEvent(j.EventId, rights)).ToList();
         History = await Db.StockMovements.AsNoTracking().Include(m => m.Event).Include(m => m.User).Where(m => m.CatalogueItemId == Item.Id)
             .OrderByDescending(m => m.CreatedAt).Take(25).ToListAsync();
         return Page();

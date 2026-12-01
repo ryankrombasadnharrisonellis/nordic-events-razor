@@ -1,0 +1,73 @@
+@model NordicEvents.Web.Pages.Design.RequestModel
+@using NordicEvents.Web.Services
+@{ var j = Model.Job; }
+@if (Model.CanEdit)
+{
+    <section class="card">
+        <h2>Request details</h2>
+        <form method="post" enctype="multipart/form-data" class="form-grid">
+            <div asp-validation-summary="All" class="profile-validation wide" role="alert"></div>
+            <input asp-for="NewId" type="hidden" />
+            <input asp-for="Form.CatalogueItemId" type="hidden" />
+            <label class="field wide"><span>Short title</span><input asp-for="Form.Title" maxlength="160" required /></label>
+            <label class="field"><span>Request type</span><select asp-for="Form.Type">
+                @if (j is not null && !DesignRules.Types.Contains(j.Type)) { <option value="@j.Type">@j.Type</option> }
+                @foreach (var type in DesignRules.Types) { <option value="@type">@type</option> }
+            </select></label>
+            <label class="field"><span>Status</span><select asp-for="Form.Status">
+                @foreach (var status in DesignRules.Statuses) { <option value="@status">@DesignRules.StatusLabel(status)</option> }
+            </select></label>
+            <label class="field"><span>Event</span><select asp-for="Form.EventId"><option value="">No event</option>
+                @foreach (var e in Model.Events) { <option value="@e.Id">@e.Name</option> }
+            </select></label>
+            <label class="field"><span>Needed by</span><input asp-for="Form.NeededBy" type="date" /></label>
+            <label class="field"><span>Markets or languages</span><input asp-for="Form.Markets" maxlength="200" /></label>
+            <label class="field"><span>Copies to print</span><input asp-for="Form.Copies" type="number" min="1" max="100000" /></label>
+            <label class="field"><span>Designer</span><input asp-for="Form.AssignedTo" maxlength="160" /></label>
+            <label class="field wide"><span>Details</span><textarea asp-for="Form.Notes" maxlength="5000" rows="5"></textarea></label>
+            <label class="field wide"><span>Reference pictures</span><input asp-for="Pictures" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple />
+                <small class="muted">Up to eight pictures per request, each under 8 MB.</small>
+            </label>
+            <div class="wide"><button class="btn" type="submit">Save request</button></div>
+        </form>
+    </section>
+}
+else if (j is not null)
+{
+    <section class="card">
+        <h2>Request details</h2>
+        <dl class="facts"><dt>Status</dt><dd>@DesignRules.StatusLabel(j.Status)</dd><dt>Request type</dt><dd>@j.Type</dd><dt>Needed by</dt><dd>@Fmt.Date(j.NeededBy)</dd>
+            <dt>Markets or languages</dt><dd>@j.Markets</dd><dt>Copies</dt><dd>@j.Copies</dd><dt>Designer</dt><dd>@j.AssignedTo</dd>
+        </dl>
+        @if (j.Notes is not null) { <p class="pre-line">@j.Notes</p> }
+    </section>
+}
+@if (Model.Attachments.Count > 0)
+{
+    <section class="card">
+        <h2>Reference pictures</h2>
+        <div class="design-picture-grid">
+            @foreach (var picture in Model.Attachments)
+            {
+                <article>
+                    <a href="/design/picture/@picture.Id"><img src="/design/picture/@picture.Id" alt="@picture.Name" loading="lazy" /></a>
+                    <p class="small">@picture.Name</p>
+                    <div class="row gap wrap">
+                        <a class="btn-ghost small" href="/design/picture/@picture.Id?download=true">Download</a>
+                        @if (Model.CanEdit)
+                        {
+                            <form method="post">
+                                <input type="hidden" name="pictureId" value="@picture.Id" />
+                                <button class="btn-ghost small" name="action" value="picture" type="submit" data-confirm="Remove this picture?">Remove</button>
+                            </form>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+    </section>
+}
+@if (j is not null && Model.CanEdit)
+{
+    <form method="post" class="delete-bar"><button class="btn-ghost" name="action" value="delete" type="submit" data-confirm="Delete this design request and its pictures?">Delete request</button></form>
+}

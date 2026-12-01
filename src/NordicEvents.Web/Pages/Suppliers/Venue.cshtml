@@ -40,7 +40,7 @@
                         <li>
                             <div><a class="strong" href="/events/@e.Id">@e.Name</a>
                                 <div class="muted small">@Fmt.Date(e.StartDate) · @registered registered@(e.ExpectedAttendees is not null ? $" of {e.ExpectedAttendees} expected" : "")@(e.VenueRooms is not null ? $" · {e.VenueRooms}" : "")</div></div>
-                            <span class="row gap"><a class="small" href="/events/@e.Id?tab=post">Post-event</a><span class="badge @Fmt.Tone(e.Status)">@Fmt.Label(e.Status)</span></span>
+                            <span class="row gap"><a class="small" href="/reports/@e.Id">Scorecard</a><span class="badge @Fmt.Tone(e.Status)">@Fmt.Label(e.Status)</span></span>
                         </li>
                     }
                 </ul>

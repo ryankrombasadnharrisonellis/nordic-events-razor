@@ -1,0 +1,51 @@
+@page "/shipping/new"
+@model NordicEvents.Web.Pages.Logistics.SendBoxesModel
+@{
+    ViewData["Title"] = "Send boxes";
+    ViewData["Subtitle"] = "Choose what is going and where. Add the collection and courier details on the waybill.";
+}
+@section HeroActions { <a href="/shipping" class="btn-ghost">All shipments</a> }
+<form method="post" class="waybill-form">
+    <div asp-validation-summary="All" class="profile-validation" role="alert"></div>
+    <div class="grid-2">
+        <section class="card">
+            <h2>1. Choose boxes</h2>
+            <p class="muted small">Send boxes from one collection point at a time.</p>
+            <div class="send-box-list">
+            @foreach (var group in Model.Boxes.GroupBy(b => b.LocationName).OrderBy(g => g.Key))
+            {
+                <h3>@group.Key</h3>
+                @foreach (var b in group)
+                {
+                    <div class="send-box-row">
+                        <label class="check"><input type="checkbox" name="AssetIds" value="@b.Id" checked="@Model.AssetIds.Contains(b.Id)" />
+                            @if (b.CatalogueItem is { } item) { <partial name="/Pages/Catalogue/_Thumb.cshtml" model='(item, "sm")' /> }
+                            <strong>@b.AssetTag</strong> @b.CatalogueItem?.Name
+                        </label>
+                        <input class="send-box-contents" name="Contents[@b.Id]" value="@Model.Contents.GetValueOrDefault(b.Id, b.Contents)" aria-label="Contents of @b.AssetTag" placeholder="What’s packed in @b.AssetTag?" maxlength="500" />
+                    </div>
+                }
+            }
+            @if (Model.Boxes.Count == 0) { <p class="muted">No boxes are available to send.</p> }
+            </div>
+        </section>
+        <section class="card">
+            <h2>2. Choose a destination</h2>
+            <div class="form-grid one">
+                <label class="field"><span>Event</span><select asp-for="EventId"><option value="">No event destination</option>
+                    @foreach (var e in Model.Events) { <option value="@e.Id">@e.Name</option> }
+                </select></label>
+                <p class="muted small">Use an event venue, choose a saved location, or enter a new destination.</p>
+                <label class="field"><span>Destination name</span><input asp-for="DestinationName" list="known-box-places" maxlength="160" /></label>
+                <datalist id="known-box-places">@foreach (var place in Model.KnownPlaces) { <option value="@place"></option> }</datalist>
+                <label class="field"><span>City</span><input asp-for="City" maxlength="160" /></label>
+                <label class="field"><span>Country</span><input asp-for="Country" maxlength="160" /></label>
+                <details><summary>Map coordinates</summary><div class="form-grid">
+                    <label class="field"><span>Latitude</span><input asp-for="Lat" type="number" step="any" min="-90" max="90" /></label>
+                    <label class="field"><span>Longitude</span><input asp-for="Lng" type="number" step="any" min="-180" max="180" /></label>
+                </div></details>
+            </div>
+        </section>
+    </div>
+    @if (Model.Boxes.Count > 0) { <div><button type="submit" class="btn">Start shipment</button></div> }
+</form>

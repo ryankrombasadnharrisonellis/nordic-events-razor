@@ -1,0 +1,37 @@
+@model NordicEvents.Web.Pages.Logistics.BoxesModel
+@using System.Globalization
+@using NordicEvents.Web.Services
+@{
+    var locations = Model.Rows.Where(a => a.Lat is >= -90 and <= 90 && a.Lng is >= -180 and <= 180)
+        .GroupBy(a => (Lat: a.Lat!.Value, Lng: a.Lng!.Value)).ToList();
+    var europe = Model.Map == "europe";
+    var frame = europe ? "0 0 640 495" : "0 2 1000 435";
+    var area = europe ? "Europe" : "World";
+    string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}
+@if (locations.Count > 0)
+{
+    <section class="card logistics-map">
+        <div class="card-head">
+            <div><h2>Box locations</h2><p class="muted small">Last recorded locations</p></div>
+            <nav class="seg" aria-label="Map area">
+                <a class="@(!europe ? "active" : null)" asp-page="./Boxes" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId">World</a>
+                <a class="@(europe ? "active" : null)" asp-page="./Boxes" asp-route-map="europe" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId">Europe</a>
+            </nav>
+        </div>
+        <svg viewBox="@frame" role="group" aria-label="@area map of recorded box locations">
+            @if (europe) { <image href="/brand/box-europe-map.svg" width="640" height="495" aria-hidden="true" /> }
+            else { <image href="/brand/box-world-map.svg" x="0" y="2" width="1000" height="435" aria-hidden="true" /> }
+            @foreach (var location in locations)
+            {
+                var (x, y) = europe ? BoxMap.Europe(location.Key.Lat, location.Key.Lng) : BoxMap.Project(location.Key.Lat, location.Key.Lng);
+                if (europe && (location.Key.Lat < 29 || location.Key.Lat > 75 || location.Key.Lng < -32 || location.Key.Lng > 50 || x < 12 || x > 628 || y < 12 || y > 483)) continue;
+                var a = location.First();
+                <a href="#box-@a.Id" aria-label="@a.LocationName, @location.Count() tracked boxes">
+                    <title>@a.LocationName · @location.Count() tracked</title>
+                    <circle cx="@F(x)" cy="@F(y)" r="9" />
+                </a>
+            }
+        </svg>
+    </section>
+}
