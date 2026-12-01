@@ -26,6 +26,10 @@
             <button type="submit" class="btn-ghost">Change status</button>
         </form>
     }
+    @if (Model.Rights.CanManageAccess && Access.CanEdit(Model.Me.Role))
+    {
+        <a class="btn-ghost" href="/events/@e.Id/access">Team access</a>
+    }
     @if (Model.CanEditDetails)
     {
         <a class="btn" href="/events/@e.Id/edit">Edit event</a>
@@ -50,6 +54,10 @@
     </div>
 }
 
+@if (Model.Rights.Custom)
+{
+    <p class="notice access-note">You've been set up on this event by its admin: @(Model.Tabs.Count < DetailModel.AllTabs.Length ? "some tabs are hidden for you" : "you can see every tab")@(Model.Rights.Money ? "" : ", and budget and revenue figures are hidden").</p>
+}
 <nav class="tabs" aria-label="Event sections">
     @foreach (var (key, text) in Model.Tabs)
     {
@@ -136,7 +144,32 @@ else if (Model.Tab == "tasks")
             <input type="hidden" name="view" value="@view" />
             <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search tasks, areas or owners" aria-label="Search tasks" />
             <button class="btn-ghost small" type="submit">Search</button>
+            @if (Model.CanAdd("tasks"))
+            {
+                <a class="btn small" href="/events/@e.Id/records/tasks">+ Add task</a>
+            }
         </form>
+        @if (Model.CanAssign && Model.Checklists.Count > 0)
+        {
+            <details class="tab-extra">
+                <summary>Add a checklist's steps to this event</summary>
+                <form method="post" asp-page-handler="Checklist" class="form-grid">
+                    <label class="field"><span class="field-label">Checklist</span>
+                        <select name="templateId" required>
+                            @foreach (var c in Model.Checklists) { <option value="@c.Id">@c.Name · @c.Steps steps</option> }
+                        </select>
+                        <span class="field-hint">Steps already on the event are skipped. Steps already in the past are due today, with a note.</span>
+                    </label>
+                    <div class="field wide" role="group" aria-labelledby="cl-owners"><span class="field-label" id="cl-owners">Owners of the new tasks</span>
+                        <div class="choice-chips">
+                            @foreach (var u in Model.People) { <label class="choice-chip check-chip"><input type="checkbox" name="ownerIds" value="@u.Id" /> @u.Name</label> }
+                        </div>
+                        <span class="field-hint">None picked = the event's lead (@(e.Owner?.Name ?? "nobody"))</span>
+                    </div>
+                    <div class="wide"><button type="submit" class="btn small">Add the steps</button></div>
+                </form>
+            </details>
+        }
         <nav class="seg" aria-label="Which tasks">
             @foreach (var (key, text) in NordicEvents.Web.Pages.Events.DetailModel.TaskViews)
             {
@@ -165,7 +198,14 @@ else if (Model.Tab == "tasks")
                             <span class="tick-btn" aria-hidden="true">@(isDone ? "☑" : "☐")</span>
                         }
                         <div>
-                            <span class="@(isDone ? "muted strike" : "strong")">@t.Title</span>
+                            @if (Model.CanOpen("tasks", t))
+                            {
+                                <a class="@(isDone ? "muted strike" : "strong")" href="/events/@e.Id/records/tasks/@t.Id">@t.Title</a>
+                            }
+                            else
+                            {
+                                <span class="@(isDone ? "muted strike" : "strong")">@t.Title</span>
+                            }
                             <div class="muted small">@string.Join(" · ", new[] { t.Category, Fmt.Label(t.Phase) }.Where(s => !string.IsNullOrEmpty(s)))</div>
                         </div>
                     </div>
@@ -257,7 +297,12 @@ else if (Model.Tab == "budget")
         </div>
     </div>
     <section class="card">
-        <div class="card-head"><h3>Cost lines</h3></div>
+        <div class="card-head"><h3>Cost lines</h3>
+            @if (Model.CanAdd("budget-lines"))
+            {
+                <a class="btn small" href="/events/@e.Id/records/budget-lines">+ Add a cost line</a>
+            }
+        </div>
         <div class="table-wrap dense">
             <table>
                 <thead>
@@ -270,8 +315,9 @@ else if (Model.Tab == "budget")
                         <tr class="group-row"><td colspan="11">@g</td></tr>
                         foreach (var l in list)
                         {
-                            <tr>
-                                <td>@l.Description @if (l.Auto) { <span class="badge grey" title="@l.Note">Auto</span> }</td>
+                            var line = l.Auto ? null : e.BudgetLines.FirstOrDefault(x => x.Id == l.Id);
+                            <tr id="@(line is null ? null : "b-" + line.Id)">
+                                <td>@if (line is not null && Model.CanOpen("budget-lines", line)) { <a href="/events/@e.Id/records/budget-lines/@line.Id">@l.Description</a> } else { @l.Description } @if (l.Auto) { <span class="badge grey" title="@l.Note">Auto</span> }</td>
                                 <td class="num">@(l.Qty?.ToString("0.##") ?? "")</td>
                                 <td class="num">@(l.UnitPrice is null ? "" : M(l.UnitPrice))</td>
                                 <td class="num strong">@M(l.Total)</td>
@@ -290,7 +336,7 @@ else if (Model.Tab == "budget")
                 </tbody>
             </table>
         </div>
-        <p class="muted small">Auto lines are worked out from the guest list, delegates, hotels, materials and settings. Adding and editing cost lines is coming next in this version.</p>
+        <p class="muted small">Auto lines are worked out from the guest list, delegates, hotels, materials and settings - change those to change them. Click a cost line to edit it.</p>
     </section>
 }
 else if (Model.Tab == "attendees")
@@ -303,6 +349,14 @@ else if (Model.Tab == "attendees")
             <input type="hidden" name="view" value="@view" />
             <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Name, email, clinic or order number" aria-label="Find a delegate" />
             <button class="btn-ghost small" type="submit">Search</button>
+            @if (Model.CanAdd("walk-in"))
+            {
+                <a class="btn-ghost small" href="/events/@e.Id/records/walk-in">+ Walk-in</a>
+            }
+            @if (Model.CanAdd("attendees"))
+            {
+                <a class="btn small" href="/events/@e.Id/records/attendees">+ Add delegate</a>
+            }
         </form>
         <nav class="seg" aria-label="Which delegates">
             @foreach (var (key, text) in NordicEvents.Web.Pages.Events.DetailModel.AttendeeViews)
@@ -318,7 +372,7 @@ else if (Model.Tab == "attendees")
                     @foreach (var a in shown)
                     {
                         <tr id="a-@a.Id">
-                            <td><span class="strong">@a.FirstName @a.LastName</span>@if (a.IsWalkIn) { <span class="badge amber">Walk-in</span> }<div class="muted small">@string.Join(" · ", new[] { a.Organisation, a.PractitionerType }.Where(s => !string.IsNullOrEmpty(s)))</div></td>
+                            <td>@if (Model.CanOpen("attendees", a)) { <a class="strong" href="/events/@e.Id/records/attendees/@a.Id">@a.FirstName @a.LastName</a> } else { <span class="strong">@a.FirstName @a.LastName</span> }@if (a.IsWalkIn) { <span class="badge amber">Walk-in</span> }<div class="muted small">@string.Join(" · ", new[] { a.Organisation, a.PractitionerType }.Where(s => !string.IsNullOrEmpty(s)))</div></td>
                             <td class="small">@a.TicketType</td>
                             <td class="small"><code>@(a.OrderNo ?? "-")</code></td>
                             <td><span class="badge @Fmt.Tone(a.Payment)">@Fmt.Label(a.Payment)</span></td>

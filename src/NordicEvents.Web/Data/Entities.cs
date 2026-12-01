@@ -160,6 +160,10 @@ public class EventAccess
     public bool CanEditEvent { get; set; }
     public bool CanChangeStatus { get; set; }
     public bool CanManageAccess { get; set; }
+    public string? Note { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public User? User { get; set; }
 }
 
 public class EventStaff
@@ -240,6 +244,20 @@ public class Attendee
     public decimal? Total { get; set; }
     [JsonConverter(typeof(RawJson))] public string? Days { get; set; } // jsonb: { "2027-01-15": "NO" } - days not listed count as YES
     public string? BadgeCode { get; set; } // made by the database
+    public string? Phone { get; set; }
+    public bool MarketingConsent { get; set; }
+    public string? VmsMatchStatus { get; set; }
+    public string? Notes { get; set; }
+    public string? BadgeName { get; set; }
+    public string? SalesRepId { get; set; }
+    public bool FromVms { get; set; } // order details come from VMS and are changed there
+    public DateTime? OrderDate { get; set; }
+    public string? PaymentNote { get; set; }
+    public List<string> PreviousEventIds { get; set; } = [];
+    public DateTime? WelcomeEmailSentAt { get; set; }
+    public string? WelcomeEmailSentBy { get; set; }
+    public YesNoTbc JoiningInfoSent { get; set; } = YesNoTbc.No;
+    public YesNoTbc BadgePrinted { get; set; } = YesNoTbc.No;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
@@ -273,6 +291,11 @@ public class BudgetLine
     public SpendStatus Status { get; set; } = SpendStatus.Estimate;
     public string? SupplierId { get; set; }
     public string? Notes { get; set; }
+    public string Currency { get; set; } = "GBP";
+    public string? InvoiceRef { get; set; }
+    public string? PoNumber { get; set; }
+    public DateTime? DueDate { get; set; }
+    public DateTime? PaidAt { get; set; }
     public Supplier? Supplier { get; set; }
 }
 
@@ -280,6 +303,7 @@ public class Supplier
 {
     public string Id { get; set; } = Ids.New();
     public string Name { get; set; } = "";
+    public string Category { get; set; } = "";
 }
 
 public class Hotel

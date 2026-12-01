@@ -26,11 +26,13 @@ same database (see "How parity is checked").
 | Dashboard | ✅ 30 Nov | Next event, numbers (each opens its rows), schedule, task queue (Overdue / Coming up / Mine / All open), recent activity. Calendar view and materials card not yet |
 | Events list | ✅ 30 Nov | Search, Current / Upcoming / All / by status with counts, budget blank when money hidden |
 | Event page: Overview | ✅ 1 Dec | Details in the event's time zone, Needs attention from the plan (links to the rows on ported tabs), result tile, venue contacts. Material-shortage warnings (added outside the plan in Node) not yet |
-| Event page: Tasks | ✅ read + tick | Filters, search, tick done / open again with the Node rights. Add / edit / owners / checklists next |
-| Event page: Attendees | ✅ read + check in | Filters, search, check-in. Edit forms, walk-ins, Event desk (scan, badges, CPD, offline queue) next |
+| Event page: Tasks | ✅ 1 Dec | Filters, search, tick, add / edit / delete, several owners, add a checklist's steps (steps already there skipped) |
+| Event page: Attendees | ✅ 1 Dec | Filters, search, check-in, add / edit / remove delegates, walk-ins (staff), payment fields for finance, VMS order fields locked. Event desk (scan, badges, CPD, offline queue) next |
+| Team access | ✅ 1 Dec | `/events/{id}/access` (presets, fine-tune per area, admin abilities, remove) and on the New event form. `Services/AccessWriter.cs`; conditional upsert, one Activity row per real change |
+| Record engine | ✅ 1 Dec | `Records/` = records.js + recordForms.js: field types, required / create-only, role rules (all / own / add-only / some fields), per-event areas, money hidden, one form page `/events/{id}/records/{kind}/{rowId?}`. A new record takes the form's id, so sending it twice adds it once |
 | Calc engine (`server/lib/calc/plan.js`) | ✅ 1 Dec | `Planning/PlanCalculator.cs`. Every field matches Node for 7 demo events (`PlanParityTests`, fixtures from `tools/parity/plan-fixtures.mjs`), plus a control test that a changed input is caught |
-| Event page: Budget | ✅ read 1 Dec | Summary, revenue, result, busiest day, venue check, cost lines by group. Hidden without money access. Add / edit cost lines next |
-| Create / edit event, status | ✅ 1 Dec | `/events/new`, `/events/{id}/edit`: the wizard's four sections on one form; same validation messages, local times, new venue, lead brand, card colour (from the brand tokens), starting tasks from the checklist (late steps due today with a note), event lead on the guest list, open tasks move with the start. Status picker on the event page. Moving dates (or reopening) an event with catalogue stock booked is refused until the stock check is ported. Team access on create, checklist editing: next |
+| Event page: Budget | ✅ 1 Dec | Summary, revenue, result, busiest day, venue check, cost lines by group, add / edit / remove cost lines (qty × unit price, VAT %, Approved / Paid for Finance only). Hidden without money access |
+| Create / edit event, status | ✅ 1 Dec | `/events/new`, `/events/{id}/edit`: the wizard's four sections on one form; same validation messages, local times, new venue, lead brand, card colour (from the brand tokens), starting tasks from the checklist (late steps due today with a note), event lead on the guest list, open tasks move with the start. Status picker on the event page. Moving dates (or reopening) an event with catalogue stock booked is refused until the stock check is ported. Team access on create ✅. Checklist editing: next |
 | Tasks page, Staff, Speakers | ⏳ | |
 | Event tabs: Staff & travel, Agenda & speakers, Food, Event materials, Budget, Pricing & orders, Post-event, Files & notes | ⏳ | |
 | Event desk (Phase 2 in the Node app) | ⏳ | Same endpoint rules: device refs, earliest time wins, separate session attendance |
@@ -49,7 +51,11 @@ same database (see "How parity is checked").
    anti-forgery).
 
 5. `tools/parity/event-form.cjs`: create (new venue, Copenhagen time over the clock change, checklist), an online event with no starting tasks, the same event made by the Node API gets the same tasks and due dates, edit (tasks move with the start, activity text), status, the stock safeguard, and who may create / edit.
-6. Plan parity: regenerate fixtures after changing the Node calculator or the demo data
+6. `tools/parity/records.cjs` (needs only the Razor app; reads the database through the Node repo's Prisma client): team access (add,
+   fine-tune, the person's tabs follow, sent twice → one Activity row, remove), tasks (add with owners, staff edit their own, owners
+   change, delete, checklist added once), delegates (email lower-cased and unique, finance payment-only, staff walk-ins), cost lines
+   (qty × unit price, VAT %, Paid is Finance only), viewer refused, browser consoles clean.
+7. Plan parity: regenerate fixtures after changing the Node calculator or the demo data
    (`DATABASE_URL=<razor db> node tools/parity/plan-fixtures.mjs`), then `dotnet test`.
 
 Last run 1 Dec 2026: all of the above passed, plus the Budget tab result and Needs attention list against the Node

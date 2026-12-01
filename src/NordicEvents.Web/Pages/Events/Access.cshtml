@@ -1,0 +1,111 @@
+@page "/events/{id}/access"
+@model NordicEvents.Web.Pages.Events.AccessModel
+@{
+    var e = Model.Event;
+    ViewData["Title"] = "Team access";
+    ViewData["Subtitle"] = $"Who else works on {e.Name}, and what they can see or change";
+    ViewData["Theme"] = EventView.Theme(e);
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/events/@e.Id">← Back to the event</a>
+}
+
+<section class="card" id="people">
+    <div class="card-head"><h3>Add someone</h3></div>
+    <form method="post" asp-page-handler="Add" class="access-add">
+        <label class="sr-only" for="add-person">Person to add</label>
+        <select id="add-person" name="userId" required>
+            <option value="">Add a person…</option>
+            @foreach (var u in Model.Choices)
+            {
+                <option value="@u.Id">@u.Name@(u.JobTitle is null ? "" : $" · {u.JobTitle}") · @Fmt.Label(u.Role)</option>
+            }
+        </select>
+        <label class="sr-only" for="add-preset">What they can do</label>
+        <select id="add-preset" name="preset">
+            @foreach (var p in AccessPresets.All) { <option value="@p.Key">@p.Name</option> }
+        </select>
+        <button type="submit" class="btn small">Add</button>
+    </form>
+    <ul class="muted small access-presets">
+        @foreach (var p in AccessPresets.All) { <li><strong>@p.Name:</strong> @p.Note</li> }
+    </ul>
+    <p class="muted small">You can fine-tune each area after adding them. People not listed below keep their usual rights on this event.</p>
+</section>
+
+<section class="card">
+    <div class="card-head"><h3>Set up on this event (@Model.Rows.Count)</h3></div>
+    @if (Model.Rows.Count == 0)
+    {
+        <p class="muted access-empty">Nobody else set up yet. Team members without access here keep their usual rights.</p>
+    }
+    <ul class="access-list">
+        @foreach (var r in Model.Rows)
+        {
+            var u = r.User!;
+            var areas = Access.CleanAreas(r.Areas);
+            var preset = AccessPresets.Of(r);
+            <li class="access-row" id="p-@u.Id">
+                <div class="access-person">
+                    <partial name="_Avatar" model="(u.Name, u.AvatarColor, 30)" />
+                    <div class="grow">
+                        <div class="strong">@u.Name <span class="muted small">· @Fmt.Label(u.Role)</span></div>
+                        <div class="muted small">@AccessPresets.Summary(areas)</div>
+                    </div>
+                    <form method="post" asp-page-handler="Preset" class="row gap">
+                        <input type="hidden" name="userId" value="@u.Id" />
+                        <label class="sr-only" for="preset-@u.Id">Access for @u.Name</label>
+                        <select id="preset-@u.Id" name="preset">
+                            @foreach (var p in AccessPresets.All) { <option value="@p.Key" selected="@(preset?.Key == p.Key)">@p.Name</option> }
+                            @if (preset is null) { <option value="" selected>Custom</option> }
+                        </select>
+                        <button type="submit" class="btn-ghost small">Change</button>
+                    </form>
+                    <form method="post" asp-page-handler="Remove" class="inline-form">
+                        <input type="hidden" name="userId" value="@u.Id" />
+                        <button type="submit" class="btn-ghost small danger-text" data-confirm="Remove @u.Name's access? They go back to their usual rights." aria-label="Remove @u.Name">Remove</button>
+                    </form>
+                </div>
+                <details class="access-detail" open="@(Model.Open == u.Id)">
+                    <summary>Fine-tune what @u.Name can do</summary>
+                    <form method="post" asp-page-handler="Detail">
+                        <input type="hidden" name="userId" value="@u.Id" />
+                        <table class="access-grid">
+                            <tbody>
+                                @foreach (var (key, label) in Access.Areas)
+                                {
+                                    <tr>
+                                        <th scope="row">@label@if (AccessPresets.AreaHint.TryGetValue(key, out var hint)) { <div class="muted small">@hint</div> }</th>
+                                        <td>
+                                            <div class="seg level-pick" role="radiogroup" aria-label="@label">
+                                                @foreach (var (lvl, name) in AccessPresets.LevelNames)
+                                                {
+                                                    var v = lvl.ToString().ToLowerInvariant();
+                                                    <label class="lvl-@v"><input type="radio" name="area_@key" value="@v" checked="@(areas[key] == lvl)" /> @name</label>
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <h4 class="form-heading">Admin abilities on this event</h4>
+                        @foreach (var (key, label, hint) in AccessPresets.Abilities)
+                        {
+                            var on = key switch { "canEditEvent" => r.CanEditEvent, "canChangeStatus" => r.CanChangeStatus, _ => r.CanManageAccess };
+                            <label class="check access-ability">
+                                <input type="checkbox" name="@key" value="true" checked="@on" />
+                                <span>@label<span class="muted small"> - @hint</span></span>
+                            </label>
+                        }
+                        <div class="form-bar"><button type="submit" class="btn small">Save access for @u.Name</button></div>
+                    </form>
+                </details>
+            </li>
+        }
+    </ul>
+    @if (Model.AlwaysFull.Count > 0)
+    {
+        <p class="muted small">Always full access: @string.Join(", ", Model.AlwaysFull.Select(u => u.Name)) (admins, event managers and the event owner).</p>
+    }
+</section>

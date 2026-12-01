@@ -12,3 +12,9 @@
   document.addEventListener('mousedown', (e) => { if (menu && !menu.contains(e.target)) setMenu(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { setMenu(false); setNav(false); } });
 })();
+
+// Buttons that remove something ask first: <button data-confirm="Remove this?">
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-confirm]');
+  if (btn && !window.confirm(btn.getAttribute('data-confirm'))) e.preventDefault();
+});

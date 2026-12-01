@@ -20,6 +20,7 @@ public class EditModel(AppDb db, EventWriter writer, IWebHostEnvironment env) : 
     public List<Brand> Brands { get; private set; } = [];
     public List<Venue> Venues { get; private set; } = [];
     public List<User> People { get; private set; } = [];
+    public List<User> NeedsAccess { get; private set; } = [];
     public List<(string Id, string Name, EventType? Type, int Steps)> Checklists { get; private set; } = [];
     public List<(string Token, string Name, string Hex)> Accents => EventOptions.Accents(env.WebRootPath);
     public string? Error(string field) => Errors.GetValueOrDefault(field);
@@ -40,6 +41,7 @@ public class EditModel(AppDb db, EventWriter writer, IWebHostEnvironment env) : 
         Brands = await Db.Brands.OrderBy(b => b.Name).AsNoTracking().ToListAsync();
         Venues = await Db.Venues.OrderBy(v => v.Name).AsNoTracking().ToListAsync();
         People = await Db.Users.Where(u => u.Active && u.Role != Role.Viewer).OrderBy(u => u.Name).AsNoTracking().ToListAsync();
+        NeedsAccess = await Db.Users.Where(u => u.Active && AccessPresets.NeedsAccess.Contains(u.Role)).OrderBy(u => u.Name).AsNoTracking().ToListAsync();
         Checklists = (await Db.ChecklistTemplates.OrderBy(t => t.Name).Select(t => new { t.Id, t.Name, t.EventType, Steps = t.Items.Count }).ToListAsync())
             .Select(t => (t.Id, t.Name, t.EventType, t.Steps)).ToList();
     }

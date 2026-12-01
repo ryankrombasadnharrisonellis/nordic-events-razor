@@ -152,7 +152,28 @@
                     @if (Model.Error("TemplateId") is { } e10) { <span class="field-error">@e10</span> } else { <span class="field-hint">Steps already in the past are due today, with a note</span> }
                 </label>
             }
-            <p class="muted small wide">Giving other people access to parts of the event (Team access) is coming next in this version.</p>
+            @if (Model.Creating)
+            {
+                <div class="field wide" role="group" aria-labelledby="access-label"><span class="field-label" id="access-label">Team access</span>
+                    <span class="field-hint">Staff, finance and read-only logins keep their usual rights unless you set them up here. Admins and event managers always have full access. Fine-tune it later with Team access on the event.</span>
+                    <div class="access-pick">
+                        @foreach (var u in Model.NeedsAccess)
+                        {
+                            var picked = f.Access.GetValueOrDefault(u.Id) ?? "";
+                            <label class="access-pick-row"><span>@u.Name <span class="muted small">· @Fmt.Label(u.Role)</span></span>
+                                <select name="Input.Access[@u.Id]" aria-label="Access for @u.Name">
+                                    <option value="" selected="@(picked == "")">Usual rights</option>
+                                    @foreach (var p in AccessPresets.All) { <option value="@p.Key" selected="@(picked == p.Key)">@p.Name</option> }
+                                </select>
+                            </label>
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                <p class="muted small wide">Who else works on the event and what they can see or change: <a href="/events/@Model.Id/access">Team access</a>.</p>
+            }
         </div>
     </section>
 

@@ -34,3 +34,25 @@ a.hero-tile { text-decoration: none; }
 .status-form { display: inline-flex; gap: var(--space-2); align-items: center; }
 .status-form select { min-width: 0; }
 @media (max-width: 760px) { .event-form .form-grid { grid-template-columns: 1fr; } }
+/* Team access */
+.access-presets { margin: var(--space-3) 0 0; padding-left: var(--space-4); display: grid; gap: 2px; }
+.access-detail > summary { cursor: pointer; font-family: var(--font-head); font-weight: 600; font-size: var(--fs-sm); color: var(--c-primary); }
+.access-detail[open] > summary { margin-bottom: var(--space-3); }
+.access-detail:not([open]) { background: none; padding: var(--space-2) var(--space-3); }
+.level-pick label { font-family: var(--font-head); font-size: var(--fs-sm); font-weight: 600; border: 1px solid var(--c-border); background: var(--c-surface); border-radius: var(--radius-pill); padding: 4px 12px; cursor: pointer; color: var(--c-text-2); position: relative; }
+.level-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.level-pick label:has(input:checked) { background: var(--c-text); border-color: var(--c-text); color: var(--c-surface); }
+.level-pick label.lvl-hidden:has(input:checked) { background: var(--c-grey); border-color: var(--c-grey); }
+.level-pick label.lvl-edit:has(input:checked) { background: var(--c-primary); border-color: var(--c-primary); }
+.level-pick label:has(input:focus-visible) { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+.access-pick { display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-top: var(--space-2); }
+.access-pick-row { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); }
+/* Record forms */
+.record-form .field[hidden] { display: none; }
+.day-grid { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.day-cell { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); min-width: 120px; }
+.delete-bar { border-top: 1px solid var(--c-border); padding-top: var(--space-3); }
+.row-actions { display: inline-flex; gap: var(--space-1); }
+.tab-extra { margin: 0 0 var(--space-4); padding: var(--space-3); background: var(--c-surface-2); border-radius: var(--radius-sm); }
+.tab-extra > summary { cursor: pointer; font-family: var(--font-head); font-weight: 600; font-size: var(--fs-sm); color: var(--c-primary); }
+.tab-extra[open] > summary { margin-bottom: var(--space-3); }

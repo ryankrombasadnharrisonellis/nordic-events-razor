@@ -11,7 +11,7 @@ namespace NordicEvents.Web.Pages.Events;
 // One event: Overview, Tasks, Attendees and Budget so far (the other tabs follow - see PORTING.md).
 // The plan numbers (budget, revenue, overview, needs attention) come from PlanCalculator, the same rules as the Node app.
 // What someone may see is decided here: hidden tabs are not loaded at all, money is left out when hidden.
-public class DetailModel(AppDb db, NordicEvents.Web.Services.EventWriter writer) : AppPage(db)
+public class DetailModel(AppDb db, NordicEvents.Web.Services.EventWriter writer, NordicEvents.Web.Services.TaskService taskService) : AppPage(db)
 {
     public static readonly (string Key, string Label, string? Area)[] AllTabs =
         [("overview", "Overview", null), ("tasks", "Tasks", "tasks"), ("budget", "Budget", "budget"), ("attendees", "Attendees", "attendees")];
@@ -37,6 +37,7 @@ public class DetailModel(AppDb db, NordicEvents.Web.Services.EventWriter writer)
     {
         if (!await LoadAsync()) return NotFound();
         if (!Tabs.Any(t => t.Key == Tab)) Tab = "overview";
+        if (Tab == "tasks" && CanAssign) await LoadChecklistFormAsync();
         return Page();
     }
 
@@ -130,9 +131,35 @@ public class DetailModel(AppDb db, NordicEvents.Web.Services.EventWriter writer)
     }
 
     // Who may tick a task (Node: taskRights in routes/tasks.js): full access or tasks: edit, or it's theirs
-    public bool CanTick(EventTask t) =>
-        Access.CanEdit(Me.Role) && (Rights.Full || (Rights.Custom && Rights.Edits("tasks"))
-            || (t.Owners.Any(o => o.UserId == Me.Id) && (Rights.Custom ? Rights.Sees("tasks") : Me.Role is Role.Staff or Role.Finance)));
+    public bool CanTick(EventTask t) => NordicEvents.Web.Services.TaskService.Rights(Me, Rights, t).CanTick;
+    public bool CanAssign => Rights.Full || (Rights.Custom && Rights.Edits("tasks"));
+
+    // Add / edit records on the tabs (the rules live with each kind in Records/Kinds.cs)
+    public bool CanAdd(string kind) => NordicEvents.Web.Records.RecordService.CanOpen(NordicEvents.Web.Records.Kinds.All[kind], Me, Rights, null);
+    public bool CanOpen(string kind, object row) => NordicEvents.Web.Records.RecordService.CanOpen(NordicEvents.Web.Records.Kinds.All[kind], Me, Rights, row);
+    public List<(string Id, string Name, int Steps)> Checklists { get; private set; } = [];
+    public List<User> People { get; private set; } = [];
+
+    public async Task LoadChecklistFormAsync()
+    {
+        Checklists = (await Db.ChecklistTemplates.OrderBy(t => t.Name).Select(t => new { t.Id, t.Name, Steps = t.Items.Count }).ToListAsync()).Select(t => (t.Id, t.Name, t.Steps)).ToList();
+        People = await Db.Users.AsNoTracking().Where(u => u.Active && u.Role != Role.Viewer).OrderBy(u => u.Name).ToListAsync();
+    }
+
+    public async Task<IActionResult> OnPostChecklistAsync(string templateId, List<string> ownerIds)
+    {
+        if (!await LoadAsync()) return NotFound();
+        if (!CanAssign) return StatusCode(StatusCodes.Status403Forbidden);
+        try
+        {
+            var r = await taskService.ApplyChecklistAsync(Event.Id, templateId, ownerIds, Me, Rights);
+            Flash(r.Added == 0 ? "Every step of that checklist is already on this event."
+                : $"Added {r.Added} tasks{(r.Skipped > 0 ? $" ({r.Skipped} already on the event)" : "")}{(r.Late > 0 ? $", {r.Late} already late and due today" : "")}.");
+        }
+        catch (NordicEvents.Web.Records.UserError ex) { TempData["Problem"] = ex.Message; }
+        catch (NordicEvents.Web.Records.NotAllowed) { return StatusCode(StatusCodes.Status403Forbidden); }
+        return Redirect($"/events/{Event.Id}?tab=tasks&view=all");
+    }
 
     public async Task<IActionResult> OnPostTaskAsync(string taskId, bool done)
     {
@@ -140,21 +167,8 @@ public class DetailModel(AppDb db, NordicEvents.Web.Services.EventWriter writer)
         var task = Tasks.FirstOrDefault(t => t.Id == taskId);
         if (task is null) return NotFound();
         if (!CanTick(task)) return StatusCode(StatusCodes.Status403Forbidden);
-        var to = done ? TaskStatus.Done : TaskStatus.Todo;
-        await using var tx = await Db.Database.BeginTransactionAsync();
         // Conditional: a second click or a second person changes nothing and logs nothing
-        var changed = await Db.Tasks.Where(t => t.Id == task.Id && t.Status != to)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, to).SetProperty(t => t.CompletedAt, done ? DateTime.UtcNow : null));
-        if (changed > 0)
-        {
-            Db.Activities.Add(new Activity
-            {
-                EventId = Event.Id, UserId = Me.Id, Action = "updated", Entity = "Task", EntityId = task.Id,
-                Summary = done ? $"Completed \"{task.Title}\"" : $"Task \"{task.Title}\" moved to to do",
-            });
-            await Db.SaveChangesAsync();
-        }
-        await tx.CommitAsync();
+        await taskService.TickAsync(task, done, Me);
         Flash(done ? $"\"{task.Title}\" done." : $"\"{task.Title}\" opened again.");
         return Redirect($"/events/{Event.Id}?tab=tasks&view={Uri.EscapeDataString(View ?? "open")}{(string.IsNullOrEmpty(Q) ? "" : "&q=" + Uri.EscapeDataString(Q))}#task-{task.Id}");
     }
