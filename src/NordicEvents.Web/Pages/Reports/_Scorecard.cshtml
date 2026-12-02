@@ -11,9 +11,8 @@
     {
         <a class="post-tile link" href="/events/@e.Id?tab=attendees"><b>@Model.CheckedIn</b><span>Checked in</span><small>@Model.Registered registered</small></a>
     }
-    @if (Model.Leads.HasValue)
+    @if (Model.ShowsFeedback)
     {
-        <a class="post-tile link" href="/events/@e.Id?tab=post#leads"><b>@Model.Leads</b><span>Leads</span><small>@Model.FirstOrders first orders</small></a>
         <a class="post-tile link" href="/events/@e.Id?tab=post#feedback"><b>@(Model.Rating?.ToString("0.0") ?? "—")</b><span>Average feedback</span><small>@e.Feedback.Count responses</small></a>
     }
     @if (money is not null)
@@ -32,8 +31,6 @@
                 <dt>Total</dt><dd>@Cash(money.Cost)</dd>
                 @if (e.BudgetTotal is { } budget)
                 { <dt>Budget</dt><dd>@Cash((double)budget)</dd><dt>Cost against budget</dt><dd>@Cash(money.Cost - (double)budget)</dd> }
-                @if (Model.Leads is > 0)
-                { <dt>Cost per lead</dt><dd>@Cash(money.Cost / Model.Leads.Value)</dd> }
                 @if (Model.Registered is > 0)
                 { <dt>Cost per delegate</dt><dd>@Cash(money.Cost / Model.Registered.Value)</dd> }
             </dl>
@@ -63,26 +60,14 @@
         </dl>
     </section>
 }
-@if (Model.Leads.HasValue)
+@if (Model.ShowsFeedback)
 {
-    <div class="grid-2">
-        <section class="card">
-            <div class="card-head"><h2>Leads & follow-up</h2><a href="/events/@e.Id?tab=post#leads">Open leads</a></div>
-            <dl class="facts">
-                @foreach (var status in Enum.GetValues<LeadStatus>())
-                { <dt>@Fmt.Label(status)</dt><dd>@e.Leads.Count(l => l.Status == status)</dd> }
-                <dt>Hot leads</dt><dd>@e.Leads.Count(l => l.Rating >= 4)</dd>
-                <dt>Follow-up overdue</dt><dd>@e.Leads.Count(l => l.FollowUpDue < AppPage.TodayUtc && l.Status is LeadStatus.New or LeadStatus.Contacted)</dd>
-                <dt>Lead conversion</dt><dd>@IndexModel.Percent(Model.Leads > 0 ? (double?)Model.FirstOrders / Model.Leads : null)</dd>
-            </dl>
-        </section>
         <section class="card">
             <div class="card-head"><h2>Feedback</h2><a href="/events/@e.Id?tab=post#feedback">Open feedback</a></div>
             <dl class="facts"><dt>Would recommend (NPS)</dt><dd>@(Model.Nps?.ToString() ?? "—")</dd></dl>
             @foreach (var f in e.Feedback.Where(f => !string.IsNullOrWhiteSpace(f.Comment)).OrderByDescending(f => f.CreatedAt).Take(5))
             { <p>@f.Rating/5 · @f.Comment</p> }
         </section>
-    </div>
     <div class="grid-2">
         <section class="card">
             <div class="card-head"><h2>Lessons learned</h2><a href="/events/@e.Id?tab=post#lessons">Open lessons</a></div>

@@ -10,6 +10,9 @@ namespace NordicEvents.Web.Pages.Suppliers;
 public static class SupplierDirectory
 {
     public static readonly string[] Categories = ["Catering", "AV & tech", "Print", "Logistics", "Hotel", "Venue", "Photography & video", "Furniture & stands", "Staffing", "Gifts & merchandise", "Other"];
+    public static bool IsCarrier(Supplier supplier) =>
+        supplier.Category?.Trim().ToLowerInvariant() is "logistics" or "shipping" or "courier" or "carrier" or "freight";
+
     public static bool CanEditSuppliers(CurrentUser me) => me.Role is Role.Admin or Role.EventManager or Role.Finance;
     public static bool CanEditVenues(CurrentUser me) => me.Role is Role.Admin or Role.EventManager;
     public static bool SeesMoney(CurrentUser me) => me.Role is Role.Admin or Role.EventManager or Role.Finance;

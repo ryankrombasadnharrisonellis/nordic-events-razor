@@ -19,6 +19,7 @@ public class BoxesModel(AppDb db) : AppPage(db)
 
     public sealed record MapBox(string Name, string? City, string? Country, string Status, string StatusLabel,
         double? Lat, double? Lng, BoxShipping.Destination? Destination, bool Attention);
+    public Dictionary<string, AssetMovement> Routes { get; private set; } = [];
     public List<MapBox> MapRows { get; private set; } = [];
 
     public List<Asset> Rows { get; private set; } = [];
@@ -53,15 +54,25 @@ public class BoxesModel(AppDb db) : AppPage(db)
 
     private async Task LoadMapAsync()
     {
-        var ids = Rows.Where(a => BoxShipping.Moving(a.Status)).Select(a => a.Id).ToArray();
+        var ids = Rows.Select(a => a.Id).ToArray();
         var trips = (await Db.AssetMovements.AsNoTracking()
-            .Where(m => ids.Contains(m.AssetId) && m.Status != MovementStatus.Planned && m.Status != MovementStatus.Booked)
+            .Where(m => ids.Contains(m.AssetId))
             .GroupBy(m => m.AssetId).Select(g => g.OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id).First()).ToListAsync())
             .ToDictionary(m => m.AssetId);
+        var movingIds = Rows.Where(a => BoxShipping.Moving(a.Status)).Select(a => a.Id).ToArray();
+        var activeTrips = (await Db.AssetMovements.AsNoTracking()
+            .Where(m => movingIds.Contains(m.AssetId) && m.Status != MovementStatus.Planned && m.Status != MovementStatus.Booked)
+            .GroupBy(m => m.AssetId).Select(g => g.OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id).First()).ToListAsync())
+            .ToDictionary(m => m.AssetId);
+        bool Visible(AssetMovement movement) =>
+            MaterialsService.CanSeeEvent(movement.EventId, Rights) &&
+            MaterialsService.CanSeeEvent(BoxShipping.Place(movement)?.EventId, Rights);
         foreach (var box in Rows)
         {
-            var move = trips.GetValueOrDefault(box.Id);
-            var visible = move is not null && MaterialsService.CanSeeEvent(move.EventId, Rights);
+            var move = activeTrips.GetValueOrDefault(box.Id);
+            var route = move ?? trips.GetValueOrDefault(box.Id);
+            if (route is not null && Visible(route)) Routes[box.Id] = route;
+            var visible = move is not null && Visible(move);
             var destination = visible ? BoxShipping.Place(move) ?? new(move!.ToLocation, null, null, null, null, move.EventId) : null;
             if (destination is not null && !MaterialsService.CanSeeEvent(destination.EventId, Rights)) destination = null;
             var attention = visible && (move!.Status is MovementStatus.CustomsHold or MovementStatus.Delayed or MovementStatus.Lost || move.EtaDate < TodayUtc)

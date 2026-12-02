@@ -338,3 +338,29 @@ a.event-metric:hover { text-decoration: none; box-shadow: inset 0 0 0 2px var(--
 .catalogue-gallery.wide-art .cat-card-img { aspect-ratio: 16 / 9; }
 .catalogue-gallery .cat-card:hover { box-shadow: var(--shadow-lift); }
 .catalogue-sides { position: absolute; right: var(--space-2); bottom: var(--space-2); background: var(--c-surface); color: var(--c-primary-deep); border-radius: var(--radius-pill); padding: 2px var(--space-2); font-size: var(--fs-xs); }
+
+/* Catalogue section colours use the event dashboard palette. */
+.palette-0 { --collection-accent: var(--c-primary); --collection-tint: var(--c-primary-soft); }
+.palette-1 { --collection-accent: var(--c-green); --collection-tint: var(--c-green-soft); }
+.palette-2 { --collection-accent: var(--c-amber); --collection-tint: var(--c-amber-soft); }
+.palette-3 { --collection-accent: var(--c-primary-deep); --collection-tint: var(--c-surface); }
+.catalogue-section-tile { background: var(--collection-tint, var(--c-surface)); border-top: 3px solid var(--collection-accent, var(--c-primary)); }
+.catalogue-section-tile[aria-current] { border-color: var(--c-primary-mid); }
+.catalogue-group-heading { background: var(--collection-tint, var(--c-primary-soft)); border-left-color: var(--collection-accent, var(--c-primary)); }
+.cat-group .cat-card-img { background: var(--collection-tint, var(--c-primary-soft)); }
+.travel-date-label { display: grid; min-width: 0; gap: var(--space-1); }
+.travel-date-label > span { font-size: var(--fs-xs); font-weight: 600; }
+.travel-date-label input[type="date"] { width: 9.75rem; min-width: 0; }
+.quick-stack .quick-text:has(.travel-date-label) { align-items: end; }
+.box-route { display: grid; gap: var(--space-1); min-width: 8rem; }
+.box-route small { color: var(--c-muted); display: inline-block; min-width: 2rem; }
+.price-design { flex: 1 0 100%; padding: var(--space-2) var(--space-3); background: var(--c-surface); border-radius: var(--radius); }
+.price-design summary { cursor: pointer; color: var(--c-primary-deep); font-weight: 600; }
+.price-design-fields { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); padding-top: var(--space-2); }
+.price-design-fields .btn { margin-left: 0; }
+.price-accent-blue { --sheet-accent: var(--c-blue); --sheet-tint: var(--c-blue-soft); }
+.price-accent-green { --sheet-accent: var(--c-green); --sheet-tint: var(--c-green-soft); }
+.price-sheet-head > div { border-color: var(--sheet-accent, var(--c-primary)); }
+.price-sheet .price-sheet-summary, .price-sheet .price-highlight { background: var(--sheet-tint, var(--c-primary-soft)); }
+.price-sheet :is(table, th, .price-sheet-summary) { border-color: var(--sheet-accent, var(--c-primary)); }
+.price-confirm-vat { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-sm); }

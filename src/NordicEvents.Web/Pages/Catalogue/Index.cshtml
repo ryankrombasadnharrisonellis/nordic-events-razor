@@ -21,6 +21,7 @@
     }
     else if (list is not null)
     {
+        <a class="btn-ghost" href="/catalogue/lists">← All packing checklists</a>
         <a class="btn" href="/catalogue/lists/@list.Id">View checklist</a>
     }
     else if (Model.CanEdit)
@@ -130,9 +131,9 @@ else
             <a class="btn-ghost small" href="@Model.Link(section: null)" aria-current="@(Model.Section is null ? "page" : null)">All sections</a>
         </div>
         <div class="catalogue-section-strip">
-            @foreach (var tile in Model.Sections.OrderByDescending(t => t.Name == Model.Section))
+            @foreach (var (tile, position) in Model.Sections.OrderByDescending(t => t.Name == Model.Section).Select((tile, position) => (tile, position)))
             {
-                <a class="catalogue-section-tile" href="@Model.Link(section: tile.Name)" aria-current="@(Model.Section == tile.Name ? "page" : null)">
+                <a class="catalogue-section-tile palette-@(position % 4)" href="@Model.Link(section: tile.Name)" aria-current="@(Model.Section == tile.Name ? "page" : null)">
                     <partial name="_Thumb" model='(tile.Preview, "sm")' />
                     <span><strong>@tile.Name</strong><small>@tile.Count @(tile.Count == 1 ? "item" : "items")</small></span>
                 </a>
@@ -149,9 +150,9 @@ else
 {
     <p class="muted">Nothing matches. Try another word or <a href="@Model.Link(clearFilters: true)">clear the filters</a>.</p>
 }
-@foreach (var (group, cards) in Model.Groups)
+@foreach (var ((group, cards), position) in Model.Groups.Select((group, position) => (group, position)))
 {
-    <section class="cat-group">
+    <section class="cat-group palette-@(position % 4)">
         <header class="catalogue-group-heading"><h2>@group</h2><span>@cards.Count @(cards.Count == 1 ? "item" : "items")</span></header>
         <div class="cat-grid catalogue-gallery @(tab.Key is "digital" or "large" ? "wide-art" : tab.Key == "banners" ? "tall-art" : "")">
             @foreach (var c in cards)

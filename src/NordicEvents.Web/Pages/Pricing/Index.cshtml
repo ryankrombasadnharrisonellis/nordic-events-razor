@@ -7,7 +7,10 @@
     ViewData["Title"] = ev is null ? "Pricing & print" : "Event price sheet";
     ViewData["Subtitle"] = ev is null ? "Search and print Nordic product price lists." : ev.Name;
     ViewData["PrintPriceSheet"] = true;
-    var includesVat = ev is not null && Model.Rows.Count > 0 && Model.Rows.All(row => row.IncludesStockVat);
+    var showEventPrice = ev is not null || Model.Template == "supplements";
+    var accent = Model.Accent is "blue" or "green" ? Model.Accent : "teal";
+    var calculatedVat = ev is not null && Model.Rows.Count > 0 && Model.Rows.All(row => row.IncludesStockVat);
+    var includesVat = calculatedVat || ev is not null && Model.Template == "supplements" && Model.ConfirmVat;
 }
 @section HeroActions {
     @if (ev is not null) { <a class="btn-ghost" href="/events/@ev.Id?tab=sales">← Event pricing & orders</a> }
@@ -15,6 +18,11 @@
 }
 <partial name="_PrintNav" />
 <form method="get" class="price-controls no-print" role="search">
+    <label class="field"><span>Sheet type</span>
+        <select asp-for="Template" data-autosubmit>
+            @foreach (var (key, label) in NordicEvents.Web.Pages.Pricing.IndexModel.Templates) { <option value="@key">@label</option> }
+        </select>
+    </label>
     @if (ev is null && list is not null)
     {
         <label class="field"><span>Price list</span>
@@ -30,19 +38,31 @@
             @foreach (var maker in Model.Manufacturers) { <option selected="@(maker == Model.Manufacturer)">@maker</option> }
         </select>
     </label>
-    <button type="submit" class="btn-ghost">Filter</button>
+    <button type="submit" class="btn-ghost">Update preview</button>
+    <details class="price-design" open="@(Model.SheetTitle is not null || Model.Accent is not null || Model.ConfirmVat)">
+        <summary>Design price sheet</summary>
+        <div class="price-design-fields">
+            <label class="field"><span>Print title</span><input asp-for="SheetTitle" maxlength="100" placeholder="Use the standard title" /></label>
+            <label class="field"><span>Accent colour</span><select asp-for="Accent"><option value="">Nordic teal</option><option value="blue">dnalife blue</option><option value="green">Nordic green</option></select></label>
+            @if (ev is not null && Model.Template == "supplements" && Model.Rows.Count > 0 && !calculatedVat)
+            {
+                <label class="price-confirm-vat"><input asp-for="ConfirmVat" /> I’ve checked that RRP and event prices already include VAT</label>
+            }
+            <button type="submit" class="btn small">Preview design</button>
+        </div>
+    </details>
 </form>
-<article class="price-sheet">
+<article class="price-sheet price-accent-@accent">
     <header class="price-sheet-head">
         <div>
             @if (ev is not null)
             {
                 <p class="price-kicker">@ev.Name · @Fmt.Range(ev.StartDate, ev.EndDate)</p>
-                <h2>Special offers</h2>
+                <h2>@(Model.SheetTitle ?? (Model.Template == "all" ? "Special offers" : $"{Model.TemplateTitle} · Special offers"))</h2>
             }
             else
             {
-                <h2>@(list?.Name ?? "Product price list")</h2>
+                <h2>@(Model.SheetTitle ?? (Model.Template == "all" ? list?.Name ?? "Product price list" : Model.TemplateTitle))</h2>
                 @if (list is not null)
                 {
                     <p>@list.Currency @if (list.ValidFrom is not null) { <text> · From @Fmt.Date(list.ValidFrom)</text> } @if (list.ValidTo is not null) { <text> · Until @Fmt.Date(list.ValidTo)</text> }</p>
@@ -80,17 +100,17 @@
                 <thead>
                     <tr>
                         <th scope="col">Manufacturer</th>
-                        <th scope="col">Product</th>
-                        <th scope="col">Size</th>
+                        <th scope="col">@Model.ProductHeading</th>
+                        @if (Model.ShowsSize) { <th scope="col">Size</th> }
                         <th class="price-number" scope="col">
                             RRP
-                            @if (includesVat) { <small>incl. VAT</small> }
+                            @if (includesVat) { <small>(incl. VAT*)</small> }
                         </th>
-                        @if (ev is not null)
+                        @if (showEventPrice)
                         {
                             <th class="price-number price-highlight" scope="col">
                                 Event price
-                                @if (includesVat) { <small>incl. VAT</small> }
+                                @if (includesVat) { <small>(incl. VAT*)</small> }
                             </th>
                         }
                     </tr>
@@ -98,9 +118,9 @@
                 <tbody>
                     @foreach (var row in Model.Rows)
                     {
-                        <tr><td>@row.Manufacturer</td><td><strong>@row.Name</strong>@if (row.Code is not null) { <span class="price-row-code">@row.Code</span> }</td><td>@row.Size</td>
+                        <tr><td>@row.Manufacturer</td><td><strong>@row.Name</strong>@if (row.Code is not null) { <span class="price-row-code">@row.Code</span> }</td>@if (Model.ShowsSize) { <td>@(row.Size ?? "—")</td> }
                             <td class="price-number">@Fmt.Money(row.List, row.Currency, 2)</td>
-                            @if (ev is not null) { <td class="price-number price-highlight">@Fmt.Money(row.Offer, row.OfferCurrency ?? ev.Currency, 2)</td> }
+                            @if (showEventPrice) { <td class="price-number price-highlight">@Fmt.Money(row.Offer, row.OfferCurrency ?? ev?.Currency ?? row.Currency, 2)</td> }
                         </tr>
                     }
                 </tbody>
@@ -109,7 +129,11 @@
     }
     else { <p class="price-empty">No products match this price sheet.</p> }
     <footer class="price-sheet-foot">
-        @if (includesVat) { <p>Prices include @((ev!.StockVatRate ?? ev.VatRate).ToString("0.#%")) VAT.</p> }
+        @if (calculatedVat) { <p>* Prices include @((ev!.StockVatRate ?? ev.VatRate).ToString("0.#%")) VAT.</p> }
+        else if (includesVat) { <p>* Prices include VAT.</p> }
+        @if (Model.Template == "supplements" && ev is null) { <p>Open the price sheet from an event to see its event prices and VAT.</p> }
+        @if (Model.Template == "supplements" && ev is not null && Model.Rows.Count > 0 && !includesVat)
+        { <p>VAT is not confirmed for every displayed price. Check manual offers against the event’s stock pricing before printing for attendees.</p> }
         <p>Demo prices@(ev is null ? "" : $" · {ev.Name}")</p>
     </footer>
 </article>

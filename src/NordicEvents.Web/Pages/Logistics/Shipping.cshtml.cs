@@ -12,6 +12,8 @@ public class ShippingModel(AppDb db) : AppPage(db)
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }
     [BindProperty(SupportsGet = true)] public ShipmentStatus? Status { get; set; }
     [BindProperty(SupportsGet = true)] public string? EventId { get; set; }
+    [BindProperty(SupportsGet = true)] public string? View { get; set; }
+    public List<Supplier> Carriers { get; private set; } = [];
     public List<Shipment> Rows { get; private set; } = [];
     public Dictionary<ShipmentStatus, int> Counts { get; private set; } = [];
     public List<Event> Events { get; private set; } = [];
@@ -19,6 +21,13 @@ public class ShippingModel(AppDb db) : AppPage(db)
 
     public async Task OnGetAsync()
     {
+        if (View == "carriers")
+        {
+            Carriers = (await Db.Suppliers.AsNoTracking().OrderBy(s => s.Name).ToListAsync())
+                .Where(Pages.Suppliers.SupplierDirectory.IsCarrier)
+                .Where(s => string.IsNullOrWhiteSpace(Q) || $"{s.Name} {s.Services} {s.Country}".Contains(Q.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+            return;
+        }
         var rights = await Access.MapAsync(Db, Me);
         var visible = (await Db.Shipments.AsNoTracking().Include(s => s.Event).Include(s => s.Parcels).ThenInclude(p => p.Asset)
             .OrderByDescending(s => s.CreatedAt).ToListAsync()).Where(s => MaterialsService.CanSeeEvent(s.EventId, rights)

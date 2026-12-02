@@ -26,6 +26,7 @@ public class IndexModel(AppDb db) : AppPage(db)
         var reviews = await Db.Reviews.AsNoTracking().ToListAsync();
         var uses = await SupplierDirectory.UsesAsync(Db, Me);
         Suppliers = (await Db.Suppliers.AsNoTracking().OrderByDescending(s => s.Preferred).ThenBy(s => s.Name).ToListAsync())
+            .Where(s => !SupplierDirectory.IsCarrier(s))
             .Select(s => { var r = reviews.Where(x => x.SupplierId == s.Id).ToList(); return new SupplierRow(s, uses.GetValueOrDefault(s.Id, []), r.Count > 0 ? r.Average(x => x.Rating) : null, r.Count); }).ToList();
         var events = await Db.Events.AsNoTracking().Where(e => e.VenueId != null).OrderByDescending(e => e.StartDate).ToListAsync();
         Venues = (await Db.Venues.AsNoTracking().OrderBy(v => v.Country).ThenBy(v => v.City).ThenBy(v => v.Name).ToListAsync())

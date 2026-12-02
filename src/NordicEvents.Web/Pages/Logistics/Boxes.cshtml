@@ -71,7 +71,7 @@
 <partial name="_BoxMap" model="Model" />
 <section class="card box-inventory" id="box-inventory">
     <div class="table-wrap"><table>
-        <thead><tr><th>Box</th><th>Last known location</th><th>Status</th><th>Event</th><th>Updated</th></tr></thead>
+        <thead><tr><th>Box</th><th>Last known location</th><th>Origin → destination</th><th>Status</th><th>Event</th><th>Updated</th></tr></thead>
         <tbody>
         @foreach (var a in Model.Rows)
         {
@@ -80,11 +80,20 @@
                     @if (a.CatalogueItem is { } item) { <partial name="/Pages/Catalogue/_Thumb.cshtml" model='(item, "sm")' /> }
                     <span>@a.AssetTag <small class="muted">@a.CatalogueItem?.Name</small></span>
                 </a></td>
-                <td>@a.LocationName</td><td><span class="badge @Fmt.Tone(a.Status)">@Fmt.Label(a.Status)</span></td>
+                <td>@a.LocationName</td>
+                <td>
+                    @if (Model.Routes.TryGetValue(a.Id, out var route))
+                    {
+                        <div class="box-route"><span><small>From</small> @route.FromLocation</span><span><small>To</small> @route.ToLocation</span></div>
+                        @if (route.Status is MovementStatus.Planned or MovementStatus.Booked) { <small class="muted">Upcoming trip</small> }
+                        else if (route.Status == MovementStatus.Delivered) { <small class="muted">Last completed trip</small> }
+                    }
+                    else { <span class="muted small">No trip recorded</span> }
+                </td><td><span class="badge @Fmt.Tone(a.Status)">@Fmt.Label(a.Status)</span></td>
                 <td>@if (a.Event is { } e) { <a href="/events/@e.Id?tab=kit&view=assets">@e.Name</a> }</td><td>@Fmt.Date(a.LastSeenAt)</td>
             </tr>
         }
-        @if (Model.Rows.Count == 0) { <tr><td colspan="5" class="muted">No boxes match these filters.</td></tr> }
+        @if (Model.Rows.Count == 0) { <tr><td colspan="6" class="muted">No boxes match these filters.</td></tr> }
         </tbody>
     </table></div>
 </section>

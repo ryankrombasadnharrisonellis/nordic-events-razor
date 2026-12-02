@@ -16,7 +16,7 @@ public class BoxShipping(AppDb db, CurrentUser user)
     public static string Step(ShipmentStatus status) => status switch
     {
         ShipmentStatus.Draft => "Waybill to do",
-        ShipmentStatus.Ready => "Ready for collection",
+        ShipmentStatus.Ready => "Ready to send",
         ShipmentStatus.InTransit => "On the way",
         _ => "Arrived"
     };

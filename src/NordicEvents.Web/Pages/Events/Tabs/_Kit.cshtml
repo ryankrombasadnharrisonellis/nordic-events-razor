@@ -286,7 +286,7 @@ else if (view == "stock")
 }
 else
 {
-    var stepLabel = new Dictionary<ShipmentStatus, (string Tone, string Text)> { [ShipmentStatus.Draft] = ("amber", "Waybill to do"), [ShipmentStatus.Ready] = ("blue", "Ready for collection"), [ShipmentStatus.InTransit] = ("blue", "On the way"), [ShipmentStatus.Delivered] = ("green", "Arrived") };
+    var stepLabel = new Dictionary<ShipmentStatus, (string Tone, string Text)> { [ShipmentStatus.Draft] = ("amber", "Waybill to do"), [ShipmentStatus.Ready] = ("blue", "Ready to send"), [ShipmentStatus.InTransit] = ("blue", "On the way"), [ShipmentStatus.Delivered] = ("green", "Arrived") };
     <section class="card">
         <div class="card-head"><h3>Boxes & assets for this event</h3><div class="row gap wrap"><a class="btn-ghost small" href="/boxes?eventId=@e.Id">Box tracker</a><a class="btn-ghost small" href="/shipping?eventId=@e.Id">All shipments</a>
         @if (NordicEvents.Web.Services.MaterialsService.MayChange(Model.Me, Model.Rights)) { <a class="btn small" href="/shipping/new?eventId=@e.Id">Send boxes</a> }</div></div>

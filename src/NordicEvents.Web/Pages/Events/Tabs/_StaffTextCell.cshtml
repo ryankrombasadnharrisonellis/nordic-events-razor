@@ -1,4 +1,10 @@
 @model NordicEvents.Web.Pages.Events.SetCell
+@{
+    var timing = Model.Field is "arrival" or "departure";
+    var title = Model.Field == "arrival" ? "Arrival date" : "Departure date";
+    var isDate = DateOnly.TryParseExact(Model.Value, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+        System.Globalization.DateTimeStyles.None, out _);
+}
 @if (Model.Editable)
 {
     <form method="post" asp-page-handler="Set" class="quick-text">
@@ -6,11 +12,26 @@
         <input type="hidden" name="rowId" value="@Model.RowId" />
         <input type="hidden" name="field" value="@Model.Field" />
         <input type="hidden" name="back" value="@Model.Back" />
-        <input name="value" aria-label="@Model.Label" value="@Model.Value" maxlength="160" placeholder="Not set" />
+        @if (timing)
+        {
+            <label class="travel-date-label">
+                <span>@title</span>
+                <input type="date" name="value" aria-label="@Model.Label" value="@(isDate ? Model.Value : null)" required />
+                @if (!isDate && !string.IsNullOrWhiteSpace(Model.Value))
+                {
+                    <small class="muted">Previously recorded · @Model.Value</small>
+                }
+            </label>
+        }
+        else
+        {
+            <input name="value" aria-label="@Model.Label" value="@Model.Value" maxlength="160" placeholder="@Model.Label" />
+        }
         <button type="submit" class="btn-ghost small" aria-label="Save @Model.Label">Save</button>
     </form>
 }
 else
 {
-    <span>@Model.Display</span>
+    <span>@(timing && isDate ? Fmt.Date(DateOnly.ParseExact(Model.Value!, "yyyy-MM-dd").ToDateTime(TimeOnly.MinValue)) :
+        timing && string.IsNullOrWhiteSpace(Model.Value) ? $"{title} pending" : Model.Display)</span>
 }

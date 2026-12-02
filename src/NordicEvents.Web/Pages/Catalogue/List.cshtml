@@ -3,11 +3,11 @@
 @{
     var l = Model.L;
     ViewData["Title"] = l.Name;
-    ViewData["Subtitle"] = $"{l.Items.Count} items · {Model.Pieces} pieces{(l.Event is null ? "" : $" · for {l.Event.Name}")}";
+    ViewData["Subtitle"] = $"{l.Event?.Name ?? "General checklist"} · {l.Items.Count} item types · {Model.Pieces} pieces to pack";
     var edit = Model.CanEdit;
 }
 @section HeroActions {
-    <a href="/catalogue/lists" class="btn-ghost">All packing checklists</a>
+    <a href="/catalogue/lists" class="btn-ghost">← All packing checklists</a>
     @if (edit) { <a href="/catalogue?list=@l.Id" class="btn-ghost">+ Add items from the catalogue</a> }
     <button type="button" class="btn" data-print disabled="@(l.Items.Count == 0)">Print checklist</button>
 }

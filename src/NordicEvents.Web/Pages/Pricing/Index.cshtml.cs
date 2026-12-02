@@ -9,11 +9,20 @@ namespace NordicEvents.Web.Pages.Pricing;
 
 public class IndexModel(AppDb db, IConfiguration configuration) : AppPage(db)
 {
-    public sealed record Row(string Name, string Manufacturer, string? Size, decimal List, string Currency,
+    public sealed record Row(string Name, string Manufacturer, string? Size, decimal List, string Currency, string? Category,
         decimal? Offer = null, string? OfferCurrency = null, string? Code = null, bool IncludesStockVat = false);
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }
     [BindProperty(SupportsGet = true)] public string? Manufacturer { get; set; }
     [BindProperty(SupportsGet = true)] public string? ListId { get; set; }
+    [BindProperty(SupportsGet = true)] public string? Template { get; set; }
+    [BindProperty(SupportsGet = true)] public string? SheetTitle { get; set; }
+    [BindProperty(SupportsGet = true)] public string? Accent { get; set; }
+    [BindProperty(SupportsGet = true)] public bool ConfirmVat { get; set; }
+    public static readonly (string Key, string Label)[] Templates =
+        [("all", "All products"), ("supplements", "Supplements"), ("dna", "DNA kits"), ("packages", "Test packages")];
+    public string TemplateTitle => Templates.FirstOrDefault(x => x.Key == Template).Label ?? "Product price list";
+    public string ProductHeading => Template switch { "dna" => "DNA kit", "packages" => "Test or package", _ => "Product" };
+    public bool ShowsSize => Template is "all" or "supplements";
     public Event? Event { get; private set; }
     public PriceList? SelectedList { get; private set; }
     public List<PriceList> Lists { get; private set; } = [];
@@ -71,7 +80,9 @@ public class IndexModel(AppDb db, IConfiguration configuration) : AppPage(db)
             }
             rows = merged.Values;
         }
-        var available = rows.ToList();
+        Template = Templates.Any(t => t.Key == Template) ? Template : "all";
+        SheetTitle = string.IsNullOrWhiteSpace(SheetTitle) ? null : SheetTitle.Trim()[..Math.Min(100, SheetTitle.Trim().Length)];
+        var available = rows.Where(row => Template == "all" || FormatOf(row.Category) == Template).ToList();
         TotalProducts = available.Count;
         Manufacturers = available.Select(x => x.Manufacturer).Where(s => s.Length > 0).Distinct().Order().ToList();
         if (!Manufacturers.Contains(Manufacturer)) Manufacturer = null;
@@ -83,5 +94,13 @@ public class IndexModel(AppDb db, IConfiguration configuration) : AppPage(db)
     }
 
     private static Row ToRow(Product p, decimal price, string currency) =>
-        new(p.Name, p.Manufacturer ?? p.Brand?.Name ?? "", p.Size, price, currency);
+        new(p.Name, p.Manufacturer ?? p.Brand?.Name ?? "", p.Size, price, currency, p.Category);
+
+    private static string? FormatOf(string? category) => category?.Trim().ToLowerInvariant() switch
+    {
+        "supplement" or "supplements" => "supplements",
+        "genetic test" or "dna" or "dna kit" or "dna kits" => "dna",
+        "functional test" or "test package" or "package" or "packages" or "test packages" => "packages",
+        _ => null
+    };
 }
