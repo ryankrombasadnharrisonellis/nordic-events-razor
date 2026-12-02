@@ -40,10 +40,14 @@
                 </details>
             }
         </div>
-        @if ((Model.Rights.CanManageAccess && Access.CanEdit(Model.Me.Role)) || Model.CanOpenSettings)
+        @if ((Model.Rights.CanManageAccess && Access.CanEdit(Model.Me.Role)) || Model.CanOpenSettings || Model.Rights.Sees("agenda"))
         {
             <nav class="event-header-links" aria-label="Event tools">
                 <span class="event-header-label">Event tools</span>
+                @if (Model.Rights.Sees("agenda"))
+                {
+                    <a class="btn-ghost small" href="/events/@e.Id/guides">Delegate guide & staff handbook</a>
+                }
                 @if (Model.Rights.CanManageAccess && Access.CanEdit(Model.Me.Role))
                 {
                     <a class="btn-ghost small" href="/events/@e.Id/access">Team access</a>

@@ -39,6 +39,7 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
     public DbSet<CateringOrder> Catering => Set<CateringOrder>();
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<Document> Documents => Set<Document>();
+    public DbSet<EventGuide> EventGuides => Set<EventGuide>();
     public DbSet<DocumentFile> DocumentFiles => Set<DocumentFile>();
     public DbSet<EventOffer> Offers => Set<EventOffer>();
     public DbSet<EventOrder> Orders => Set<EventOrder>();
@@ -136,6 +137,8 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
         m.Entity<CatalogueList>().HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById);
         m.Entity<DocumentFile>().HasKey(x => x.DocumentId);
         m.Entity<DocumentFile>().HasOne<Document>().WithOne().HasForeignKey<DocumentFile>(x => x.DocumentId);
+        m.Entity<EventGuide>().ToTable("EventGuide", "event_guides");
+        m.Entity<EventGuide>().Property(x => x.Content).HasColumnType("jsonb");
         m.Entity<DesignJob>().HasMany(x => x.Attachments).WithOne().HasForeignKey(x => x.JobId);
         m.Entity<DesignJob>().HasOne(x => x.RequestedBy).WithMany().HasForeignKey(x => x.RequestedById);
 

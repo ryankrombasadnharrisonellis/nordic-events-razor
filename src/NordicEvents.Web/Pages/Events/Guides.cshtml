@@ -1,0 +1,65 @@
+@page "/events/{id}/guides"
+@model NordicEvents.Web.Pages.Events.GuidesModel
+@using NordicEvents.Web.Services.Guides
+@{
+    var e = Model.Event;
+    ViewData["Title"] = "Delegate guide & staff handbook";
+    ViewData["Subtitle"] = $"Online guides for {e.Name}";
+    ViewData["Theme"] = EventView.Theme(e);
+    var blurbs = new Dictionary<string, string>
+    {
+        [GuideKinds.Delegate] = "For delegates: welcome, programme with what's on now, speakers, travel, practical tips, downloads and contacts.",
+        [GuideKinds.Staff] = "For the team: set-up, programme, everyone's duties and days, travel and hotels, practical tips and contacts. Marked \"Staff only\".",
+    };
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/events/@e.Id">← Back to the event</a>
+}
+<p class="muted">The programme, speakers, dates, venue and hotels come straight from this event, so changes on the event's tabs show in the guides straight away (an open guide offers a refresh). The rest is text you write, started from the Copenhagen 2026 guides.</p>
+<div class="grid-2">
+    @foreach (var kind in GuideKinds.All)
+    {
+        var g = Model.Guides[kind];
+        var slug = GuideKinds.Slug(kind);
+        var todo = GuideBuilder.Unconfirmed(GuideContent.Parse(g.Content));
+        <section class="card" id="@slug">
+            <div class="card-head"><h2>@GuideKinds.Name(kind)</h2><span class="badge @(g.Enabled ? "green" : "grey")">@(g.Enabled ? "Link on" : "Link off")</span></div>
+            <p class="muted small">@blurbs[kind]</p>
+            @if (g.Enabled)
+            {
+                <div class="row gap wrap">
+                    <input class="grow" type="text" readonly value="@Model.Link(g)" aria-label="@GuideKinds.Name(kind) link" onfocus="this.select()" />
+                    <button type="button" class="btn-ghost small" data-copy="@Model.Link(g)">Copy link</button>
+                </div>
+            }
+            else { <p class="small">The link is off: only the team can see this guide (Preview).</p> }
+            <p class="small muted">
+                @if (todo > 0) { <span class="badge amber">@todo to confirm</span> }
+                Last edited @Fmt.Date(g.UpdatedAt, "d MMM HH:mm")@(g.UpdatedById is not null && Model.Editors.TryGetValue(g.UpdatedById, out var who) ? $" by {who}" : "")
+            </p>
+            <div class="row gap wrap">
+                <a class="btn-ghost small" href="/events/@e.Id/guides/@slug/preview">Preview</a>
+                @if (Model.CanEdit)
+                {
+                    <a class="btn small" href="/events/@e.Id/guides/@slug/edit">Edit the text</a>
+                    <form method="post" asp-page-handler="Link" class="inline-form">
+                        <input type="hidden" name="kind" value="@slug" /><input type="hidden" name="on" value="@((!g.Enabled).ToString().ToLowerInvariant())" />
+                        @if (g.Enabled) { <button type="submit" class="btn-ghost small" data-confirm="Turn the link off? People who open it will see 'not found'.">Turn link off</button> }
+                        else { <button type="submit" class="btn small">Turn link on</button> }
+                    </form>
+                    @if (g.Enabled)
+                    {
+                        <form method="post" asp-page-handler="NewLink" class="inline-form">
+                            <input type="hidden" name="kind" value="@slug" />
+                            <button type="submit" class="btn-ghost small" data-confirm="Make a new link? The current link stops working straight away.">New link</button>
+                        </form>
+                    }
+                    <form method="post" asp-page-handler="Reset" class="inline-form">
+                        <input type="hidden" name="kind" value="@slug" />
+                        <button type="submit" class="btn-ghost small danger-text" data-confirm="Replace all the text in this guide with the standard text? Your edits will be lost.">Start again from the standard text</button>
+                    </form>
+                }
+            </div>
+        </section>
+    }
+</div>

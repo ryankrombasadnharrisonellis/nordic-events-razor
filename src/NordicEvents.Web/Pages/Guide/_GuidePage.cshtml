@@ -1,0 +1,346 @@
+@model NordicEvents.Web.Pages.Guide.GuidePage
+@using NordicEvents.Web.Services.Guides
+@*
+  A whole guide page (no app shell): the event band, tabs, then every tab as a section. guide.js shows one tab at a
+  time; without it every section shows in turn, and printing prints them all.
+*@
+@{
+    var v = Model.View;
+    var (main, accent) = v.TitleLines(Model.City);
+    Microsoft.AspNetCore.Html.HtmlString R(string? text) => GuideBuilder.Rich(text);
+    string Initial(string name) => (name.StartsWith("Dr ", StringComparison.Ordinal) ? name[3..] : name).Trim() is { Length: > 0 } n ? n[..1].ToUpperInvariant() : "?";
+}
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>@v.Title · @GuideKinds.Name(v.Kind)</title>
+    <link rel="icon" href="/brand/nordic-labs.png" type="image/png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100;300;500;700&family=Open+Sans:wght@400;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/guide.css" asp-append-version="true" />
+    <script>document.documentElement.className = 'js';</script>
+</head>
+<body data-tz="@v.Timezone" data-version="@Model.Version" data-version-url="@Model.VersionUrl" style="@(v.Accent is null ? null : $"--accent: {v.Accent}")">
+    @if (Model.PreviewBack is not null)
+    {
+        <div class="preview-bar" role="note">
+            <span>Preview · @(Model.LinkOn ? "this is what people with the link see" : "the link is off, so only the team can see this")</span>
+            <a href="@Model.PreviewBack">Back to the guides</a>
+            @if (Model.EditUrl is not null) { <a href="@Model.EditUrl">Edit the text</a> }
+        </div>
+    }
+    <header class="band">
+        <div class="wrap band-top">
+            <div class="logos">
+                <span class="nl"><img src="/brand/nordic-labs.png" alt="Nordic Laboratories" width="64" height="64" /></span>
+                <span class="tag@(v.IsStaff ? " staff" : "")">@v.Tag</span>
+            </div>
+            <h1><span>@main</span>@if (accent is not null) { <span class="accent">@accent</span> }</h1>
+        </div>
+        <div class="wrap band-meta">
+            @if (v.Theme is not null) { <p class="theme">@v.Theme</p> }
+            <div class="meta"><b>@v.DatesLine</b>@if (v.VenueLine.Length > 0) { <span>@v.VenueLine</span> }</div>
+        </div>
+    </header>
+    <nav class="tabs" aria-label="Sections"><div class="wrap rail">
+        @foreach (var (id, label) in v.Tabs) { <a href="#@id" data-tab="@id">@label</a> }
+    </div></nav>
+
+    <main><div class="wrap">
+        @* Overview *@
+        <div class="view" data-view="overview" id="tab-overview">
+            <section>
+                <div class="eyebrow">@v.WelcomeEyebrow</div>
+                @if (v.Welcome is not null) { <p class="lede">@R(v.Welcome)</p> }
+                @if (v.WelcomeContact is not null) { <p class="muted">@R(v.WelcomeContact)</p> }
+            </section>
+            @if (v.Countdown is { } cd)
+            {
+                <div class="countdown"><b>@cd.Big</b>@if (cd.Live) { <span>See the <a href="#programme">programme</a> for what's on now</span> } else { <span>@cd.Text</span> }</div>
+            }
+            <section>
+                <h2>At a glance</h2>
+                <div class="grid">
+                    @foreach (var g in v.Glance)
+                    {
+                        <div class="panel fact"><span class="k">@g.K</span><span class="v">@R(g.V)</span>@if (g.S is not null) { <span class="s">@R(g.S)</span> }</div>
+                    }
+                </div>
+            </section>
+            @if (v.KeyTimes.Count > 0)
+            {
+                <section>
+                    <h2>Times to remember</h2>
+                    <div class="times">
+                        @foreach (var k in v.KeyTimes)
+                        {
+                            <div class="@(k.Hot ? "hot" : null)"><span class="d">@k.D</span><span class="t">@R(k.T)</span><span>@R(k.S)</span></div>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+
+        @* Set-up (staff) *@
+        @if (v.Tabs.Any(t => t.Id == "setup"))
+        {
+            <div class="view" data-view="setup" id="tab-setup">
+                <section>
+                    <div class="eyebrow">Arrivals and set-up</div>
+                    <h2>@v.SetupTitle</h2>
+                    @if (v.SetupIntro is not null) { <div class="panel note"><p>@R(v.SetupIntro)</p></div> }
+                </section>
+                @{ var setupDay = v.Days.FirstOrDefault(d => d.SetupDay); }
+                @if (setupDay is not null && setupDay.Sessions.Count > 0)
+                {
+                    <section><h3>On the day</h3>
+                        <ol class="tt">@foreach (var s in setupDay.Sessions) { <li class="@s.Kind"><span class="time">@s.Time</span><span class="what"><span class="title">@s.Title</span>@if (s.Who is not null || s.Room is not null) { <span class="who">@string.Join(" · ", new[] { s.Who, s.Room }.OfType<string>())</span> }</span></li> }</ol>
+                    </section>
+                }
+                @if (v.SetupNotes.Count > 0)
+                {
+                    <section><div class="notes">@foreach (var n in v.SetupNotes) { <div class="panel note@(n.Hot ? " hot" : "")">@if (n.H is not null) { <h3>@n.H</h3> }<p>@R(n.B)</p></div> }</div></section>
+                }
+            </div>
+        }
+
+        @* Programme *@
+        @if (v.Days.Count > 0)
+        {
+            <div class="view" data-view="programme" id="tab-programme">
+                @if (v.Days.Count > 1)
+                {
+                    <section><div class="days" role="group" aria-label="Choose a day">
+                        @foreach (var d in v.Days) { <button type="button" data-day="@d.Date" aria-pressed="false">@d.Name<small>@d.DateLabel</small></button> }
+                    </div></section>
+                }
+                @foreach (var d in v.Days)
+                {
+                    <div class="day" data-day="@d.Date">
+                        <section>
+                            <div class="dayhead">
+                                <div><div class="eyebrow">@d.Eyebrow</div><h2>@d.Name @d.DateLabel</h2></div>
+                                @if (d.Headline is not null) { <span class="pill@(d.Hot ? " hot" : "")">@d.Headline @if (d.HeadlineTime is not null) { <span class="t">@d.HeadlineTime</span> }</span> }
+                            </div>
+                            @if (d.Sessions.Count == 0) { <p class="muted">Times for this day will follow.</p> }
+                            else
+                            {
+                                <ol class="tt">
+                                    @foreach (var s in d.Sessions)
+                                    {
+                                        <li class="@s.Kind" data-start="@s.StartMs" data-end="@s.EndMs">
+                                            <span class="time">@s.Time</span>
+                                            <span class="what"><span class="title">@s.Title<span class="flag now">Now</span><span class="flag next">Next</span></span>
+                                                @if (s.Who is not null || (v.IsStaff && s.Room is not null)) { <span class="who">@string.Join(" · ", new[] { s.Who, v.IsStaff ? s.Room : null }.OfType<string>())</span> }</span>
+                                        </li>
+                                    }
+                                </ol>
+                            }
+                            <p class="change">@v.TzNote</p>
+                        </section>
+                        @if (d.Notes.Count > 0)
+                        {
+                            <section><div class="notes">@foreach (var n in d.Notes) { <div class="panel note@(n.Hot ? " hot" : "")">@if (n.H is not null) { <h3>@n.H</h3> }<p>@R(n.B)</p></div> }</div></section>
+                        }
+                    </div>
+                }
+            </div>
+        }
+
+        @* Speakers *@
+        @if (v.Speakers.Count > 0)
+        {
+            <div class="view" data-view="speakers" id="tab-speakers">
+                <section>
+                    <h2>Our speakers</h2>
+                    <p>@v.Speakers.Count speaker@(v.Speakers.Count == 1 ? "" : "s") across the programme. Each card shows when they are on stage.</p>
+                    <div class="speakers">
+                        @foreach (var sp in v.Speakers)
+                        {
+                            <article class="panel speaker">
+                                <div class="sp-head">
+                                    @if (sp.Photo is not null) { <img class="sp-photo" src="@sp.Photo" alt="" loading="lazy" /> } else { <span class="sp-photo sp-initial" aria-hidden="true">@Initial(sp.Name)</span> }
+                                    <div class="sp-id"><h3>@sp.Name</h3>@if (sp.Role is not null) { <span class="sp-role">@sp.Role</span> }</div>
+                                </div>
+                                @if (sp.Bio is not null) { <p>@sp.Bio</p> }
+                                <ul class="sp-sess">@foreach (var (when, title) in sp.Sessions) { <li><span class="sp-when">@when</span><span>@title</span></li> }</ul>
+                            </article>
+                        }
+                    </div>
+                </section>
+            </div>
+        }
+
+        @* Roles (staff) *@
+        @if (v.IsStaff)
+        {
+            <div class="view" data-view="roles" id="tab-roles">
+                <section>
+                    <h2>Your role, every day</h2>
+                    @if (v.RolesIntro is not null) { <p>@R(v.RolesIntro)</p> }
+                    @if (v.Duties.Count > 0)
+                    {
+                        <div class="tablebox"><table>
+                            <thead><tr><th>What</th><th>Where</th><th>Who</th></tr></thead>
+                            <tbody>@foreach (var d in v.Duties)
+                            {
+                                <tr><td>@d.What</td><td>@d.Where</td>
+                                    <td>@if (string.IsNullOrWhiteSpace(d.Who)) { <span class="tbc">To confirm</span> }
+                                        else { foreach (var who in d.Who.Split('/').Select(x => x.Trim()).Where(x => x.Length > 0)) { if (who == "Anyone") { <span class="muted">Anyone</span> } else { <span class="chip">@who</span> } } }</td></tr>
+                            }</tbody>
+                        </table></div>
+                    }
+                </section>
+                @if (v.Expect.Count > 0)
+                {
+                    <section><h3>What we expect from everyone</h3>
+                        <div class="notes">@foreach (var n in v.Expect) { <div class="panel note@(n.Hot ? " hot" : "")">@if (n.H is not null) { <h3>@n.H</h3> }<p>@R(n.B)</p></div> }</div>
+                    </section>
+                }
+                @if (v.Team.Count > 0)
+                {
+                    <section>
+                        <h2>Staff attending</h2>
+                        <p>Everyone on the team, the days they're here and what they look after.</p>
+                        <div class="people">
+                            @foreach (var p in v.Team)
+                            {
+                                <div class="panel person">
+                                    <header><span class="avatar" aria-hidden="true">@Initial(p.Name)</span><div><h3>@p.Name</h3><span class="muted small">@string.Join(" · ", new[] { p.Role, p.Days }.OfType<string>())</span></div></header>
+                                    @if (p.Duties.Count > 0) { <ul>@foreach (var d in p.Duties) { <li>@d.What<span>@d.Where</span></li> }</ul> }
+                                </div>
+                            }
+                        </div>
+                    </section>
+                }
+            </div>
+        }
+
+        @* Travel *@
+        <div class="view" data-view="travel" id="tab-travel">
+            <section>
+                <h2>Getting there</h2>
+                @if (v.TravelIntro is not null) { <p>@R(v.TravelIntro)</p> }
+                @if (v.Journey.Count > 0)
+                {
+                    <div class="journey">
+                        @foreach (var j in v.Journey)
+                        {
+                            if (j.Leg) { <div class="leg"><i aria-hidden="true">→</i>@j.Label<br /><span>@R(j.Detail)</span></div> }
+                            else { <div class="stop"><b>@j.Label</b>@if (j.Detail is not null) { <span>@R(j.Detail)</span> }</div> }
+                        }
+                    </div>
+                }
+                @if (v.MapLinks.Count > 0)
+                {
+                    <div class="maplinks">@foreach (var (label, url) in v.MapLinks) { <a class="btnlink" href="@url" target="_blank" rel="noopener">@label in Google Maps ↗</a> }</div>
+                }
+            </section>
+            @if (v.FromAirport.Count > 0 || v.GoingHome.Count > 0)
+            {
+                <section><div class="grid">
+                    @if (v.FromAirport.Count > 0) { <div class="panel"><h3>From the airport</h3><ol class="steps">@foreach (var x in v.FromAirport) { <li><span>@R(x)</span></li> }</ol></div> }
+                    @if (v.GoingHome.Count > 0) { <div class="panel"><h3>Going home</h3><ol class="steps">@foreach (var x in v.GoingHome) { <li><span>@R(x)</span></li> }</ol></div> }
+                </div></section>
+            }
+            @if (v.Hotels.Count > 0 || v.HotelNote is not null)
+            {
+                <section>
+                    <h2>@v.HotelsTitle</h2>
+                    <div class="grid">
+                        @foreach (var h in v.Hotels)
+                        {
+                            <div class="panel hotel">
+                                @if (h.Who is not null) { <span class="who">@h.Who</span> }
+                                <h3>@h.Name</h3>
+                                @if (h.Address is not null) { <p>@h.Address</p> }
+                                @if (h.Note is not null) { <p class="muted">@R(h.Note)</p> }
+                                @if (h.People.Count > 0) { <p class="muted">Staying here: @string.Join(", ", h.People)</p> }
+                                <a class="btnlink" href="@h.MapUrl" target="_blank" rel="noopener">Open in Google Maps ↗</a>
+                            </div>
+                        }
+                    </div>
+                    @if (v.HotelNote is not null) { <p>@R(v.HotelNote)</p> }
+                </section>
+            }
+        </div>
+
+        @* Practical *@
+        @if (v.Tabs.Any(t => t.Id == "practical"))
+        {
+            <div class="view" data-view="practical" id="tab-practical">
+                <section>
+                    <h2>Practical information</h2>
+                    @if (v.PracticalIntro is not null) { <p>@R(v.PracticalIntro)</p> }
+                    <div class="notes">@foreach (var n in v.Practical) { <div class="panel note@(n.Hot ? " hot" : "")">@if (n.H is not null) { <h3>@n.H</h3> }<p>@R(n.B)</p></div> }</div>
+                </section>
+            </div>
+        }
+
+        @* Resources *@
+        @if (v.Resources.Count > 0)
+        {
+            <div class="view" data-view="resources" id="tab-resources">
+                <section>
+                    <h2>Resources to download</h2>
+                    @if (v.ResourcesIntro is not null) { <p>@R(v.ResourcesIntro)</p> }
+                    <ul class="res">
+                        @foreach (var r in v.Resources)
+                        {
+                            <li><a href="@r.Url" target="_blank" rel="noopener" download="@(r.Download ? "" : null)">
+                                <span class="res-ic" aria-hidden="true">@r.Ext</span>
+                                <span class="res-n">@r.Name@if (r.Size is not null) { <small>@r.Size</small> }</span>
+                                <span class="res-dl">@(r.Download ? "Download ↓" : "Open ↗")</span>
+                            </a></li>
+                        }
+                    </ul>
+                </section>
+            </div>
+        }
+
+        @* Contacts *@
+        <div class="view" data-view="contacts" id="tab-contacts">
+            <section>
+                <div class="sos"><b>@v.EmergencyNumber</b><div><h3>Emergency: police, fire, ambulance</h3>@if (v.EmergencyNote is not null) { <p>@R(v.EmergencyNote)</p> }</div></div>
+            </section>
+            @if (v.Contacts.Count > 0)
+            {
+                <section>
+                    <h2>Contacts</h2>
+                    <div class="grid">
+                        @foreach (var c in v.Contacts)
+                        {
+                            <div class="panel contact">
+                                <h3>@c.Name</h3>
+                                @if (c.Role is not null) { <span class="role">@c.Role</span> }
+                                @foreach (var line in c.Lines)
+                                {
+                                    var mail = line.Contains('@');
+                                    <div class="line">
+                                        @if (mail) { <a href="mailto:@line"><code>@line</code></a> }
+                                        else if (System.Text.RegularExpressions.Regex.IsMatch(line, @"^\+?[\d\s()-]{6,}$")) { <a href="tel:@(System.Text.RegularExpressions.Regex.Replace(line, @"[^\d+]", ""))"><code>@line</code></a> }
+                                        else { <code>@line</code> }
+                                        <button type="button" class="copy" data-copy="@line" aria-label="Copy @line">Copy</button>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+
+        <footer class="foot">
+            <span class="sites">www.nordic-labs.com | www.nordicvms.com | education.nordicvms.com</span>
+            <span>@v.Footer</span>
+        </footer>
+    </div></main>
+    <div class="updated-bar" role="status" hidden><span>This guide has been updated</span><button type="button">Show the latest</button></div>
+    <script src="~/js/guide.js" asp-append-version="true"></script>
+</body>
+</html>

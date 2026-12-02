@@ -41,7 +41,7 @@ src/NordicEvents.Web/
   Security/Access.cs    per-event access (hidden / view / edit per tab, money) - same rules as server/lib/access.js
   Lib/                  Fmt (labels, dates, money), Tz (event time zones), AppPage base class, EventView
   Records/              every record inside an event: fields, role / area rules and checks (Kinds*.cs), saving (RecordService)
-  Services/             EventWriter, AccessWriter (team access), TaskService, MaterialBookings (stock by date), MaterialsService
+  Services/             EventWriter, AccessWriter (team access), TaskService, MaterialBookings (stock by date), MaterialsService, Guides/ (delegate guide & staff handbook)
   Pages/                Login, Logout, Index (dashboard), Tasks, Checklists, Staff, Speakers, Events/Index, Events/Detail (+ Tabs/ partials),
                         Events/Record (add / edit form), Events/Access (team access), Events/Settings, Events/Catalogue (add materials),
                         Events/Badges, Status, Error

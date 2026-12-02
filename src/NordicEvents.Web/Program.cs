@@ -34,6 +34,7 @@ builder.Services.AddScoped<NordicEvents.Web.Services.AccessWriter>();
 builder.Services.AddScoped<NordicEvents.Web.Services.TaskService>();
 builder.Services.AddScoped<NordicEvents.Web.Services.MaterialsService>();
 builder.Services.AddScoped<NordicEvents.Web.Records.RecordService>();
+builder.Services.AddScoped<NordicEvents.Web.Services.Guides.GuideService>();
 builder.Services.AddRazorPages(o => { o.Conventions.AddPageRoute("/Events/Edit", "/events/new"); o.Conventions.AddPageRoute("/Speakers/Edit", "/speakers/new");
     o.Conventions.AddPageRoute("/Suppliers/Edit", "/suppliers/new");
     o.Conventions.AddPageRoute("/Suppliers/Edit", "/venues/new");
@@ -67,6 +68,13 @@ if (builder.Configuration["NORDIC_EVENTS_DOCUMENT_SCHEMA"] is { Length: > 0 } do
     var db = releaseScope.ServiceProvider.GetRequiredService<AppDb>();
     await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(documentSchemaPath));
     app.Logger.LogInformation("Event document schema verified.");
+}
+if (builder.Configuration["NORDIC_EVENTS_GUIDE_SCHEMA"] is { Length: > 0 } guideSchemaPath)
+{
+    await using var releaseScope = app.Services.CreateAsyncScope();
+    var db = releaseScope.ServiceProvider.GetRequiredService<AppDb>();
+    await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(guideSchemaPath));
+    app.Logger.LogInformation("Event guide schema verified.");
 }
 
 app.UseForwardedHeaders();

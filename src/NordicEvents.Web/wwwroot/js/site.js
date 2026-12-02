@@ -111,3 +111,15 @@ document.addEventListener('submit', async (event) => {
     buttons.forEach(button => { button.disabled = false; });
   }
 });
+
+// Copy buttons: <button data-copy="text to copy">
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-copy]');
+  if (!btn) return;
+  try {
+    await navigator.clipboard.writeText(btn.getAttribute('data-copy'));
+    const label = btn.textContent;
+    btn.textContent = 'Copied';
+    setTimeout(() => { btn.textContent = label; }, 1500);
+  } catch { /* the link is selectable too */ }
+});

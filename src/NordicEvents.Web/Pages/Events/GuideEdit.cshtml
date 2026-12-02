@@ -1,0 +1,223 @@
+@page "/events/{id}/guides/{kind}/edit"
+@model NordicEvents.Web.Pages.Events.GuideEditModel
+@using NordicEvents.Web.Services.Guides
+@{
+    var e = Model.Event;
+    var c = Model.Input;
+    var name = GuideKinds.Name(Model.GuideKind);
+    var slug = GuideKinds.Slug(Model.GuideKind);
+    ViewData["Title"] = $"Edit the {name.ToLowerInvariant()}";
+    ViewData["Subtitle"] = e.Name;
+    ViewData["Theme"] = EventView.Theme(e);
+    static List<T> Pad<T>(List<T> rows, int extra = 2) where T : new() => [.. rows, .. Enumerable.Range(0, extra).Select(_ => new T())];
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/events/@e.Id/guides">← Guides</a>
+    <a class="btn-ghost" href="/events/@e.Id/guides/@slug/preview">Preview</a>
+}
+@{
+    void Notes(string prefix, List<GuideNote> notes, string add = "Add a note")
+    {
+        var rows = Pad(notes);
+        <div class="guide-rows">
+            @for (var i = 0; i < rows.Count; i++)
+            {
+                <div class="guide-row note-row@(i >= notes.Count ? " blank" : "")">
+                    <label class="field"><span class="field-label">@(i >= notes.Count ? add : "Heading")</span><input name="@($"{prefix}[{i}].H")" value="@rows[i].H" maxlength="200" /></label>
+                    <label class="field"><span class="field-label">Text</span><textarea name="@($"{prefix}[{i}].B")" rows="2" maxlength="4000">@rows[i].B</textarea></label>
+                    <label class="check"><input type="checkbox" name="@($"{prefix}[{i}].Hot")" value="true" checked="@rows[i].Hot" /> Highlight</label>
+                </div>
+            }
+        </div>
+    }
+}
+
+@if (Model.Problem is not null) { <div class="error-box" role="alert">@Model.Problem</div> }
+<section class="card guide-help">
+    <p><strong>The programme, speakers, dates, venue@(Model.Staff ? ", hotels, team and event leads" : "") fill themselves in from the event.</strong>
+        Change them on the event's tabs (Agenda & speakers, Staff & travel, Settings). On this page you write everything else.</p>
+    <p class="muted small">Write <code>{event}</code>, <code>{city}</code> or <code>{venue}</code> and they fill themselves in. Put anything not confirmed yet in [square brackets]: it shows as a grey "To confirm" chip. Emails and web addresses become links. Empty rows are left out.</p>
+</section>
+
+<form method="post">
+    <input type="hidden" asp-for="Stamp" />
+
+    <section class="card" id="overview">
+        <div class="card-head"><h2>Overview</h2></div>
+        <div class="form-grid">
+            <label class="field wide"><span class="field-label">Theme (under the title)</span><input asp-for="Input.Theme" maxlength="300" placeholder="e.g. The Neuro-Exposome: Mapping the Gut-Brain Axis" /></label>
+            <label class="field wide"><span class="field-label">Welcome</span><textarea asp-for="Input.Welcome" rows="3"></textarea></label>
+            <label class="field wide"><span class="field-label">Questions line</span><input asp-for="Input.WelcomeContact" /></label>
+            <label class="field wide"><span class="field-label">Countdown: "12 days until …"</span><input asp-for="Input.CountdownLabel" maxlength="300" /></label>
+        </div>
+        <h3>At a glance</h3>
+        <p class="muted small">"When" and "Where"@(Model.Staff ? ", delegates and the staff hotel" : "") come from the event. Add other facts here.</p>
+        @{ var glance = Pad(c.Glance); }
+        <div class="guide-rows">
+            @for (var i = 0; i < glance.Count; i++)
+            {
+                <div class="guide-row three@(i >= c.Glance.Count ? " blank" : "")">
+                    <label class="field"><span class="field-label">Label</span><input name="Input.Glance[@i].K" value="@glance[i].K" maxlength="80" placeholder="e.g. Exhibition" /></label>
+                    <label class="field"><span class="field-label">Big text</span><input name="Input.Glance[@i].V" value="@glance[i].V" maxlength="200" /></label>
+                    <label class="field"><span class="field-label">Small text</span><input name="Input.Glance[@i].S" value="@glance[i].S" maxlength="1000" /></label>
+                </div>
+            }
+        </div>
+        <h3>Times to remember</h3>
+        @{ var times = Pad(c.KeyTimes); }
+        <div class="guide-rows">
+            @for (var i = 0; i < times.Count; i++)
+            {
+                <div class="guide-row times-row@(i >= c.KeyTimes.Count ? " blank" : "")">
+                    <label class="field"><span class="field-label">Day</span><input name="Input.KeyTimes[@i].D" value="@times[i].D" maxlength="60" placeholder="Friday" /></label>
+                    <label class="field"><span class="field-label">Time</span><input name="Input.KeyTimes[@i].T" value="@times[i].T" maxlength="20" placeholder="08:30" /></label>
+                    <label class="field"><span class="field-label">What</span><input name="Input.KeyTimes[@i].S" value="@times[i].S" maxlength="300" /></label>
+                    <label class="check"><input type="checkbox" name="Input.KeyTimes[@i].Hot" value="true" checked="@times[i].Hot" /> Highlight</label>
+                </div>
+            }
+        </div>
+    </section>
+
+    @if (Model.Staff)
+    {
+        <section class="card" id="setup">
+            <div class="card-head"><h2>Set-up</h2></div>
+            <p class="muted small">Shown when the event has a set-up day (Settings) or you add notes here.</p>
+            <label class="field"><span class="field-label">Intro</span><textarea asp-for="Input.SetupIntro" rows="2"></textarea></label>
+            @{ Notes("Input.SetupNotes", c.SetupNotes); }
+        </section>
+    }
+
+    <section class="card" id="days">
+        <div class="card-head"><h2>Programme days</h2><a class="btn-ghost small" href="/events/@e.Id?tab=agenda">Edit the sessions</a></div>
+        <p class="muted small">Sessions come from Agenda & speakers. @(Model.Staff ? "The staff handbook shows every session." : "Untick \"Show in the delegate guide\" on a session to keep it off this guide (set-up and pack-down never show).") Leave the heading empty to show the day's first session.</p>
+        @if (Model.Days.Count == 0) { <p class="muted">No programme days yet.</p> }
+        @for (var i = 0; i < Model.Days.Count; i++)
+        {
+            var d = Model.Days[i];
+            var extra = c.Days.FirstOrDefault(x => x.Date == d.Date) ?? new GuideDay();
+            <fieldset class="guide-day">
+                <legend>@d.Name @d.DateLabel <span class="muted small">· @d.Sessions.Count session@(d.Sessions.Count == 1 ? "" : "s")</span></legend>
+                <input type="hidden" name="Input.Days[@i].Date" value="@d.Date" />
+                <div class="guide-row times-row">
+                    <label class="field"><span class="field-label">Small heading</span><input name="Input.Days[@i].Eyebrow" value="@extra.Eyebrow" maxlength="120" placeholder="@d.Eyebrow" /></label>
+                    <label class="field"><span class="field-label">Highlight</span><input name="Input.Days[@i].Headline" value="@extra.Headline" maxlength="120" placeholder="@d.Headline" /></label>
+                    <label class="field"><span class="field-label">Time</span><input name="Input.Days[@i].HeadlineTime" value="@extra.HeadlineTime" maxlength="20" placeholder="@d.HeadlineTime" /></label>
+                    <label class="check"><input type="checkbox" name="Input.Days[@i].Hot" value="true" checked="@extra.Hot" /> Dark highlight</label>
+                </div>
+                @{ Notes($"Input.Days[{i}].Notes", extra.Notes); }
+            </fieldset>
+        }
+    </section>
+
+    @if (Model.Staff)
+    {
+        <section class="card" id="roles">
+            <div class="card-head"><h2>Roles</h2></div>
+            <label class="field"><span class="field-label">Intro</span><textarea asp-for="Input.RolesIntro" rows="2"></textarea></label>
+            <h3>Duties</h3>
+            <p class="muted small">Separate names with a slash, e.g. <em>Anna / Tom</em>. Each person's card under "Staff attending" lists the duties with their name. Write "Anyone" for shared jobs.</p>
+            @{ var duties = Pad(c.Duties, 3); }
+            <div class="guide-rows">
+                @for (var i = 0; i < duties.Count; i++)
+                {
+                    <div class="guide-row three@(i >= c.Duties.Count ? " blank" : "")">
+                        <label class="field"><span class="field-label">What</span><input name="Input.Duties[@i].What" value="@duties[i].What" maxlength="200" /></label>
+                        <label class="field"><span class="field-label">Where</span><input name="Input.Duties[@i].Where" value="@duties[i].Where" maxlength="120" /></label>
+                        <label class="field"><span class="field-label">Who</span><input name="Input.Duties[@i].Who" value="@duties[i].Who" maxlength="300" /></label>
+                    </div>
+                }
+            </div>
+            <h3>What we expect from everyone</h3>
+            @{ Notes("Input.Expect", c.Expect, "Add an expectation"); }
+        </section>
+    }
+
+    <section class="card" id="travel">
+        <div class="card-head"><h2>Travel</h2></div>
+        <label class="field"><span class="field-label">Intro</span><textarea asp-for="Input.TravelIntro" rows="2"></textarea></label>
+        <h3>Journey</h3>
+        <p class="muted small">Places and the ways between them, in order. Tick "Way between" for Train, Walk and so on.</p>
+        @{ var journey = Pad(c.Journey); }
+        <div class="guide-rows">
+            @for (var i = 0; i < journey.Count; i++)
+            {
+                <div class="guide-row times-row@(i >= c.Journey.Count ? " blank" : "")">
+                    <label class="field"><span class="field-label">Place or way</span><input name="Input.Journey[@i].Label" value="@journey[i].Label" maxlength="80" /></label>
+                    <label class="field"><span class="field-label">Detail</span><input name="Input.Journey[@i].Detail" value="@journey[i].Detail" maxlength="120" /></label>
+                    <span></span>
+                    <label class="check"><input type="checkbox" name="Input.Journey[@i].Leg" value="true" checked="@journey[i].Leg" /> Way between</label>
+                </div>
+            }
+        </div>
+        <div class="form-grid">
+            <label class="field"><span class="field-label">From the airport (one step per line)</span><textarea asp-for="FromAirportText" rows="5"></textarea></label>
+            <label class="field"><span class="field-label">Going home (one step per line)</span><textarea asp-for="GoingHomeText" rows="5"></textarea></label>
+        </div>
+        <h3>@(Model.Staff ? "Other hotels" : "Hotels")</h3>
+        @if (Model.Staff) { <p class="muted small">The event's hotels (Staff & travel) are listed with who stays there. Add any others here, e.g. the speakers' hotel.</p> }
+        @{ var hotels = Pad(c.Hotels, 1); }
+        <div class="guide-rows">
+            @for (var i = 0; i < hotels.Count; i++)
+            {
+                <div class="guide-row four@(i >= c.Hotels.Count ? " blank" : "")">
+                    <label class="field"><span class="field-label">For</span><input name="Input.Hotels[@i].Who" value="@hotels[i].Who" maxlength="80" placeholder="e.g. Partner hotel" /></label>
+                    <label class="field"><span class="field-label">Hotel</span><input name="Input.Hotels[@i].Name" value="@hotels[i].Name" maxlength="160" /></label>
+                    <label class="field"><span class="field-label">Address</span><input name="Input.Hotels[@i].Address" value="@hotels[i].Address" maxlength="300" /></label>
+                    <label class="field"><span class="field-label">Note</span><input name="Input.Hotels[@i].Note" value="@hotels[i].Note" maxlength="1000" /></label>
+                </div>
+            }
+        </div>
+        <label class="field"><span class="field-label">Note under the hotels</span><textarea asp-for="Input.HotelNote" rows="2"></textarea></label>
+    </section>
+
+    <section class="card" id="practical">
+        <div class="card-head"><h2>Practical</h2></div>
+        <label class="field"><span class="field-label">Intro</span><input asp-for="Input.PracticalIntro" /></label>
+        @if (Model.Staff && e.Venue?.WifiInfo is not null) { <p class="muted small">The venue's Wi-Fi details are added automatically unless you add a "Wi-Fi" topic.</p> }
+        @{ Notes("Input.Practical", c.Practical, "Add a topic"); }
+    </section>
+
+    <section class="card" id="downloads">
+        <div class="card-head"><h2>Downloads</h2><a class="btn-ghost small" href="/events/@e.Id?tab=files">Files & notes</a></div>
+        <p class="muted small">Pick files from the event's Files & notes (agenda PDF, slides…): attached files and web links. Only the picked files can be opened from the guide.</p>
+        @if (Model.Documents.Count == 0) { <p class="muted">No attached files or web links on the event yet. Attach them on the Files & notes tab.</p> }
+        else
+        {
+            <div class="guide-docs">
+                @foreach (var d in Model.Documents)
+                {
+                    <label class="check"><input type="checkbox" name="Input.DocumentIds" value="@d.Id" checked="@c.DocumentIds.Contains(d.Id)" /> @d.Name</label>
+                }
+            </div>
+        }
+        <label class="field"><span class="field-label">Intro</span><input asp-for="Input.ResourcesIntro" /></label>
+    </section>
+
+    <section class="card" id="contacts">
+        <div class="card-head"><h2>Contacts</h2></div>
+        @if (Model.Staff) { <p class="muted small">Event leads (from the guest list, with their phone and email) and the venue contact are added automatically.</p> }
+        @{ var contacts = Pad(c.Contacts, 1); }
+        <div class="guide-rows">
+            @for (var i = 0; i < contacts.Count; i++)
+            {
+                <div class="guide-row three@(i >= c.Contacts.Count ? " blank" : "")">
+                    <label class="field"><span class="field-label">Name</span><input name="Input.Contacts[@i].Name" value="@contacts[i].Name" maxlength="120" /></label>
+                    <label class="field"><span class="field-label">Role</span><input name="Input.Contacts[@i].Role" value="@contacts[i].Role" maxlength="200" /></label>
+                    <label class="field"><span class="field-label">Phone numbers and emails (one per line)</span><textarea name="Input.Contacts[@i].Lines" rows="2">@string.Join("\n", contacts[i].Lines)</textarea></label>
+                </div>
+            }
+        </div>
+        <div class="form-grid">
+            <label class="field"><span class="field-label">Emergency number</span><input asp-for="Input.EmergencyNumber" maxlength="20" placeholder="112" /></label>
+            <label class="field"><span class="field-label">Emergency note</span><input asp-for="Input.EmergencyNote" maxlength="300" /></label>
+        </div>
+        <label class="field"><span class="field-label">Footer</span><input asp-for="Input.Footer" maxlength="300" /></label>
+    </section>
+
+    <div class="form-bar sticky-save">
+        <button type="submit" class="btn">Save</button>
+        <button type="submit" class="btn-ghost" name="then" value="preview">Save and preview</button>
+        <a class="btn-ghost" href="/events/@e.Id/guides">Cancel</a>
+    </div>
+</form>

@@ -14,7 +14,9 @@ WORKDIR /app
 COPY --from=build /app .
 COPY db/2026-12-01-staff-speaker-profiles.sql /app/profile-schema.sql
 COPY db/2026-12-02-event-documents.sql /app/event-documents-schema.sql
+COPY db/2026-12-02-event-guides.sql /app/event-guides-schema.sql
 ENV NORDIC_EVENTS_DOCUMENT_SCHEMA=/app/event-documents-schema.sql
+ENV NORDIC_EVENTS_GUIDE_SCHEMA=/app/event-guides-schema.sql
 ENV ASPNETCORE_ENVIRONMENT=Production DOTNET_CLI_TELEMETRY_OPTOUT=1 NORDIC_EVENTS_PROFILE_SCHEMA=/app/profile-schema.sql
 EXPOSE 8080
 CMD ["sh", "-c", "ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8080} exec dotnet NordicEvents.Web.dll"]

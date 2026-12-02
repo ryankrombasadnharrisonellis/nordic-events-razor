@@ -859,3 +859,17 @@ public class DesignAttachment
     public string? UploadedById { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+
+// The delegate guide or staff handbook of one event (own schema, see db/2026-12-02-event-guides.sql).
+// Content holds only the hand-written parts; dates, venue, programme, speakers, hotels and team come live from the event.
+public class EventGuide
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public string Kind { get; set; } = "DELEGATE"; // DELEGATE | STAFF
+    public string Token { get; set; } = "";
+    public bool Enabled { get; set; }
+    public string Content { get; set; } = "{}"; // jsonb
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public string? UpdatedById { get; set; }
+}

@@ -302,13 +302,14 @@ public static partial class Kinds
             new() { Name = "track", Label = "Track" },
             new() { Name = "capacity", Label = "Capacity", Type = FieldType.Int },
             new() { Name = "cpdPoints", Label = "CPD points", Type = FieldType.Float, Step = "0.5" },
+            new() { Name = "isPublic", Label = "Delegate guide", Type = FieldType.Bool, CheckLabel = "Show in the delegate guide (untick for team-only items like briefings)" },
             new() { Name = "description", Label = "Description", Type = FieldType.Textarea, Wide = true },
             new() { Name = "notes", Label = "Notes for the team", Type = FieldType.Textarea, Wide = true },
         ],
         Defaults = c =>
         {
             var start = Tz.ToUtc(Tz.Local(c.Event.StartDate, c.Event.Timezone).Date.AddHours(9), c.Event.Timezone);
-            return new() { ["type"] = SessionType.Talk, ["recorded"] = true, ["startsAt"] = start, ["endsAt"] = start.AddMinutes(45), ["speakerIds"] = new List<string>() };
+            return new() { ["type"] = SessionType.Talk, ["isPublic"] = true, ["recorded"] = true, ["startsAt"] = start, ["endsAt"] = start.AddMinutes(45), ["speakerIds"] = new List<string>() };
         },
         Load = async (db, row) => await db.Entry((Session)row).Collection(s => s.Speakers).LoadAsync(),
         LocalValue = (row, name) => name == "speakerIds" ? ((Session)row).Speakers.Select(x => x.SpeakerId).ToList() : null,
