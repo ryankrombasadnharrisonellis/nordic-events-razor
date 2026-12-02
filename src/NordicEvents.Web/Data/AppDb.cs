@@ -142,6 +142,9 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
         m.Entity<DesignJob>().HasMany(x => x.Attachments).WithOne().HasForeignKey(x => x.JobId);
         m.Entity<DesignJob>().HasOne(x => x.RequestedBy).WithMany().HasForeignKey(x => x.RequestedById);
 
+        m.Entity<AttendeeHubAccess>().ToTable("AttendeeHubAccess", "attendee_hub").HasKey(x => x.AttendeeId);
+        m.Entity<AttendeeHubSession>().ToTable("AttendeeHubSession", "attendee_hub").HasKey(x => new { x.AttendeeId, x.SessionId });
+
         foreach (var entity in m.Model.GetEntityTypes())
         {
             entity.SetTableName(entity.ClrType == typeof(EventTask) ? "Task" : entity.ClrType.Name);

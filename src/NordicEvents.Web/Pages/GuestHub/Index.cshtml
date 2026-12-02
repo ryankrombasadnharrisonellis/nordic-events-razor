@@ -1,0 +1,97 @@
+@page "/attendee"
+@model NordicEvents.Web.Pages.GuestHub.IndexModel
+@{
+    Layout = null;
+    var e = Model.Event;
+    var saved = Model.Sessions.Count(s => Model.Picks.GetValueOrDefault(s.Id)?.Saved == true);
+    var view = Model.View is "saved" or "feedback" ? Model.View : "programme";
+    var now = DateTime.UtcNow;
+    var shown = Model.Sessions.Where(s => view == "saved" ? Model.Picks.GetValueOrDefault(s.Id)?.Saved == true
+        : view != "feedback" || s.EndsAt <= now).ToList();
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>@(e?.Name ?? "Attendee hub") · Nordic Events</title>
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/attendee.css" asp-append-version="true" />
+</head>
+<body class="attendee-hub" data-theme="@(e is null ? null : EventView.Theme(e))">
+    <header class="attendee-bar"><img src="/brand/nordic-dnalife.png" alt="Nordic Laboratories and dnalife" />
+        <strong>Nordic Events</strong>
+        @if (e is not null) { <form method="post" asp-page-handler="Leave"><button class="btn-ghost small" type="submit">Leave hub</button></form> }
+    </header>
+    <main>
+        <header class="attendee-hero">
+            @if (e is not null) { <p>Attendee hub</p> }
+            <h1>@(e?.Name ?? "Attendee hub")</h1>
+            @if (e is not null) { <p>@Fmt.Range(Tz.Local(e.StartDate, e.Timezone), Tz.Local(e.EndDate, e.Timezone)) · @EventView.Where(e)</p> }
+        </header>
+        @if (e is null)
+        {
+            <section class="attendee-panel">
+                <h2>Enter your access code</h2>
+                <p>Use the code provided by your event team.</p>
+                @if (Model.Error is not null) { <p class="error-box" role="alert">@Model.Error</p> }
+                <form method="post" asp-page-handler="Enter" class="field">
+                    <label for="hub-code">Access code</label>
+                    <input id="hub-code" name="code" maxlength="36" required spellcheck="false" autocapitalize="off" />
+                    <div><button class="btn" type="submit">Open attendee hub</button></div>
+                </form>
+            </section>
+        }
+        else
+        {
+            <nav class="seg attendee-nav" aria-label="Attendee hub">
+                <a class="@(view == "programme" ? "active" : null)" aria-current="@(view == "programme" ? "page" : null)" href="/attendee">Programme</a>
+                <a class="@(view == "saved" ? "active" : null)" aria-current="@(view == "saved" ? "page" : null)" href="/attendee?view=saved">My schedule · @saved</a>
+                <a class="@(view == "feedback" ? "active" : null)" aria-current="@(view == "feedback" ? "page" : null)" href="/attendee?view=feedback">Feedback</a>
+            </nav>
+            @if (TempData["HubMessage"] is string message) { <p class="flash" role="status">@message</p> }
+            <div class="attendee-heading"><h2>@(view == "saved" ? "My schedule" : view == "feedback" ? "Session feedback" : "Programme")</h2><span class="muted">@Tz.City(e.Timezone) time</span></div>
+            @foreach (var day in shown.GroupBy(s => Tz.DayKey(s.StartsAt, e.Timezone)))
+            {
+                <section class="attendee-day">
+                    <h3>@Fmt.Date(Tz.Local(day.First().StartsAt, e.Timezone), "dddd d MMMM")</h3>
+                    @foreach (var session in day)
+                    {
+                        var pick = Model.Picks.GetValueOrDefault(session.Id);
+                        <article class="attendee-session" id="session-@session.Id">
+                            <time class="badge blue" datetime="@session.StartsAt.ToString("O")">@Tz.Time(session.StartsAt, e.Timezone)–@Tz.Time(session.EndsAt, e.Timezone)</time>
+                            <div>
+                                <h4>@session.Title</h4>
+                                <p class="muted small">@string.Join(" · ", new[] { session.Room, session.Track, string.Join(", ", session.Speakers.Select(s => s.Speaker?.Name).OfType<string>()) }.Where(s => !string.IsNullOrWhiteSpace(s)))</p>
+                                @if (!string.IsNullOrWhiteSpace(session.Description)) { <p>@session.Description</p> }
+                            </div>
+                            <form method="post" asp-page-handler="Update" asp-route-view="@view">
+                                <input type="hidden" name="sessionId" value="@session.Id" />
+                                @if (view == "feedback")
+                                {
+                                    <label class="sr-only" for="rating-@session.Id">Rating for @session.Title</label>
+                                    <select id="rating-@session.Id" name="rating" required>
+                                        <option value="">Rate out of 5</option>
+                                        @for (var n = 5; n >= 1; n--) { <option value="@n" selected="@(pick?.Rating == n)">@n / 5</option> }
+                                    </select>
+                                    <button class="btn small" type="submit">Save rating</button>
+                                }
+                                else
+                                {
+                                    <button class="btn-ghost small" name="save" value="@(pick?.Saved == true ? "false" : "true")" type="submit">@(pick?.Saved == true ? "Remove session" : "Save session")</button>
+                                }
+                            </form>
+                        </article>
+                    }
+                </section>
+            }
+            @if (shown.Count == 0)
+            {
+                <p class="attendee-panel">@(view == "saved" ? "Save a session from the programme to build your schedule." : view == "feedback" ? "Ratings open after each session ends." : "The programme has no published sessions yet.")</p>
+            }
+        }
+    </main>
+</body>
+</html>

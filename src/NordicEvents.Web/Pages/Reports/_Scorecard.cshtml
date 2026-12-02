@@ -3,6 +3,7 @@
 @{
     var e = Model.Event;
     var plan = Model.Plan;
+    var ratings = ViewData["HubRatings"] as Dictionary<string, (int Count, double Average)>;
     var money = Model.Financials;
     string Cash(double? n) => IndexModel.Cash(n, e.Currency);
 }
@@ -66,12 +67,17 @@
         <div class="card-head"><div><h2>Session attendance</h2><p class="muted small">Based on scans recorded in Event desk</p></div>
             <a class="btn-ghost small" href="/events/@e.Id/desk">Open Event desk</a></div>
         <div class="table-wrap">
-            <table><thead><tr><th>Session</th><th>Local start</th><th>Room</th><th>Checked in</th><th>Capacity used</th></tr></thead><tbody>
+            <table><thead><tr><th>Session</th><th>Local start</th><th>Room</th><th>Checked in</th><th>Capacity used</th>@if (Model.Rights.Sees("post")) { <th>Attendee rating</th> }</tr></thead><tbody>
             @foreach (var s in e.Sessions.OrderBy(s => s.StartsAt))
             {
                 var count = s.Attendance.Select(a => a.AttendeeId).Distinct().Count();
                 <tr><td class="strong">@s.Title</td><td>@Fmt.Date(Tz.Local(s.StartsAt, e.Timezone), "d MMM HH:mm")</td><td>@s.Room</td><td>@count</td>
-                    <td>@if (s.Capacity is > 0) { <span class="badge @(count > s.Capacity ? "red" : "blue")">@count of @s.Capacity · @IndexModel.Percent((double)count / s.Capacity.Value)</span> } else { <span class="muted">No capacity set</span> }</td></tr>
+                    <td>@if (s.Capacity is > 0) { <span class="badge @(count > s.Capacity ? "red" : "blue")">@count of @s.Capacity · @IndexModel.Percent((double)count / s.Capacity.Value)</span> } else { <span class="muted">No capacity set</span> }</td>
+                    @if (Model.Rights.Sees("post"))
+                    {
+                        <td>@if (ratings?.TryGetValue(s.Id, out var rating) == true) { <span>@rating.Average.ToString("0.0") / 5 · @rating.Count @(rating.Count == 1 ? "rating" : "ratings")</span> } else { <span class="muted">No ratings yet</span> }</td>
+                    }
+                </tr>
             }
             </tbody></table>
         </div>

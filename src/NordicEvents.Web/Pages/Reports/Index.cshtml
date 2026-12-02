@@ -14,7 +14,7 @@
 }
 @if (Model.Scorecard is { } card)
 {
-    <partial name="_Scorecard" model="card" />
+    <partial name="_Scorecard" model="card" view-data='new ViewDataDictionary(ViewData) { ["HubRatings"] = Model.HubRatings }' />
 }
 else
 {

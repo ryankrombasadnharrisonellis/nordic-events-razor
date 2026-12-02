@@ -27,6 +27,8 @@ public class IndexModel(AppDb db) : AppPage(db)
     public Row? Scorecard { get; private set; }
     public bool CanSeeMoney => Access.CanManageEvents(Me.Role) || Me.Role == Role.Finance;
 
+    public Dictionary<string, (int Count, double Average)> HubRatings { get; private set; } = [];
+
     public async Task<IActionResult> OnGetAsync(string? eventId)
     {
         var query = Db.Events.AsNoTracking().AsSplitQuery().Include(e => e.Brands).ThenInclude(b => b.Brand).Include(e => e.Venue)
@@ -40,7 +42,18 @@ public class IndexModel(AppDb db) : AppPage(db)
             var e = await query.Include(x => x.Sessions).ThenInclude(s => s.Attendance).Include(x => x.Report).Include(x => x.Reviews).ThenInclude(r => r.Supplier)
                 .Include(x => x.Reviews).ThenInclude(r => r.Venue).FirstOrDefaultAsync(x => x.Id == eventId || x.Slug == eventId);
             if (e is null) return NotFound();
-            Scorecard = Build(e, await Access.ForEventAsync(Db, Me, e.Id), DateTime.UtcNow);
+            var eventRights = await Access.ForEventAsync(Db, Me, e.Id);
+            Scorecard = Build(e, eventRights, DateTime.UtcNow);
+            if (eventRights.Sees("agenda") && eventRights.Sees("attendees") && eventRights.Sees("post"))
+            {
+                var ratings = await (from rating in Db.Set<AttendeeHubSession>().AsNoTracking()
+                                     join session in Db.Sessions on rating.SessionId equals session.Id
+                                     join attendee in Db.Attendees on rating.AttendeeId equals attendee.Id
+                                     where session.EventId == e.Id && attendee.EventId == e.Id && rating.Rating != null
+                                     group rating by rating.SessionId into g
+                                     select new { Id = g.Key, Count = g.Count(), Average = g.Average(r => (double)r.Rating!.Value) }).ToListAsync();
+                HubRatings = ratings.ToDictionary(r => r.Id, r => (r.Count, r.Average));
+            }
             ViewData["Title"] = "Event scorecard";
             ViewData["Subtitle"] = e.Name;
             return Page();

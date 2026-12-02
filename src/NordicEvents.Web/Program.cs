@@ -62,6 +62,14 @@ if (builder.Configuration["NORDIC_EVENTS_PROFILE_SCHEMA"] is { Length: > 0 } sch
     await db.Database.ExecuteSqlRawAsync(sql);
     app.Logger.LogInformation("Staff and speaker profile schema verified.");
 }
+if (builder.Configuration["NORDIC_EVENTS_ATTENDEE_SCHEMA"] is { Length: > 0 } attendeeSchemaPath)
+{
+    await using var releaseScope = app.Services.CreateAsyncScope();
+    var db = releaseScope.ServiceProvider.GetRequiredService<AppDb>();
+    await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(attendeeSchemaPath));
+    app.Logger.LogInformation("Attendee hub schema verified.");
+}
+
 app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment()) app.UseExceptionHandler("/Error");

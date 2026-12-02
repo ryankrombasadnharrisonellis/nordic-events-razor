@@ -891,3 +891,19 @@ public class SessionAttendance
     public string? ScannedBy { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+
+
+public class AttendeeHubAccess
+{
+    public string AttendeeId { get; set; } = "";
+    public string CodeHash { get; set; } = "";
+    public DateTime ExpiresAt { get; set; }
+}
+
+public class AttendeeHubSession
+{
+    public string AttendeeId { get; set; } = "";
+    public string SessionId { get; set; } = "";
+    public bool Saved { get; set; }
+    public int? Rating { get; set; }
+}

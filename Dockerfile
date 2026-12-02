@@ -13,6 +13,8 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
 COPY db/2026-12-01-staff-speaker-profiles.sql /app/profile-schema.sql
+COPY db/2026-12-02-attendee-hub.sql /app/attendee-hub-schema.sql
+ENV NORDIC_EVENTS_ATTENDEE_SCHEMA=/app/attendee-hub-schema.sql
 ENV ASPNETCORE_ENVIRONMENT=Production DOTNET_CLI_TELEMETRY_OPTOUT=1 NORDIC_EVENTS_PROFILE_SCHEMA=/app/profile-schema.sql
 EXPOSE 8080
 CMD ["sh", "-c", "ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8080} exec dotnet NordicEvents.Web.dll"]
