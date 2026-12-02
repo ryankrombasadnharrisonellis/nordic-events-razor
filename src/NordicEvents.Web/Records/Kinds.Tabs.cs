@@ -8,11 +8,11 @@ namespace NordicEvents.Web.Records;
 
 // Kinds for the other event tabs: Staff & travel (people, hotel stays, hotels, travel bookings), Agenda (sessions),
 // Food (catering), Event materials (materials list, stock for sale), Pricing & orders (offers, stands) and
-// Post-event (leads, feedback). Same fields, rules and wording as the Node app.
+// Post-event (leads). Same fields, rules and wording as the Node app.
 public static partial class Kinds
 {
     private static partial IEnumerable<RecordKind> More() =>
-        [Staff, HotelStay, Hotels, TravelLegs, Catering, Sessions, Kit, StockLines, Offers, Exhibitors, Leads, Feedback];
+        [Staff, HotelStay, Hotels, TravelLegs, Catering, Sessions, Kit, StockLines, Offers, Exhibitors, Leads];
 
     public static readonly string[] StaffRoles = ["Event lead", "Stand staff", "Sales", "Speaker host", "Registration desk", "Logistics", "Clinical educator"];
     public static readonly string[] Teams = ["Management", "Admin", "Clinical", "Marketing", "PR", "Sales Team", "Bus Dev DACH", "Tech", "Speaker", "Videographer", "Guest"];
@@ -302,14 +302,13 @@ public static partial class Kinds
             new() { Name = "track", Label = "Track" },
             new() { Name = "capacity", Label = "Capacity", Type = FieldType.Int },
             new() { Name = "cpdPoints", Label = "CPD points", Type = FieldType.Float, Step = "0.5" },
-            new() { Name = "isPublic", Label = "Public agenda", Type = FieldType.Bool, CheckLabel = "Show on the public agenda" },
             new() { Name = "description", Label = "Description", Type = FieldType.Textarea, Wide = true },
             new() { Name = "notes", Label = "Notes for the team", Type = FieldType.Textarea, Wide = true },
         ],
         Defaults = c =>
         {
             var start = Tz.ToUtc(Tz.Local(c.Event.StartDate, c.Event.Timezone).Date.AddHours(9), c.Event.Timezone);
-            return new() { ["type"] = SessionType.Talk, ["isPublic"] = true, ["recorded"] = true, ["startsAt"] = start, ["endsAt"] = start.AddMinutes(45), ["speakerIds"] = new List<string>() };
+            return new() { ["type"] = SessionType.Talk, ["recorded"] = true, ["startsAt"] = start, ["endsAt"] = start.AddMinutes(45), ["speakerIds"] = new List<string>() };
         },
         Load = async (db, row) => await db.Entry((Session)row).Collection(s => s.Speakers).LoadAsync(),
         LocalValue = (row, name) => name == "speakerIds" ? ((Session)row).Speakers.Select(x => x.SpeakerId).ToList() : null,
@@ -538,30 +537,5 @@ public static partial class Kinds
         },
         Describe = (r, _) => { var l = (Lead)r; return Task.FromResult($"{l.Name}{(l.Organisation is null ? "" : $" ({l.Organisation})")}"); },
         Summary = (verb, what, r, before) => before is not null && !Equals(r["status"], before["status"]) ? $"Lead {what} → {Fmt.Label(r["status"]).ToLowerInvariant()}" : $"{verb} lead: {what}",
-    };
-
-    public static readonly RecordKind Feedback = new()
-    {
-        Key = "feedback", Path = "feedback", Noun = "feedback", Entity = typeof(Feedback), EntityName = "Feedback", Tab = "post", Anchor = "f",
-        Title = "Add feedback", EditTitle = _ => "Feedback", Subtitle = _ => "From a delegate, the team or a speaker", SubmitLabel = "Add feedback", DeleteLabel = "Remove feedback",
-        Perms = TeamAndFinance(),
-        Fields = c =>
-        [
-            new() { Name = "source", Label = "From", Type = FieldType.Ref, NoEmpty = true, Options = [new("ATTENDEE", "A delegate"), new("STAFF", "The team"), new("SPEAKER", "A speaker")] },
-            new() { Name = "rating", Label = "Rating", Type = FieldType.Int, Required = true, Min = 1, Placeholder = "Choose…",
-                Options = [new("5", "★★★★★ Excellent"), new("4", "★★★★ Good"), new("3", "★★★ OK"), new("2", "★★ Poor"), new("1", "★ Very poor")] },
-            new() { Name = "nps", Label = "Would recommend (0-10)", Type = FieldType.Int, Hint = "9-10 = promoter, 0-6 = detractor" },
-            new() { Name = "attendeeId", Label = "Delegate", Type = FieldType.Ref, Placeholder = "Anonymous", Show = new("source", ["ATTENDEE"]),
-                Options = c.Event.Attendees.OrderBy(a => a.LastName).Select(a => new Opt(a.Id, $"{a.FirstName} {a.LastName}")).ToArray() },
-            new() { Name = "comment", Label = "What they said", Type = FieldType.Textarea, Wide = true },
-        ],
-        Defaults = _ => new() { ["source"] = "ATTENDEE" },
-        Prepare = s =>
-        {
-            if (s.Merged("rating") is int r && r > 5) throw new UserError("Rating is 1 to 5");
-            if (s.Merged("nps") is int n && n > 10) throw new UserError("Would recommend is 0 to 10");
-            return Task.CompletedTask;
-        },
-        Describe = (r, _) => { var f = (Feedback)r; return Task.FromResult($"{f.Rating}/5{(f.Comment is null ? "" : $" - \"{(f.Comment.Length > 40 ? f.Comment[..40] : f.Comment)}\"")}"); },
     };
 }

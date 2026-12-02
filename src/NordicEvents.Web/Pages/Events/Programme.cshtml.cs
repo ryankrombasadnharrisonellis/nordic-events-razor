@@ -12,7 +12,6 @@ public class ProgrammeModel(AppDb db) : AppPage(db)
     [BindProperty(SupportsGet = true)] public string? Day { get; set; }
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }
     [BindProperty(SupportsGet = true)] public string? Room { get; set; }
-    [BindProperty(SupportsGet = true)] public bool Guest { get; set; }
     public Event Event { get; private set; } = null!;
     public List<string> Days { get; private set; } = [];
     public List<string> Rooms { get; private set; } = [];
@@ -25,7 +24,7 @@ public class ProgrammeModel(AppDb db) : AppPage(db)
         if (e is null) return NotFound();
         if (!(await Access.ForEventAsync(Db, Me, e.Id)).Sees("agenda")) return StatusCode(403);
         Event = e;
-        var sessions = await Db.Sessions.AsNoTracking().Where(s => s.EventId == e.Id && (!Guest || s.IsPublic))
+        var sessions = await Db.Sessions.AsNoTracking().Where(s => s.EventId == e.Id)
             .Include(s => s.Speakers).ThenInclude(sp => sp.Speaker)
             .OrderBy(s => s.StartsAt).ThenBy(s => s.Title).ToListAsync();
         Days = sessions.Select(s => Tz.DayKey(s.StartsAt, e.Timezone)).Distinct().ToList();

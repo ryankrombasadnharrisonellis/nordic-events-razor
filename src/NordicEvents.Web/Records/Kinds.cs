@@ -108,7 +108,7 @@ public static partial class Kinds
         Title = "Add a delegate", EditTitle = r => $"{((Attendee)r).FirstName} {((Attendee)r).LastName}", SubmitLabel = "Add delegate",
         Subtitle = c => c.Row is Attendee a ? string.Join(" · ", new[] { a.OrderNo, a.Country }.Where(s => !string.IsNullOrEmpty(s))) : "Most delegates come from VMS orders",
         DeleteQuestion = "Remove this delegate completely? To keep them on the list but out of the counts, set Payment to Cancelled instead.",
-        // Finance: payment fields. Staff at the desk: walk-ins (check-in itself is its own action)
+        // Finance: payment fields. Staff: walk-ins (check-in itself is its own action)
         Perms = { [Role.Finance] = new(Fields: ["payment", "paymentNote"]), [Role.Staff] = new(Create: (b, _) => b.GetValueOrDefault("isWalkIn") is true) },
         Fields = c =>
         {
@@ -188,11 +188,11 @@ public static partial class Kinds
         if (d.GetValueOrDefault("status") is RegistrationStatus st && st != RegistrationStatus.CheckedIn) { d["checkedInAt"] = null; d["checkedInBy"] = null; }
     }
 
-    // A walk-in at the desk: registered and checked in straight away
+    // A walk-in on the day: registered and checked in straight away
     public static readonly RecordKind WalkIn = new()
     {
         Key = "walk-in", Path = "attendees", Noun = "delegate", Entity = typeof(Attendee), EntityName = "Attendee", Tab = "attendees", Anchor = "a",
-        Title = "Walk-in at the desk", Subtitle = _ => "Registers them and checks them in straight away", SubmitLabel = "Check in", NoDelete = true,
+        Title = "Walk-in", Subtitle = _ => "Registers them and checks them in straight away", SubmitLabel = "Check in", NoDelete = true,
         Note = "The delegate is saved to this event. Live customer matching is awaiting the VMS integration.",
         Perms = Attendees.Perms,
         CreateMarks = new Dictionary<string, object?> { ["isWalkIn"] = true },

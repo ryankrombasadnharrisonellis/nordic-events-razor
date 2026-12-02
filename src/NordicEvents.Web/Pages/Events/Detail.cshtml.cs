@@ -49,14 +49,13 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
     public int AttendeeCount { get; private set; }
     public int Paid { get; private set; }
     public int Pending { get; private set; }
-    public bool CanRunDesk { get; private set; }
+    public bool CanCheckIn { get; private set; }
     public List<(string Text, string? Href)> Warnings { get; private set; } = [];
     public PlanCalculator.Plan Plan { get; private set; } = null!;
     public Dictionary<string, MaterialBookings.Clash> Clashes { get; private set; } = [];
     public List<Asset> Assets { get; private set; } = [];
     public List<Shipment> Shipments { get; private set; } = [];
     public List<Supplier> Suppliers { get; private set; } = [];
-    public Dictionary<string, double> Cpd { get; private set; } = [];
     public Dictionary<string, (string? Photo, string? Color)> StaffPhotos { get; private set; } = [];
 
     // This page as it is now (forms come back here)
@@ -95,10 +94,10 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
             .Include(x => x.Attendees).Include(x => x.Staff).ThenInclude(p => p.Speaker).Include(x => x.Hotels).Include(x => x.TravelLegs)
             .Include(x => x.Kit).ThenInclude(k => k.CatalogueItem).Include(x => x.Exhibitors).Include(x => x.StockLines).ThenInclude(s => s.Product)
             .Include(x => x.BudgetLines).ThenInclude(b => b.Supplier)
-            .Include(x => x.Sessions).ThenInclude(s => s.Speakers).ThenInclude(sp => sp.Speaker).Include(x => x.Sessions).ThenInclude(s => s.Attendance)
+            .Include(x => x.Sessions).ThenInclude(s => s.Speakers).ThenInclude(sp => sp.Speaker)
             .Include(x => x.Catering).ThenInclude(c => c.Supplier).Include(x => x.Comments).ThenInclude(c => c.User).Include(x => x.Documents)
             .Include(x => x.Offers).ThenInclude(o => o.Product).Include(x => x.Orders).ThenInclude(o => o.Attendee)
-            .Include(x => x.Leads).Include(x => x.Feedback).Include(x => x.Reviews).ThenInclude(r => r.Supplier)
+            .Include(x => x.Leads).Include(x => x.Reviews).ThenInclude(r => r.Supplier)
             .Include(x => x.Reviews).ThenInclude(r => r.Venue).Include(x => x.Reviews).ThenInclude(r => r.User).Include(x => x.Report)
             .FirstOrDefaultAsync(x => x.Id == Id || x.Slug == Id);
         if (e is null) return false;
@@ -106,7 +105,7 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         Id = e.Id;
         Rights = await Access.ForEventAsync(Db, Me, e.Id);
         Tabs = AllTabs.Where(t => t.Area is null || (Rights.Sees(t.Area) && (t.Area != "budget" || Rights.Money))).Select(t => (t.Key, t.Label)).ToList();
-        CanRunDesk = Access.CanRunDesk(Me, Rights);
+        CanCheckIn = Access.CanCheckIn(Me, Rights);
         Plan = PlanCalculator.Compute(e, DateTime.UtcNow);
 
         // Catalogue items another event also holds on overlapping dates (Node adds these to the plan's warnings)
@@ -122,21 +121,13 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
 
         // What this person may see: hidden areas are emptied before the page is built
         if (Rights.Sees("tasks")) Tasks = e.Tasks.OrderBy(t => t.DueDate == null).ThenBy(t => t.DueDate).ThenBy(t => t.SortOrder).ToList();
-        if (Rights.Sees("attendees"))
-        {
-            Attendees = e.Attendees.OrderBy(a => a.LastName).ThenBy(a => a.FirstName).ToList();
-            // CPD points from the sessions each delegate was scanned into at the door
-            Cpd = e.Sessions.Where(x => x.CpdPoints is > 0).SelectMany(x => x.Attendance.Select(at => (at.AttendeeId, Points: x.CpdPoints!.Value)))
-                .GroupBy(x => x.AttendeeId).ToDictionary(g => g.Key, g => g.Sum(x => x.Points));
-        }
-        // Who sat in which session is attendee data, even though sessions belong to the agenda
-        else foreach (var x in e.Sessions) x.Attendance = [];
+        if (Rights.Sees("attendees")) Attendees = e.Attendees.OrderBy(a => a.LastName).ThenBy(a => a.FirstName).ToList();
         if (!Rights.Sees("staff")) { e.Staff = []; e.Hotels = []; e.TravelLegs = []; }
         if (!Rights.Sees("agenda")) e.Sessions = [];
         if (!Rights.Sees("food")) e.Catering = [];
         if (!Rights.Sees("kit")) { e.Kit = []; e.StockLines = []; Clashes = []; }
         if (!Rights.Sees("sales")) { e.Offers = []; e.Orders = []; e.Exhibitors = []; }
-        if (!Rights.Sees("post")) { e.Leads = []; e.Feedback = []; e.Reviews = []; e.Report = null; }
+        if (!Rights.Sees("post")) { e.Leads = []; e.Reviews = []; e.Report = null; }
         if (!Rights.Sees("files")) { e.Documents = []; e.Comments = []; }
         if (!Rights.Money)
         {
@@ -367,11 +358,11 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
     public async Task<IActionResult> OnPostCheckInAsync(string attendeeId)
     {
         if (!await LoadAsync()) return NotFound();
-        if (!Access.CanEdit(Me.Role) || !CanRunDesk) return StatusCode(StatusCodes.Status403Forbidden);
+        if (!Access.CanEdit(Me.Role) || !CanCheckIn) return StatusCode(StatusCodes.Status403Forbidden);
         var a = Attendees.FirstOrDefault(x => x.Id == attendeeId);
         if (a is null) return NotFound();
         await using var tx = await Db.Database.BeginTransactionAsync();
-        // One conditional update: two desks at once → one check-in, one activity row (same rule as the Node app)
+        // One conditional update: two people at once → one check-in, one activity row (same rule as the Node app)
         var changed = await Db.Attendees
             .Where(x => x.Id == a.Id && (x.Status == RegistrationStatus.Registered || x.Status == RegistrationStatus.NoShow)
                 && x.Payment != PaymentStatus.Cancelled && x.Payment != PaymentStatus.RecordingsOnly)

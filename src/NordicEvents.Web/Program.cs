@@ -33,7 +33,6 @@ builder.Services.AddScoped<NordicEvents.Web.Services.EventWriter>();
 builder.Services.AddScoped<NordicEvents.Web.Services.AccessWriter>();
 builder.Services.AddScoped<NordicEvents.Web.Services.TaskService>();
 builder.Services.AddScoped<NordicEvents.Web.Services.MaterialsService>();
-builder.Services.AddScoped<NordicEvents.Web.Services.DeskService>();
 builder.Services.AddScoped<NordicEvents.Web.Records.RecordService>();
 builder.Services.AddRazorPages(o => { o.Conventions.AddPageRoute("/Events/Edit", "/events/new"); o.Conventions.AddPageRoute("/Speakers/Edit", "/speakers/new");
     o.Conventions.AddPageRoute("/Suppliers/Edit", "/suppliers/new");
@@ -62,14 +61,6 @@ if (builder.Configuration["NORDIC_EVENTS_PROFILE_SCHEMA"] is { Length: > 0 } sch
     await db.Database.ExecuteSqlRawAsync(sql);
     app.Logger.LogInformation("Staff and speaker profile schema verified.");
 }
-if (builder.Configuration["NORDIC_EVENTS_ATTENDEE_SCHEMA"] is { Length: > 0 } attendeeSchemaPath)
-{
-    await using var releaseScope = app.Services.CreateAsyncScope();
-    var db = releaseScope.ServiceProvider.GetRequiredService<AppDb>();
-    await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(attendeeSchemaPath));
-    app.Logger.LogInformation("Attendee hub schema verified.");
-}
-
 if (builder.Configuration["NORDIC_EVENTS_DOCUMENT_SCHEMA"] is { Length: > 0 } documentSchemaPath)
 {
     await using var releaseScope = app.Services.CreateAsyncScope();
@@ -87,41 +78,12 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapStaticAssets().AllowAnonymous(); // styles, logos and scripts load on the sign-in page too
 app.MapGet("/health", () => Results.Json(new { ok = true, service = "nordic-events-razor", time = DateTime.UtcNow })).AllowAnonymous();
-// Old attendee links may still be in event communications.
-app.MapGet("/attendee", () => Results.Text(
-    "Use your event's existing delegates website. Ask the event team for the link.",
-    statusCode: StatusCodes.Status410Gone)).AllowAnonymous();
 app.MapRazorPages().WithStaticAssets();
 
-// Event desk (JSON, sent by the desk page's offline queue). Login required like every page; the anti-forgery token
-// comes in the RequestVerificationToken header.
-var desk = app.MapGroup("/events/{id}/desk").AddEndpointFilter(async (ctx, next) =>
-{
-    try { await ctx.HttpContext.RequestServices.GetRequiredService<Microsoft.AspNetCore.Antiforgery.IAntiforgery>().ValidateRequestAsync(ctx.HttpContext); }
-    catch (Microsoft.AspNetCore.Antiforgery.AntiforgeryValidationException) { return Results.Json(new { error = "The page is out of date - reload the Event desk" }, statusCode: 400); }
-    return await next(ctx);
-});
-desk.MapPost("", async (string id, NordicEvents.Web.Services.DeskService.DeskRequest body, HttpContext http, NordicEvents.Web.Services.DeskService service) =>
-{
-    var (status, answer) = await service.HandleAsync(id, body, NordicEvents.Web.Security.CurrentUser.From(http.User));
-    return Results.Json(answer, NordicEvents.Web.Lib.Json.Options, statusCode: status);
-});
-desk.MapDelete("/sessions/{sessionId}/attendees/{attendeeId}", async (string id, string sessionId, string attendeeId, HttpContext http, NordicEvents.Web.Services.DeskService service) =>
-{
-    var (status, answer) = await service.RemoveFromSessionAsync(id, sessionId, attendeeId, NordicEvents.Web.Security.CurrentUser.From(http.User));
-    return Results.Json(answer, NordicEvents.Web.Lib.Json.Options, statusCode: status);
-});
-desk.MapPost("/badges-printed", async (string id, BadgeIds body, HttpContext http, NordicEvents.Web.Services.DeskService service) =>
-{
-    var (status, answer) = await service.BadgesPrintedAsync(id, body.Ids ?? [], NordicEvents.Web.Security.CurrentUser.From(http.User));
-    return Results.Json(answer, NordicEvents.Web.Lib.Json.Options, statusCode: status);
-});
 app.Run();
 
 // Lets the integration tests start the app (WebApplicationFactory<Program>)
 public partial class Program;
-
-record BadgeIds(List<string>? Ids);
 
 static class DotEnv
 {

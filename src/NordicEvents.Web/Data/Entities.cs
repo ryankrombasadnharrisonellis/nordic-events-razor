@@ -142,7 +142,6 @@ public class Event
     public List<EventOffer> Offers { get; set; } = [];
     public List<EventOrder> Orders { get; set; } = [];
     public List<Lead> Leads { get; set; } = [];
-    public List<Feedback> Feedback { get; set; } = [];
     public List<Review> Reviews { get; set; } = [];
     public EventReport? Report { get; set; }
 }
@@ -256,7 +255,6 @@ public class Session
     public bool IsPublic { get; set; } = true;
     public string? Notes { get; set; }
     public List<SessionSpeaker> Speakers { get; set; } = [];
-    public List<SessionAttendance> Attendance { get; set; } = [];
 }
 
 public class SessionSpeaker
@@ -760,19 +758,6 @@ public class Lead
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
-public class Feedback
-{
-    public string Id { get; set; } = Ids.New();
-    public string EventId { get; set; } = "";
-    public string? AttendeeId { get; set; }
-    public string Source { get; set; } = "ATTENDEE"; // ATTENDEE | STAFF | SPEAKER
-    public int Rating { get; set; }
-    public int? Nps { get; set; }
-    public string? Comment { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public Attendee? Attendee { get; set; }
-}
-
 public class Review
 {
     public string Id { get; set; } = Ids.New();
@@ -873,44 +858,4 @@ public class DesignAttachment
     public byte[] Data { get; set; } = [];
     public string? UploadedById { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-}
-
-// One desk action, by the reference the device made: the first time it's done and the answer saved;
-// the same reference again (a retry, the offline queue resending) gets the saved answer and changes nothing
-public class DeskScan
-{
-    public string Ref { get; set; } = "";
-    public string EventId { get; set; } = "";
-    public string Kind { get; set; } = ""; // checkin | session | walkin
-    public string? AttendeeId { get; set; }
-    [JsonConverter(typeof(RawJson))] public string Result { get; set; } = "{}"; // jsonb
-    public string? UserId { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-}
-
-// Who was in which session (scanned at the door): gives the CPD points, separate from arriving at the event
-public class SessionAttendance
-{
-    public string Id { get; set; } = Ids.New();
-    public string SessionId { get; set; } = "";
-    public string AttendeeId { get; set; } = "";
-    public DateTime ScannedAt { get; set; }
-    public string? ScannedBy { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-}
-
-
-public class AttendeeHubAccess
-{
-    public string AttendeeId { get; set; } = "";
-    public string CodeHash { get; set; } = "";
-    public DateTime ExpiresAt { get; set; }
-}
-
-public class AttendeeHubSession
-{
-    public string AttendeeId { get; set; } = "";
-    public string SessionId { get; set; } = "";
-    public bool Saved { get; set; }
-    public int? Rating { get; set; }
 }

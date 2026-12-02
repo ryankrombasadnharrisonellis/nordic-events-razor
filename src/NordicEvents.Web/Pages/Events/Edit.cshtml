@@ -112,7 +112,7 @@
                 <select asp-for="Input.Timezone" data-zone>
                     @foreach (var z in EventOptions.Timezones.Append(f.Timezone).Distinct()) { <option value="@z" selected="@(f.Timezone == z)">@z</option> }
                 </select>
-                <span class="field-hint">Start and end times, the agenda and the Event desk use this time zone</span>
+                <span class="field-hint">Start and end times and the agenda use this time zone</span>
             </label>
             <label class="field @Cls("SetupDate")"><span class="field-label">Setup day</span><input type="date" asp-for="Input.SetupDate" />
                 @if (Model.Error("SetupDate") is { } e7) { <span class="field-error">@e7</span> } else { <span class="field-hint">Hotel nights start here</span> }

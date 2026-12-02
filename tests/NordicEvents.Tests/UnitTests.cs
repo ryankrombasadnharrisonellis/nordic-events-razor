@@ -60,13 +60,13 @@ public class AccessTests
     [Fact] public void BrokenJsonFallsBackToViewOnly() =>
         Assert.All(Access.CleanAreas("not json").Values, l => Assert.Equal(Level.View, l));
 
-    [Fact] public void DeskNeedsAttendeesEditOnACustomGrant()
+    [Fact] public void CheckInNeedsAttendeesEditOnACustomGrant()
     {
         var staff = new CurrentUser("u", "Tom", Role.Staff, null);
-        Assert.True(Access.CanRunDesk(staff, Access.From(Role.Staff, null)));
-        Assert.False(Access.CanRunDesk(staff, Access.From(Role.Staff, new EventAccess { Areas = """{"attendees":"view"}""" })));
+        Assert.True(Access.CanCheckIn(staff, Access.From(Role.Staff, null)));
+        Assert.False(Access.CanCheckIn(staff, Access.From(Role.Staff, new EventAccess { Areas = """{"attendees":"view"}""" })));
         var finance = new CurrentUser("f", "Laura", Role.Finance, null);
-        Assert.False(Access.CanRunDesk(finance, Access.From(Role.Finance, null)));
+        Assert.False(Access.CanCheckIn(finance, Access.From(Role.Finance, null)));
     }
 }
 

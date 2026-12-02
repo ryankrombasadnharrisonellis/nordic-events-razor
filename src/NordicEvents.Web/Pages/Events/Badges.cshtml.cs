@@ -3,13 +3,12 @@ using Microsoft.EntityFrameworkCore;
 using NordicEvents.Web.Data;
 using NordicEvents.Web.Lib;
 using NordicEvents.Web.Security;
-using NordicEvents.Web.Services;
 
 namespace NordicEvents.Web.Pages.Events;
 
 // Printable name badges (the Node app's plan/Badges.jsx): A6, four to an A4 sheet. The QR code holds only the badge
-// code - random, nothing about the person in it - which the Event desk scans. Pick, print, then mark them printed.
-public class BadgesModel(AppDb db, DeskService desk) : AppPage(db)
+// code - random, nothing about the person in it. Pick, print, then mark them printed.
+public class BadgesModel(AppDb db) : AppPage(db)
 {
     public static readonly (string Key, string Label)[] Views = [("todo", "Not printed yet"), ("in", "Checked in"), ("walkin", "Walk-ins"), ("all", "Everyone")];
     [BindProperty(SupportsGet = true)] public string Id { get; set; } = "";
@@ -30,7 +29,7 @@ public class BadgesModel(AppDb db, DeskService desk) : AppPage(db)
         Id = e.Id;
         var rights = await Access.ForEventAsync(Db, Me, e.Id);
         if (!rights.Sees("attendees")) return StatusCode(StatusCodes.Status403Forbidden);
-        CanMark = DeskService.Refused(Me, rights) is null;
+        CanMark = Access.CanEdit(Me.Role) && Access.CanCheckIn(Me, rights);
         Picked = Ids.Where(x => !string.IsNullOrWhiteSpace(x)).ToHashSet();
         var view = View ?? (Picked.Count > 0 ? "picked" : "todo");
         View = view;
@@ -48,10 +47,19 @@ public class BadgesModel(AppDb db, DeskService desk) : AppPage(db)
     public async Task<IActionResult> OnPostPrintedAsync()
     {
         if (await LoadAsync() is { } stop) return stop;
-        var (status, answer) = await desk.BadgesPrintedAsync(Event.Id, Picked.ToList(), Me);
-        if (status == 403) return StatusCode(403);
-        if (status == 200) { var n = (int)answer.GetType().GetProperty("count")!.GetValue(answer)!; Flash($"{n} badge{(n == 1 ? "" : "s")} marked as printed."); }
-        else TempData["Problem"] = "Pick the badges that printed";
+        if (!CanMark) return StatusCode(StatusCodes.Status403Forbidden);
+        if (Picked.Count == 0) { TempData["Problem"] = "Pick the badges that printed"; return Redirect($"/events/{Event.Id}/badges"); }
+        var ids = Picked.Take(2000).ToList();
+        await using var tx = await Db.Database.BeginTransactionAsync();
+        var n = await Db.Attendees.Where(a => ids.Contains(a.Id) && a.EventId == Event.Id && a.BadgePrinted != YesNoTbc.Yes)
+            .ExecuteUpdateAsync(x => x.SetProperty(a => a.BadgePrinted, YesNoTbc.Yes));
+        if (n > 0)
+        {
+            Db.Activities.Add(new Activity { EventId = Event.Id, UserId = Me.Id, Action = "updated", Entity = "Attendee", Summary = $"Printed {n} name badge{(n == 1 ? "" : "s")}" });
+            await Db.SaveChangesAsync();
+        }
+        await tx.CommitAsync();
+        Flash($"{n} badge{(n == 1 ? "" : "s")} marked as printed.");
         return Redirect($"/events/{Event.Id}/badges");
     }
 }

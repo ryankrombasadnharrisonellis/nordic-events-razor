@@ -40,14 +40,10 @@
                 </details>
             }
         </div>
-        @if (Model.Tabs.Any(t => t.Key == "attendees") || (Model.Rights.CanManageAccess && Access.CanEdit(Model.Me.Role)) || Model.CanOpenSettings)
+        @if ((Model.Rights.CanManageAccess && Access.CanEdit(Model.Me.Role)) || Model.CanOpenSettings)
         {
             <nav class="event-header-links" aria-label="Event tools">
                 <span class="event-header-label">Event tools</span>
-                @if (Model.Tabs.Any(t => t.Key == "attendees"))
-                {
-                    <a class="btn-ghost small" href="/events/@e.Id/desk">Event desk</a>
-                }
                 @if (Model.Rights.CanManageAccess && Access.CanEdit(Model.Me.Role))
                 {
                     <a class="btn-ghost small" href="/events/@e.Id/access">Team access</a>
@@ -414,10 +410,10 @@ else if (Model.Tab == "attendees")
                 <a href="@Here("attendees", key)" class="@(view == key ? "active" : "")" aria-current="@(view == key ? "page" : null)">@text</a>
             }
         </nav>
-        <p class="muted small">Check-in times in @Tz.City(tz) time. At the venue, use the <a href="/events/@e.Id/desk">Event desk</a> (badge scanning, session attendance, works offline) and <a href="/events/@e.Id/badges">print name badges</a>. CPD points come from sessions marked attended.</p>
+        <p class="muted small">Check-in times in @Tz.City(tz) time. <a href="/events/@e.Id/badges">Print name badges</a></p>
         <div class="table-wrap">
             <table>
-                <thead><tr><th>Delegate</th><th>Ticket</th><th>Order</th><th>Payment</th>@if (Model.Rights.Money) { <th class="right">Paid</th> }<th>Dietary</th><th class="right" title="CPD points from the sessions they were scanned into">CPD</th><th>Check-in</th></tr></thead>
+                <thead><tr><th>Delegate</th><th>Ticket</th><th>Order</th><th>Payment</th>@if (Model.Rights.Money) { <th class="right">Paid</th> }<th>Dietary</th><th>Check-in</th></tr></thead>
                 <tbody>
                     @foreach (var a in shown)
                     {
@@ -428,13 +424,12 @@ else if (Model.Tab == "attendees")
                             <td><span class="badge @Fmt.Tone(a.Payment)">@Fmt.Label(a.Payment)</span></td>
                             @if (Model.Rights.Money) { <td class="right">@(a.Total is null ? "-" : Fmt.Money(a.Total, a.Currency ?? e.Currency))</td> }
                             <td class="small">@a.Dietary</td>
-                            <td class="right small">@(Model.Cpd.TryGetValue(a.Id, out var cpd) && cpd > 0 ? cpd.ToString("0.#") : "")</td>
                             <td>
                                 @if (a.Status == RegistrationStatus.CheckedIn)
                                 {
                                     <span class="text-green small">✓ @Tz.Time(a.CheckedInAt, tz)@(a.CheckedInBy is null ? "" : $" · {a.CheckedInBy}")</span>
                                 }
-                                else if (Model.CanRunDesk && Access.CanEdit(Model.Me.Role) && NordicEvents.Web.Pages.Events.DetailModel.Checkable(a))
+                                else if (Model.CanCheckIn && Access.CanEdit(Model.Me.Role) && NordicEvents.Web.Pages.Events.DetailModel.Checkable(a))
                                 {
                                     <form method="post" asp-page-handler="CheckIn" class="inline-form">
                                         <input type="hidden" name="attendeeId" value="@a.Id" />

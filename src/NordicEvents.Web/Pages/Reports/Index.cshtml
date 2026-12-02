@@ -3,7 +3,7 @@
 @using NordicEvents.Web.Pages.Reports
 @{
     ViewData["Title"] ??= "Reports & ROI";
-    ViewData["Subtitle"] ??= "Compare attendance, feedback and event return.";
+    ViewData["Subtitle"] ??= "Compare attendance and event return.";
 }
 @section HeroActions {
     @if (Model.Scorecard is { } scorecard)
@@ -14,7 +14,7 @@
 }
 @if (Model.Scorecard is { } card)
 {
-    <partial name="_Scorecard" model="card" view-data='new ViewDataDictionary(ViewData) { ["HubRatings"] = Model.HubRatings }' />
+    <partial name="_Scorecard" model="card" />
 }
 else
 {
@@ -40,7 +40,7 @@ else
     <section class="card">
         <div class="card-head"><h2>Event comparison</h2><span class="muted small">@Model.Rows.Count events</span></div>
         <div class="table-wrap"><table>
-            <thead><tr><th>Event</th><th>Date</th><th>Registered</th><th>Checked in</th><th>Rating</th>
+            <thead><tr><th>Event</th><th>Date</th><th>Registered</th><th>Checked in</th>
                 @if (Model.CanSeeMoney) { <th class="right">Cost</th><th class="right">Revenue</th><th class="right">Result</th><th class="right">ROI</th> }</tr></thead>
             <tbody>
             @foreach (var r in Model.Rows)
@@ -48,7 +48,6 @@ else
                 var e = r.Event;
                 <tr><td><a class="strong" href="/reports/@e.Id">@e.Name</a><div class="small muted">@EventView.LeadBrand(e)?.Name · @Fmt.Label(e.Status)</div></td>
                     <td>@Fmt.Range(e.StartDate, e.EndDate)</td><td>@(r.Registered?.ToString() ?? "—")</td><td>@(r.CheckedIn?.ToString() ?? "—")</td>
-                    <td>@(r.Rating?.ToString("0.0") ?? "—")</td>
                     @if (Model.CanSeeMoney)
                     {
                         <td class="right">@IndexModel.Cash(r.Financials?.Cost, e.Currency)</td><td class="right">@IndexModel.Cash(r.Financials?.Revenue, e.Currency)</td>
@@ -56,7 +55,7 @@ else
                     }
                 </tr>
             }
-            @if (Model.Rows.Count == 0) { <tr><td colspan="@(Model.CanSeeMoney ? 9 : 5)" class="muted">No events match these filters.</td></tr> }
+            @if (Model.Rows.Count == 0) { <tr><td colspan="@(Model.CanSeeMoney ? 8 : 4)" class="muted">No events match these filters.</td></tr> }
             </tbody>
         </table></div>
     </section>

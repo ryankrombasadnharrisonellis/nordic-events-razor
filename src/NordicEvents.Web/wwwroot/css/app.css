@@ -869,10 +869,6 @@ button.design-pic:hover .design-pic-plus, button.design-pic:focus-visible .desig
 .star-input button.on { color: var(--c-amber); }
 .star-input button:hover, .star-input button:focus-visible { transform: scale(1.15); }
 .review-list li { gap: var(--space-2); }
-.rating-bars { display: grid; gap: 4px; margin-bottom: var(--space-3); }
-.rating-bar { display: grid; grid-template-columns: 28px 1fr 28px; align-items: center; gap: var(--space-2); font-size: var(--fs-sm); }
-.rating-track { height: 8px; background: var(--c-surface-2); border-radius: var(--radius-pill); overflow: hidden; }
-.rating-track span { display: block; height: 100%; background: var(--c-amber); border-radius: var(--radius-pill); }
 .form-grid.one { grid-template-columns: 1fr; }
 /* Scorecard */
 .sc-bar { display: grid; grid-template-columns: minmax(120px, 190px) 1fr auto; align-items: center; gap: var(--space-3); margin: 6px 0; }
@@ -997,25 +993,8 @@ button.design-pic:hover .design-pic-plus, button.design-pic:focus-visible .desig
 /* Grid columns may shrink below their content (tables scroll inside instead) */
 .grid-2 > *, .grid-3 > *, .grid-4 > * { min-width: 0; }
 
-/* Event desk (venue check-in) */
 .col-stack { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .col-stack > .card { margin-bottom: 0; }
-.desk-bar { align-items: center; }
-.desk-status { font-family: var(--font-head); font-weight: 600; font-size: var(--fs-sm); padding: 4px 12px; border-radius: var(--radius-pill); }
-.desk-status.online { background: var(--c-green-soft); color: var(--c-green); }
-.desk-status.sending { background: var(--c-amber-soft); color: var(--c-amber); }
-.desk-status.offline { background: var(--c-red-soft); color: var(--c-red); }
-.scan-form { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
-.scan-input { font-size: 18px; min-height: 48px; min-width: 0; flex: 1 1 240px; }
-.desk-result { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); font-weight: 600; padding: 12px 14px; border-radius: var(--radius-sm); margin: var(--space-3) 0 0; }
-.desk-result.green { background: var(--c-green-soft); color: var(--c-green); }
-.desk-result.amber { background: var(--c-amber-soft); color: var(--c-amber); }
-.desk-result.red { background: var(--c-red-soft); color: var(--c-red); }
-.camera-scan { margin-top: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
-.camera-frame { position: relative; background: var(--c-text); border-radius: var(--radius-sm); overflow: hidden; aspect-ratio: 4 / 3; max-height: 360px; }
-.camera-frame video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.camera-target { position: absolute; inset: 18% 28%; border: 3px solid var(--c-primary-ink); border-radius: var(--radius-sm); box-shadow: 0 0 0 999px var(--c-overlay); }
-.camera-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--c-primary-ink); font-weight: 600; }
 
 /* Printable badges: A6, four to an A4 sheet */
 .badge-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-4); }

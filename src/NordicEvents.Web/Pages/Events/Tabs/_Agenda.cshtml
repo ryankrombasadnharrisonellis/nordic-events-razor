@@ -25,7 +25,7 @@
     <section class="card">
         <div class="card-head"><h3>Run of show @if (e.AgendaLockedAt is not null) { <span class="badge green">Final · @Fmt.Date(Tz.Local(e.AgendaLockedAt.Value, tz), "d MMM HH:mm")</span> }</h3>
             <span class="row gap wrap">
-                <a class="btn-ghost small" href="/events/@e.Id/programme">Run sheet & programme</a>
+                <a class="btn-ghost small" href="/events/@e.Id/programme">Run sheet</a>
                 @if (Model.CanLockAgenda)
                 {
                     <form method="post" asp-page-handler="AgendaLock" class="inline-form">

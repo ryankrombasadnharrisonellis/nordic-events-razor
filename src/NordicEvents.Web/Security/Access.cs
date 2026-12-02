@@ -36,7 +36,7 @@ public static class Access
     {
         ["staff"] = "staff", ["travel-legs"] = "staff", ["hotels"] = "staff", ["catering"] = "food", ["budget-lines"] = "budget", ["sessions"] = "agenda",
         ["kit"] = "kit", ["stock-lines"] = "kit", ["attendees"] = "attendees", ["offers"] = "sales", ["exhibitors"] = "sales", ["tasks"] = "tasks",
-        ["leads"] = "post", ["feedback"] = "post",
+        ["leads"] = "post",
     };
     public static string AreaOf(string path) => AreaOfPath[path];
     public static string AreaLabel(string area) => Areas.First(a => a.Key == area).Label;
@@ -102,8 +102,8 @@ public static class Access
     public static bool CanManageEvents(Role role) => FullRoles.Contains(role);
     public static bool CanManageSpeakerFees(Role role) => CanManageEvents(role) || role == Role.Finance;
 
-    // Same rule as canRunDesk / the check-in route: event team, or finance with full access; a custom grant needs attendees: edit
-    public static bool CanRunDesk(CurrentUser me, EventRights r) =>
+    // Who may check in delegates and mark badges printed: event team, or finance with full access; a custom grant needs attendees: edit
+    public static bool CanCheckIn(CurrentUser me, EventRights r) =>
         (me.Role is Role.Admin or Role.EventManager or Role.Staff || (me.Role == Role.Finance && r.Full)) && (!r.Custom || r.Edits("attendees"));
 }
 

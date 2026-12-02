@@ -43,7 +43,6 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
     public DbSet<EventOffer> Offers => Set<EventOffer>();
     public DbSet<EventOrder> Orders => Set<EventOrder>();
     public DbSet<Lead> Leads => Set<Lead>();
-    public DbSet<Feedback> Feedback => Set<Feedback>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<EventReport> Reports => Set<EventReport>();
     public DbSet<CatalogueItem> CatalogueItems => Set<CatalogueItem>();
@@ -54,8 +53,6 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
     public DbSet<DesignAttachment> DesignAttachments => Set<DesignAttachment>();
     public DbSet<CatalogueList> CatalogueLists => Set<CatalogueList>();
     public DbSet<CatalogueListItem> CatalogueListItems => Set<CatalogueListItem>();
-    public DbSet<DeskScan> DeskScans => Set<DeskScan>();
-    public DbSet<SessionAttendance> SessionAttendance => Set<SessionAttendance>();
 
     // One shared translator: EF Core compares options between DbContexts, and a new instance per request
     // would make it build a new internal service provider every time (it refuses after 20)
@@ -129,9 +126,6 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
         m.Entity<EventStaff>().Property(x => x.Nights).HasColumnType("jsonb");
         m.Entity<Event>().Property(x => x.FxRates).HasColumnType("jsonb");
         m.Entity<EventOrder>().Property(x => x.Lines).HasColumnType("jsonb");
-        m.Entity<DeskScan>().HasKey(x => x.Ref);
-        m.Entity<DeskScan>().Property(x => x.Result).HasColumnType("jsonb");
-        m.Entity<Session>().HasMany(x => x.Attendance).WithOne().HasForeignKey(x => x.SessionId);
         m.Entity<Event>().HasOne(x => x.Report).WithOne().HasForeignKey<EventReport>(r => r.EventId);
         m.Entity<Shipment>().HasMany(x => x.Parcels).WithOne(x => x.Shipment).HasForeignKey(x => x.ShipmentId);
         m.Entity<Shipment>().HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById);
@@ -144,9 +138,6 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
         m.Entity<DocumentFile>().HasOne<Document>().WithOne().HasForeignKey<DocumentFile>(x => x.DocumentId);
         m.Entity<DesignJob>().HasMany(x => x.Attachments).WithOne().HasForeignKey(x => x.JobId);
         m.Entity<DesignJob>().HasOne(x => x.RequestedBy).WithMany().HasForeignKey(x => x.RequestedById);
-
-        m.Entity<AttendeeHubAccess>().ToTable("AttendeeHubAccess", "attendee_hub").HasKey(x => x.AttendeeId);
-        m.Entity<AttendeeHubSession>().ToTable("AttendeeHubSession", "attendee_hub").HasKey(x => new { x.AttendeeId, x.SessionId });
 
         foreach (var entity in m.Model.GetEntityTypes())
         {
@@ -175,7 +166,7 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
         var changes = ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList();
         foreach (var e in changes)
         {
-            if (e.Entity is Activity or DeskScan) continue;
+            if (e.Entity is Activity) continue;
             var fields = e.State == EntityState.Modified
                 ? e.Properties.Where(p => p.IsModified && p.Metadata.Name is not ("UpdatedAt" or "SortOrder")).Select(p => ActivityNames.Label(p.Metadata.Name)).ToList()
                 : [];

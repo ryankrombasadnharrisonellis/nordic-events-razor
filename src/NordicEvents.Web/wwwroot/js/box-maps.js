@@ -78,6 +78,12 @@ let closeZoom = 1;
 let place = null;
 let drag;
 let frameRequest;
+let flight;
+const MAX_ZOOM = 24;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
+const wrapLng = (lng) => ((lng + 180) % 360 + 360) % 360 - 180;
+const globeProjection = (c, z) => geoOrthographic().scale(154 * z).translate([180, 180]).rotate([-c[0], -c[1]]).clipAngle(90).precision(.65);
 
 function svg(tag, attributes = {}, text) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -122,7 +128,7 @@ function pin({ name, count, statuses }, x, y, radius, label, selected, action) {
 function renderGlobe() {
   frameRequest = undefined;
   const radius = 154 * zoom;
-  const projection = geoOrthographic().scale(radius).translate([180, 180]).rotate([-center[0], -center[1]]).clipAngle(90).precision(.65);
+  const projection = globeProjection(center, zoom);
   const path = geoPath(projection);
   const drawingParts = [svg('circle', { class: 'globe-rim', cx: 180, cy: 180, r: radius }),
     svg('path', { class: 'globe-grid', d: path(grid) }), svg('path', { class: 'globe-land', d: path(world) })];
@@ -149,7 +155,7 @@ function renderGlobe() {
     const label = detailed && marker.city && visible.filter((p) => p.city === marker.city).length === 1 ? marker.city : null;
     const selected = detailed ? marker.name === place : marker.name === active;
     const node = pin(marker, x, y, detailed ? 10 : 13, label, selected,
-      () => detailed ? selectPlace(marker.name) : selectRegion(marker.name));
+      () => detailed ? zoomToPlace(marker) : zoomToRegion(marker));
     if (detailed) node.dataset.placeName = marker.name;
     drawingParts.push(node);
   }
@@ -158,7 +164,7 @@ function renderGlobe() {
     ([...drawing.querySelectorAll('[data-map-pin]')].find((node) => node.getAttribute('aria-label') === focused) || globe).focus();
   get('[data-globe-zoom]').textContent = Math.round(zoom * 10) / 10 + '×';
   get('[data-map-action="out"]').disabled = zoom <= 1;
-  get('[data-map-action="in"]').disabled = zoom >= 8;
+  get('[data-map-action="in"]').disabled = zoom >= MAX_ZOOM;
 }
 
 function redraw() {
@@ -289,10 +295,10 @@ function expand(value) {
   control.textContent = value ? 'Shrink globe' : 'Expand globe';
 }
 
-function selectRegion(name) {
+function selectRegion(name, recenter = true) {
   selectPlace(null);
   active = name;
-  center = activeCenter();
+  if (recenter) center = activeCenter();
   expand(false);
   for (const control of get('[data-map-regions]').children) {
     const selected = control.dataset.region === active;
@@ -303,18 +309,82 @@ function selectRegion(name) {
   redraw();
 }
 
+function stopFlight() {
+  if (flight !== undefined) cancelAnimationFrame(flight);
+  flight = undefined;
+}
+
 function turn(x, y) {
-  center = [((center[0] + x + 180) % 360 + 360) % 360 - 180, Math.max(-85, Math.min(85, center[1] + y))];
+  stopFlight();
+  center = [wrapLng(center[0] + x), clamp(center[1] + y, -85, 85)];
   redraw();
 }
 
-function magnify(factor) {
-  zoom = Math.max(1, Math.min(8, zoom * factor));
+// Where the pointer is, in the globe's own coordinates (null for buttons and keys)
+function globePoint(event) {
+  const matrix = globe.getScreenCTM();
+  if (!event || !matrix || !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return null;
+  const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+  return [x, y];
+}
+
+// Zoom in or out; with a pointer, the place under it stays under it (so you zoom towards what you point at)
+function magnify(factor, event) {
+  stopFlight();
+  const next = clamp(zoom * factor, 1, MAX_ZOOM);
+  if (next === zoom) return;
+  const at = globePoint(event);
+  const target = at && globeProjection(center, zoom).invert(at);
+  if (target && target.every(Number.isFinite) && geoDistance(center, target) < Math.PI / 2) {
+    let c = center;
+    for (let i = 0; i < 4; i++) {
+      const landed = globeProjection(c, next).invert(at);
+      if (!landed || !landed.every(Number.isFinite)) break;
+      c = [wrapLng(c[0] + wrapLng(target[0] - landed[0])), clamp(c[1] + target[1] - landed[1], -85, 85)];
+    }
+    center = c;
+  }
+  zoom = next;
   redraw();
+}
+
+// Glide the globe to a spot and zoom level
+function flyTo(to, toZoom) {
+  stopFlight();
+  const from = center, fromZoom = zoom, end = clamp(toZoom, 1, MAX_ZOOM);
+  const turnBy = wrapLng(to[0] - from[0]);
+  if (reduceMotion) { center = [wrapLng(to[0]), to[1]]; zoom = end; redraw(); return; }
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / 600);
+    const e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    center = [wrapLng(from[0] + turnBy * e), from[1] + (to[1] - from[1]) * e];
+    zoom = fromZoom * Math.pow(end / fromZoom, e);
+    renderGlobe();
+    flight = t < 1 ? requestAnimationFrame(step) : undefined;
+  };
+  flight = requestAnimationFrame(step);
+}
+
+// A region's number: open its close-up and zoom the globe until its places fit
+function zoomToRegion(marker) {
+  const points = (regions.get(marker.name) || []).map((p) => [p.lng, p.lat]);
+  const spread = Math.max(0, ...points.map((p) => geoDistance(marker.coordinates, p)));
+  const fitZoom = spread < .005 ? 10 : 120 / (154 * Math.sin(Math.min(spread, 1.3)));
+  selectRegion(marker.name, false);
+  flyTo(marker.coordinates, clamp(fitZoom, 2, 12));
+}
+
+// A place's number: zoom in on it (overlapping numbers split apart) and show its boxes
+function zoomToPlace(marker) {
+  const wasPicked = place === marker.name;
+  selectPlace(marker.name);
+  if (!wasPicked) flyTo([marker.lng, marker.lat], Math.max(zoom * 2.5, 5));
 }
 
 globe.addEventListener('pointerdown', (event) => {
   if (event.button !== 0 || drag || event.target.closest('[data-map-pin]')) return;
+  stopFlight();
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY, degrees: 175 / globe.getBoundingClientRect().width / zoom };
   globe.setPointerCapture(event.pointerId);
   globe.classList.add('dragging');
@@ -340,7 +410,8 @@ function bindMapZoom(surface, applyZoom) {
     event.preventDefault();
     if (gestureScale !== undefined) return;
     const pixels = event.deltaY * (mode === 1 ? 16 : mode === 2 ? surface.clientHeight : 1);
-    applyZoom(Math.exp(-pixels * (event.ctrlKey ? .024 : .0065)), event);
+    // Trackpads send many small steps (pinch arrives with ctrlKey); a mouse wheel sends big ones, so cap each step
+    applyZoom(clamp(Math.exp(-pixels * (event.ctrlKey ? .05 : .014)), 1 / 1.7, 1.7), event);
   }, { passive: false });
   // Safari reports trackpad pinches as gesture events with a scale relative to the start.
   surface.addEventListener('gesturestart', (event) => {
@@ -350,7 +421,7 @@ function bindMapZoom(surface, applyZoom) {
   surface.addEventListener('gesturechange', (event) => {
     event.preventDefault();
     if (!Number.isFinite(event.scale) || event.scale <= 0) return;
-    applyZoom(Math.pow(event.scale / (gestureScale ?? 1), 2.5), event);
+    applyZoom(Math.pow(event.scale / (gestureScale ?? 1), 4), event);
     gestureScale = event.scale;
   }, { passive: false });
   surface.addEventListener('gestureend', (event) => {
@@ -374,8 +445,8 @@ get('[data-close-reset]').addEventListener('click', () => {
 });
 globe.addEventListener('keydown', (event) => {
   const offsets = { ArrowLeft: [-18, 0], ArrowRight: [18, 0], ArrowUp: [0, 14], ArrowDown: [0, -14] };
-  if (['+', '='].includes(event.key)) magnify(1.5);
-  else if (['-', '_'].includes(event.key)) magnify(1 / 1.5);
+  if (['+', '='].includes(event.key)) magnify(2);
+  else if (['-', '_'].includes(event.key)) magnify(1 / 2);
   else if (offsets[event.key]) turn(...offsets[event.key].map((d) => d / zoom));
   else return;
   event.preventDefault();
@@ -384,9 +455,9 @@ const actions = {
   expand: () => expand(!layout.classList.contains('globe-expanded')),
   west: () => turn(-35, 0),
   east: () => turn(35, 0),
-  recenter: () => { center = activeCenter(); zoom = 1; redraw(); },
-  in: () => magnify(1.5),
-  out: () => magnify(1 / 1.5)
+  recenter: () => flyTo(activeCenter(), 1),
+  in: () => magnify(2),
+  out: () => magnify(1 / 2)
 };
 for (const control of root.querySelectorAll('[data-map-action]')) control.addEventListener('click', actions[control.dataset.mapAction]);
 for (const marker of markers) {
