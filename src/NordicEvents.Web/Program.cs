@@ -79,6 +79,10 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapStaticAssets().AllowAnonymous(); // styles, logos and scripts load on the sign-in page too
 app.MapGet("/health", () => Results.Json(new { ok = true, service = "nordic-events-razor", time = DateTime.UtcNow })).AllowAnonymous();
+// Old attendee links may still be in event communications.
+app.MapGet("/attendee", () => Results.Text(
+    "Use your event's existing delegates website. Ask the event team for the link.",
+    statusCode: StatusCodes.Status410Gone)).AllowAnonymous();
 app.MapRazorPages().WithStaticAssets();
 
 // Event desk (JSON, sent by the desk page's offline queue). Login required like every page; the anti-forgery token

@@ -403,10 +403,6 @@ else if (Model.Tab == "attendees")
             {
                 <a class="btn-ghost small" href="/events/@e.Id/records/walk-in">+ Walk-in</a>
             }
-            @if (Access.CanEdit(Model.Me.Role) && Model.Rights.Edits("attendees"))
-            {
-                <a class="btn-ghost small" href="/events/@e.Id/hub-access">Attendee hub access</a>
-            }
             @if (Model.CanAdd("attendees"))
             {
                 <a class="btn small" href="/events/@e.Id/records/attendees">+ Add delegate</a>
