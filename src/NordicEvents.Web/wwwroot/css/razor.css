@@ -218,6 +218,8 @@ a.badge { text-decoration: none; }
 .catalogue-pick-context strong { color: var(--c-primary-deep); }
 .catalogue-pick-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .catalogue-pick-bar ~ .cat-group .cat-card:target { scroll-margin-top: calc(var(--topbar-h) + 115px); }
+.catalogue-items-anchor { display: block; }
+.catalogue-pick-bar ~ .catalogue-items-anchor:target { scroll-margin-top: calc(var(--topbar-h) + 115px); }
 .cat-add .row { flex-wrap: wrap; }
 .pick-message { margin: var(--space-2) 0 0; font-size: var(--fs-sm); color: var(--c-green); overflow-wrap: anywhere; }
 .pick-problem { color: var(--c-red); }
@@ -225,6 +227,7 @@ a.badge { text-decoration: none; }
 @media (max-width: 660px) {
   .catalogue-pick-bar { position: static; }
   .catalogue-pick-bar ~ .cat-group .cat-card:target { scroll-margin-top: calc(var(--topbar-h) + var(--space-4)); }
+  .catalogue-pick-bar ~ .catalogue-items-anchor:target { scroll-margin-top: calc(var(--topbar-h) + var(--space-4)); }
   .pick-list .event-catalogue-pick { flex-wrap: wrap; }
   .event-catalogue-pick > .grow { flex-basis: calc(100% - 5rem); min-width: 0; }
 }

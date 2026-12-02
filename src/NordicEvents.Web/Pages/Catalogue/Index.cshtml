@@ -128,12 +128,12 @@ else
 {
     <section class="catalogue-collections" aria-labelledby="collections-title">
         <div class="card-head"><h2 id="collections-title">Browse @tab.Title.ToLowerInvariant() by section</h2>
-            <a class="btn-ghost small" href="@Model.Link(section: null)" aria-current="@(Model.Section is null ? "page" : null)">All sections</a>
+            <a class="btn-ghost small" href="@(Model.Link(section: null))#catalogue-items" aria-current="@(Model.Section is null ? "page" : null)">All sections</a>
         </div>
         <div class="catalogue-section-strip">
             @foreach (var (tile, position) in Model.Sections.OrderByDescending(t => t.Name == Model.Section).Select((tile, position) => (tile, position)))
             {
-                <a class="catalogue-section-tile palette-@(position % 4)" href="@Model.Link(section: tile.Name)" aria-current="@(Model.Section == tile.Name ? "page" : null)">
+                <a class="catalogue-section-tile palette-@(position % 4)" href="@(Model.Link(section: tile.Name))#catalogue-items" aria-current="@(Model.Section == tile.Name ? "page" : null)">
                     <partial name="_Thumb" model='(tile.Preview, "sm")' />
                     <span><strong>@tile.Name</strong><small>@tile.Count @(tile.Count == 1 ? "item" : "items")</small></span>
                 </a>
@@ -142,6 +142,8 @@ else
     </section>
 }
 
+@* Section tiles land here, so the chosen section's items are on screen after the page reloads *@
+<span id="catalogue-items" class="catalogue-items-anchor" aria-hidden="true"></span>
 @if (pickedId is not null && !Model.Groups.Any(g => g.Cards.Any(c => c.Item.Id == pickedId)))
 {
     <partial name="_PickMessage" model="(pickedMessage, pickedProblem)" />
