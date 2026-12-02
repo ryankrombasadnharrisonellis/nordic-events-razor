@@ -134,3 +134,83 @@ public class EventWriterTests
         Assert.Equal(1, late);
     }
 }
+
+// An event created before its dates or venue are decided
+public class UndecidedEventTests
+{
+    [Fact] public void UndatedEventShowsDatesToBeDecided()
+    {
+        var e = new Event { StartDate = Event.DatesTbcDay, EndDate = Event.DatesTbcDay };
+        Assert.True(e.DatesTbc);
+        Assert.Equal("Dates to be decided", Fmt.Range(e.StartDate, e.EndDate));
+        var dated = new Event { StartDate = new DateTime(2027, 3, 10, 9, 0, 0, DateTimeKind.Utc), EndDate = new DateTime(2027, 3, 11, 17, 0, 0, DateTimeKind.Utc) };
+        Assert.False(dated.DatesTbc);
+        Assert.Equal("10 Mar – 11 Mar 2027", Fmt.Range(dated.StartDate, dated.EndDate));
+    }
+
+    [Fact] public void NoVenueShowsVenueToBeDecided()
+    {
+        Assert.Equal("Venue to be decided", EventView.Where(new Event()));
+        Assert.Equal("Online", EventView.Where(new Event { IsVirtual = true }));
+        Assert.Equal("Oslo", EventView.Where(new Event { City = "Oslo" }));
+    }
+
+    [Fact] public void UndatedEventFormHasEmptyDates()
+    {
+        var input = NordicEvents.Web.Services.EventInput.From(new Event { Name = "Idea", StartDate = Event.DatesTbcDay, EndDate = Event.DatesTbcDay });
+        Assert.Null(input.StartDate);
+        Assert.Null(input.EndDate);
+        Assert.Equal("09:00", input.StartTime);
+    }
+}
+
+// Tasks of an event without dates wait, each remembering when it falls
+public class WaitingTaskTests
+{
+    private static DateTime U(string s) => DateTime.SpecifyKind(DateTime.Parse(s), DateTimeKind.Utc);
+
+    [Fact] public void UndatedChecklistTasksWaitWithTheirOffset()
+    {
+        var items = new[]
+        {
+            new ChecklistTemplateItem { Title = "Book venue", DaysFromStart = -120, SortOrder = 1 },
+            new ChecklistTemplateItem { Title = "On the day", DaysFromStart = 0, SortOrder = 2 },
+            new ChecklistTemplateItem { Title = "Follow up", DaysFromStart = 1, SortOrder = 3 },
+        };
+        var (tasks, late) = NordicEvents.Web.Services.EventWriter.TasksFromTemplate(items, Event.DatesTbcDay, Event.DatesTbcDay, U("2026-12-02T10:00:00"));
+        Assert.Equal(0, late);
+        Assert.All(tasks, t => Assert.Null(t.DueDate));
+        Assert.Equal("Gets its due date when the event's dates are decided (120 days before the start).", tasks[0].Description);
+        Assert.Equal("Gets its due date when the event's dates are decided (on the start day).", tasks[1].Description);
+        Assert.Equal("Gets its due date when the event's dates are decided (1 day after the end).", tasks[2].Description);
+    }
+
+    [Fact] public void WaitingNoteReadsBackWithTheTaskText()
+    {
+        var note = NordicEvents.Web.Services.EventWriter.WaitingNote(false, -30, "Ask for the AV list");
+        Assert.Equal((false, -30, "Ask for the AV list"), NordicEvents.Web.Services.EventWriter.ParseWaiting(note));
+        // A note edited in the browser comes back with Windows line breaks
+        Assert.Equal((true, 3, "Line"), NordicEvents.Web.Services.EventWriter.ParseWaiting("Gets its due date when the event's dates are decided (3 days after the end).\r\n\r\nLine"));
+        Assert.Equal((false, 0, (string?)null), NordicEvents.Web.Services.EventWriter.ParseWaiting("Gets its due date when the event's dates are decided (on the start day)."));
+        Assert.Null(NordicEvents.Web.Services.EventWriter.ParseWaiting("Ask for the AV list"));
+    }
+
+    [Fact] public void UndatedEventBooksNoStockUntilKitIsSent()
+    {
+        var window = typeof(NordicEvents.Web.Services.MaterialBookings).GetMethod("BookingWindow", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var e = new Event { StartDate = Event.DatesTbcDay, EndDate = Event.DatesTbcDay, ShipBy = U("2027-03-01T09:00:00") };
+        Assert.Null(window.Invoke(null, [e, KitStatus.Requested]));
+        Assert.NotNull(window.Invoke(null, [e, KitStatus.Shipped])); // what has been sent still holds stock
+        var dated = new Event { StartDate = U("2027-03-10T09:00:00"), EndDate = U("2027-03-11T17:00:00") };
+        Assert.NotNull(window.Invoke(null, [dated, KitStatus.Requested]));
+    }
+
+    [Fact] public void UndatedEventHasNoDaysAndShowsTbc()
+    {
+        var e = new Event { StartDate = Event.DatesTbcDay, EndDate = Event.DatesTbcDay, Timezone = "America/Los_Angeles" };
+        Assert.Empty(NordicEvents.Web.Planning.PlanCalculator.EventDays(e));
+        Assert.Empty(NordicEvents.Web.Planning.PlanCalculator.EventNights(e));
+        Assert.Equal("Dates TBC", Fmt.DayMonth(e.StartDate));
+        Assert.Equal("Dates TBC", Fmt.Date(Tz.Local(e.StartDate, e.Timezone))); // any time zone
+    }
+}

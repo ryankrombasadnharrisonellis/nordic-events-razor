@@ -20,11 +20,14 @@ public static class Fmt
     // The database spelling of an enum value ("POST_EVENT"), e.g. for badge colours and query strings
     public static string Code(Enum e) => new UpperSnakeNameTranslator().TranslateMemberName(e.ToString());
 
-    public static string Date(DateTime? d, string format = "d MMM yyyy") => d is null ? "-" : d.Value.ToString(format, GB);
+    // An undated event's placeholder day (Event.DatesTbcDay) never shows as a date
+    public static string Date(DateTime? d, string format = "d MMM yyyy") => d is null ? "-" : Event.IsTbcDay(d.Value) ? "Dates TBC" : d.Value.ToString(format, GB);
     public static string DayMonth(DateTime? d) => Date(d, "d MMM");
 
+    public const string DatesTbc = "Dates to be decided";
     public static string Range(DateTime start, DateTime end) =>
-        start.Date == end.Date ? Date(start) : $"{DayMonth(start)} – {Date(end)}";
+        Event.IsTbcDay(start) ? DatesTbc
+        : start.Date == end.Date ? Date(start) : $"{DayMonth(start)} – {Date(end)}";
 
     // Same output as the Node app's Intl.NumberFormat('en-GB', { style: 'currency' }): £48,000 · €120 · DKK 750
     public static string Money(decimal? v, string currency = "GBP", int digits = 0)

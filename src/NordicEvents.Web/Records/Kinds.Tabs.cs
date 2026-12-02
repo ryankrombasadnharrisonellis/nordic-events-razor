@@ -268,7 +268,7 @@ public static partial class Kinds
                 new() { Name = "notes", Label = "Notes", Type = FieldType.Textarea, Wide = true },
             ];
         },
-        Defaults = c => new() { ["status"] = BookingStatus.ToBook, ["currency"] = c.Event.Currency, ["date"] = c.Event.StartDate },
+        Defaults = c => new() { ["status"] = BookingStatus.ToBook, ["currency"] = c.Event.Currency, ["date"] = c.Event.DatesTbc ? null : c.Event.StartDate },
         Prepare = s =>
         {
             // No total typed in → headcount × price per head
@@ -308,8 +308,9 @@ public static partial class Kinds
         ],
         Defaults = c =>
         {
-            var start = Tz.ToUtc(Tz.Local(c.Event.StartDate, c.Event.Timezone).Date.AddHours(9), c.Event.Timezone);
-            return new() { ["type"] = SessionType.Talk, ["isPublic"] = true, ["recorded"] = true, ["startsAt"] = start, ["endsAt"] = start.AddMinutes(45), ["speakerIds"] = new List<string>() };
+            // No event dates yet: no start time to suggest
+            DateTime? start = c.Event.DatesTbc ? null : Tz.ToUtc(Tz.Local(c.Event.StartDate, c.Event.Timezone).Date.AddHours(9), c.Event.Timezone);
+            return new() { ["type"] = SessionType.Talk, ["isPublic"] = true, ["recorded"] = true, ["startsAt"] = start, ["endsAt"] = start?.AddMinutes(45), ["speakerIds"] = new List<string>() };
         },
         Load = async (db, row) => await db.Entry((Session)row).Collection(s => s.Speakers).LoadAsync(),
         LocalValue = (row, name) => name == "speakerIds" ? ((Session)row).Speakers.Select(x => x.SpeakerId).ToList() : null,

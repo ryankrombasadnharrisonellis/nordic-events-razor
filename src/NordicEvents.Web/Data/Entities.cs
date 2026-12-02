@@ -70,6 +70,11 @@ public class Event
     public string? Objectives { get; set; }
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
+    // An event can be created before its dates are decided. The shared schema needs a start and end, so an
+    // undated event is stored on this day (it sorts after every dated event) and shows "Dates to be decided".
+    public static readonly DateTime DatesTbcDay = new(2999, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+    public bool DatesTbc => IsTbcDay(StartDate);
+    public static bool IsTbcDay(DateTime d) => d.Year >= DatesTbcDay.Year; // in any time zone
     public DateTime? SetupDate { get; set; }
     public DateTime? ShipBy { get; set; } // materials leave the warehouse by this date
     public DateTime? ReturnBy { get; set; } // materials back in the warehouse by this date

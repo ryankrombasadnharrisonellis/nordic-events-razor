@@ -53,6 +53,7 @@ public static class PlanCalculator
     public static List<string> EventDays(Event e)
     {
         var list = new List<string>();
+        if (e.DatesTbc) return list; // no dates yet: no days to plan, cost or tick
         var last = Tz.DayKey(e.EndDate, e.Timezone);
         for (var k = Tz.DayKey(e.StartDate, e.Timezone); string.CompareOrdinal(k, last) <= 0 && list.Count < 400; k = DayKey(FromKey(k).AddDays(1))) list.Add(k);
         return list;

@@ -29,10 +29,13 @@
                 <span class="badge @Fmt.Tone(f.Status)">@Fmt.Label(f.Status)</span>
             </div>
             <div class="dashboard-feature-main">
-                <time datetime="@f.StartDate.ToString("yyyy-MM-dd")" class="dashboard-date-block">
-                    <span>@f.StartDate.ToString("MMM", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))</span>
-                    <strong>@f.StartDate.Day</strong>
-                </time>
+                @if (!f.DatesTbc)
+                {
+                    <time datetime="@f.StartDate.ToString("yyyy-MM-dd")" class="dashboard-date-block">
+                        <span>@f.StartDate.ToString("MMM", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))</span>
+                        <strong>@f.StartDate.Day</strong>
+                    </time>
+                }
                 <div>
                     <h2><a href="/events/@f.Id">@f.Name</a></h2>
                     <p>@string.Join(" · ", new[] { EventView.Where(f), Fmt.Range(f.StartDate, f.EndDate) }.Where(s => s.Length > 0))</p>
@@ -141,7 +144,7 @@
             @foreach (var e in Model.Upcoming.Take(6))
             {
                 <a class="dashboard-event-link" href="/events/@e.Id">
-                    <time datetime="@e.StartDate.ToString("yyyy-MM-dd")">@Fmt.DayMonth(e.StartDate)</time>
+                    @if (e.DatesTbc) { <time>TBC</time> } else { <time datetime="@e.StartDate.ToString("yyyy-MM-dd")">@Fmt.DayMonth(e.StartDate)</time> }
                     <span><strong>@e.Name</strong><small>@EventView.Where(e)</small></span>
                     <span class="badge @Fmt.Tone(e.Status)">@Fmt.Label(e.Status)</span>
                 </a>

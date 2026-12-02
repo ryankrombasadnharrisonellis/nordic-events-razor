@@ -39,10 +39,10 @@
     <p class="muted small">Write <code>{event}</code>, <code>{city}</code> or <code>{venue}</code> and they fill themselves in. Put anything not confirmed yet in [square brackets]: it shows as a grey "To confirm" chip. Emails and web addresses become links. Empty rows are left out.</p>
 </section>
 
-<form method="post">
+<form method="post" data-steps="edit">
     <input type="hidden" asp-for="Stamp" />
 
-    <section class="card" id="overview">
+    <section class="card" id="overview" data-step data-step-title="Overview">
         <div class="card-head"><h2>Overview</h2></div>
         <div class="form-grid">
             <label class="field wide"><span class="field-label">Theme (under the title)</span><input asp-for="Input.Theme" maxlength="300" placeholder="e.g. The Neuro-Exposome: Mapping the Gut-Brain Axis" /></label>
@@ -80,7 +80,7 @@
 
     @if (Model.Staff)
     {
-        <section class="card" id="setup">
+        <section class="card" id="setup" data-step data-step-title="Set-up">
             <div class="card-head"><h2>Set-up</h2></div>
             <p class="muted small">Shown when the event has a set-up day (Settings) or you add notes here.</p>
             <label class="field"><span class="field-label">Intro</span><textarea asp-for="Input.SetupIntro" rows="2"></textarea></label>
@@ -88,7 +88,7 @@
         </section>
     }
 
-    <section class="card" id="days">
+    <section class="card" id="days" data-step data-step-title="Programme days">
         <div class="card-head"><h2>Programme days</h2><a class="btn-ghost small" href="/events/@e.Id?tab=agenda">Edit the sessions</a></div>
         <p class="muted small">Sessions come from Agenda & speakers. @(Model.Staff ? "The staff handbook shows every session." : "Untick \"Show in the delegate guide\" on a session to keep it off this guide (set-up and pack-down never show).") Leave the heading empty to show the day's first session.</p>
         @if (Model.Days.Count == 0) { <p class="muted">No programme days yet.</p> }
@@ -112,7 +112,7 @@
 
     @if (Model.Staff)
     {
-        <section class="card" id="roles">
+        <section class="card" id="roles" data-step data-step-title="Roles">
             <div class="card-head"><h2>Roles</h2></div>
             <label class="field"><span class="field-label">Intro</span><textarea asp-for="Input.RolesIntro" rows="2"></textarea></label>
             <h3>Duties</h3>
@@ -133,7 +133,7 @@
         </section>
     }
 
-    <section class="card" id="travel">
+    <section class="card" id="travel" data-step data-step-title="Travel">
         <div class="card-head"><h2>Travel</h2></div>
         <label class="field"><span class="field-label">Intro</span><textarea asp-for="Input.TravelIntro" rows="2"></textarea></label>
         <h3>Journey</h3>
@@ -171,14 +171,14 @@
         <label class="field"><span class="field-label">Note under the hotels</span><textarea asp-for="Input.HotelNote" rows="2"></textarea></label>
     </section>
 
-    <section class="card" id="practical">
+    <section class="card" id="practical" data-step data-step-title="Practical">
         <div class="card-head"><h2>Practical</h2></div>
         <label class="field"><span class="field-label">Intro</span><input asp-for="Input.PracticalIntro" /></label>
         @if (Model.Staff && e.Venue?.WifiInfo is not null) { <p class="muted small">The venue's Wi-Fi details are added automatically unless you add a "Wi-Fi" topic.</p> }
         @{ Notes("Input.Practical", c.Practical, "Add a topic"); }
     </section>
 
-    <section class="card" id="downloads">
+    <section class="card" id="downloads" data-step data-step-title="Downloads">
         <div class="card-head"><h2>Downloads</h2><a class="btn-ghost small" href="/events/@e.Id?tab=files">Files & notes</a></div>
         <p class="muted small">Pick files from the event's Files & notes (agenda PDF, slides…): attached files and web links. Only the picked files can be opened from the guide.</p>
         @if (Model.Documents.Count == 0) { <p class="muted">No attached files or web links on the event yet. Attach them on the Files & notes tab.</p> }
@@ -194,7 +194,7 @@
         <label class="field"><span class="field-label">Intro</span><input asp-for="Input.ResourcesIntro" /></label>
     </section>
 
-    <section class="card" id="contacts">
+    <section class="card" id="contacts" data-step data-step-title="Contacts">
         <div class="card-head"><h2>Contacts</h2></div>
         @if (Model.Staff) { <p class="muted small">Event leads (from the guest list, with their phone and email) and the venue contact are added automatically.</p> }
         @{ var contacts = Pad(c.Contacts, 1); }

@@ -1,18 +1,26 @@
 @model NordicEvents.Web.Records.FieldGrid
 @using NordicEvents.Web.Records
-@* The fields of a form (record forms, event settings): one control per field type, hints, errors, show-if *@
+@* The fields of a form (record forms, event settings): one control per field type, hints, errors, show-if.
+   A form with three or more headed sections is shown one section at a time (js/steps.js). *@
 @{
     string[] V(string name) => Model.Values.GetValueOrDefault(name) ?? [];
     string? One(string name) => V(name).FirstOrDefault();
-}
-<div class="form-grid">
-    @foreach (var f in Model.Fields)
+    // Sections: each heading starts one; fields before the first heading form their own ("Details")
+    var groups = new List<(string? Title, List<Field> Fields)>();
+    foreach (var f in Model.Fields)
     {
-        if (f.Type == FieldType.Heading)
+        if (f.Type == FieldType.Heading) groups.Add((f.Label, []));
+        else
         {
-            <h4 class="form-heading">@f.Label</h4>
-            continue;
+            if (groups.Count == 0) groups.Add((null, []));
+            groups[^1].Fields.Add(f);
         }
+    }
+    var stepped = groups.Count(g => g.Title is not null) >= 3;
+
+    // One field: its control, hint or error, and its show-if rule
+    async Task Box(Field f)
+    {
         var editable = Model.EditableNames.Contains(f.Name);
         var err = Model.Errors.GetValueOrDefault(f.Name);
         var id = "f-" + f.Name;
@@ -47,6 +55,10 @@
                 case FieldType.DayMap:
                     var map = V(f.Name).Select(p => p.Split('=', 2)).Where(p => p.Length == 2).ToDictionary(p => p[0], p => p[1]);
                     <span class="field-label" id="@id-label">@f.Label</span>
+                    @if ((f.DayKeys ?? []).Count == 0)
+                    {
+                        <span class="muted small">The event has no dates yet - add them with Edit event, then pick the days here.</span>
+                    }
                     <div class="day-grid" role="group" aria-labelledby="@id-label">
                         @foreach (var day in f.DayKeys ?? [])
                         {
@@ -65,7 +77,7 @@
                     {
                         var cur = One(f.Name) ?? "";
                         var choices = f.Choices().ToList();
-                        <select id="@id" name="@f.Name" disabled="@(!editable)">
+                        <select id="@id" name="@f.Name" disabled="@(!editable)" required="@(f.Required && editable)">
                             @if (!f.NoEmpty) { <option value="">@(f.Placeholder ?? "Choose…")</option> }
                             @foreach (var g in choices.GroupBy(o => o.Group))
                             {
@@ -85,7 +97,7 @@
                     }
                     else if (f.Type == FieldType.Textarea)
                     {
-                        <textarea id="@id" name="@f.Name" rows="3" disabled="@(!editable)" placeholder="@f.Placeholder">@One(f.Name)</textarea>
+                        <textarea id="@id" name="@f.Name" rows="3" disabled="@(!editable)" placeholder="@f.Placeholder" required="@(f.Required && editable)">@One(f.Name)</textarea>
                     }
                     else
                     {
@@ -105,4 +117,28 @@
             else if (hint is not null) { <span class="field-hint">@hint</span> }
         </div>
     }
-</div>
+}
+@if (stepped)
+{
+    foreach (var g in groups.Where(g => g.Fields.Count > 0))
+    {
+        <section class="form-grid" data-step data-step-title="@(g.Title ?? "Details")">
+            <h4 class="form-heading">@(g.Title ?? "Details")</h4>
+            @foreach (var f in g.Fields) { await Box(f); }
+        </section>
+    }
+}
+else
+{
+    <div class="form-grid">
+        @foreach (var f in Model.Fields)
+        {
+            if (f.Type == FieldType.Heading)
+            {
+                <h4 class="form-heading">@f.Label</h4>
+                continue;
+            }
+            await Box(f);
+        }
+    </div>
+}

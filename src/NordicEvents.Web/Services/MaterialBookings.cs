@@ -29,6 +29,8 @@ public static class MaterialBookings
     private static (int, int)? BookingWindow(Event e, KitStatus status)
     {
         if (e.Status is EventStatus.Cancelled or EventStatus.Closed && !Out.Contains(status)) return null;
+        // No dates yet: planned kit holds no stock (the stock check runs when the dates are added). Sent kit still holds it.
+        if (e.DatesTbc && !Out.Contains(status)) return null;
         var (from, to) = WindowOf(e);
         return (UtcDay(from), UtcDay(to) + 1);
     }

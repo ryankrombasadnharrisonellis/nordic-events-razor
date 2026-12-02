@@ -65,13 +65,13 @@ public class IndexModel(AppDb db) : AppPage(db)
             .ToDictionary(x => x.Key, x => (x.Done, x.Total));
         Upcoming = events.Where(e => e.EndDate >= today && e.Status != EventStatus.Closed).ToList();
         UpcomingEvents = Upcoming.Count;
-        Featured = Upcoming.FirstOrDefault(e => e.Status == EventStatus.Live) ?? Upcoming.FirstOrDefault();
+        Featured = Upcoming.FirstOrDefault(e => e.Status == EventStatus.Live) ?? Upcoming.FirstOrDefault(e => !e.DatesTbc) ?? Upcoming.FirstOrDefault();
         FeaturedIsNow = Featured is not null && Featured.StartDate.Date <= today;
 
         // Events calendar: every event (not cancelled) by month, the next event filled teal
         var todayDate = DateOnly.FromDateTime(today);
         Calendar = EventCalendar.Build(EventCalendar.ParseMonth(Cal) ?? EventCalendar.FirstOfMonth(todayDate),
-            events.Select(e => EventCalendar.ToItem(e, Featured?.Id ?? "")), todayDate);
+            events.Where(e => !e.DatesTbc).Select(e => EventCalendar.ToItem(e, Featured?.Id ?? "")), todayDate);
 
         var rights = await Access.MapAsync(Db, Me);
         var movingEvents = await Db.Assets.Where(a => a.Status == AssetStatus.InTransit || a.Status == AssetStatus.Returning)

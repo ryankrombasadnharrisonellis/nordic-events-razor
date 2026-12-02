@@ -61,7 +61,8 @@ public class IndexModel(AppDb db) : AppPage(db)
             query = query.Where(e => e.Name.ToLower().Contains(term) || e.City != null && e.City.ToLower().Contains(term) ||
                 e.Country != null && e.Country.ToLower().Contains(term));
         }
-        var events = await query.OrderByDescending(e => e.StartDate).ThenBy(e => e.Id).ToListAsync();
+        var undated = Event.DatesTbcDay; // events without dates go last, not first
+        var events = await query.OrderBy(e => e.StartDate >= undated).ThenByDescending(e => e.StartDate).ThenBy(e => e.Id).ToListAsync();
         var rights = await Access.MapAsync(Db, Me);
         var rows = events.Select(e => Build(e, rights(e.Id), now));
         if (Period != "all") rows = rows.Where(r => (r.Registered ?? 0) > 0 ||

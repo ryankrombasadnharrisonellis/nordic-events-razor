@@ -9,7 +9,7 @@
     ViewData["Title"] = e.Name;
     ViewData["Subtitle"] = string.Join(" · ", new[] { Fmt.Range(e.StartDate, e.EndDate), EventView.Where(e) }.Where(s => s.Length > 0));
     ViewData["Theme"] = EventView.Theme(e);
-    var days = (int)Math.Ceiling((e.StartDate - DateTime.UtcNow).TotalDays);
+    var days = e.DatesTbc ? 0 : (int)Math.Ceiling((e.StartDate - DateTime.UtcNow).TotalDays);
     var done = Model.Tasks.Count(t => t.Status == TaskStatus.Done);
     string Here(string tab, string? view = null) => $"?tab={tab}" + (view is null ? "" : $"&view={view}");
     var today = AppPage.TodayUtc;
@@ -62,8 +62,8 @@
     <section class="event-snapshot" aria-label="Event at a glance">
         <div class="event-metric event-countdown">
             <h2>Event timing</h2>
-            <strong>@(days > 0 ? days.ToString() : Fmt.Label(e.Status))</strong>
-            <small>@(days > 0 ? days == 1 ? "day to go" : "days to go" : Fmt.Range(e.StartDate, e.EndDate))</small>
+            <strong>@(e.DatesTbc ? "Dates TBC" : days > 0 ? days.ToString() : Fmt.Label(e.Status))</strong>
+            <small>@(e.DatesTbc ? "Add them with Edit event" : days > 0 ? days == 1 ? "day to go" : "days to go" : Fmt.Range(e.StartDate, e.EndDate))</small>
         </div>
         @if (Model.Tabs.Any(t => t.Key == "tasks"))
         {
@@ -115,12 +115,12 @@
             <div class="card-head"><h3>About this event</h3></div>
             <dl class="dl">
                 <dt>When</dt>
-                <dd>@Fmt.Date(Tz.Local(e.StartDate, tz), "ddd d MMM yyyy HH:mm") → @Fmt.Date(Tz.Local(e.EndDate, tz), "ddd d MMM yyyy HH:mm") <span class="muted small">(@Tz.City(tz) time)</span></dd>
+                <dd>@if (e.DatesTbc) { @Fmt.DatesTbc } else { <text>@Fmt.Date(Tz.Local(e.StartDate, tz), "ddd d MMM yyyy HH:mm") → @Fmt.Date(Tz.Local(e.EndDate, tz), "ddd d MMM yyyy HH:mm") <span class="muted small">(@Tz.City(tz) time)</span></text> }</dd>
                 <dt>Where</dt><dd>@(EventView.Where(e).Length > 0 ? EventView.Where(e) : "Venue to be set")</dd>
                 <dt>Type</dt><dd>@Fmt.Label(e.Type)</dd>
                 <dt>Status</dt><dd><span class="badge @Fmt.Tone(e.Status)">@Fmt.Label(e.Status)</span></dd>
                 <dt>Event lead</dt><dd>@(e.Owner?.Name ?? "-")</dd>
-                <dt>Brands</dt><dd>@string.Join(", ", e.Brands.OrderByDescending(b => b.IsLead).Select(b => b.Brand.Name))</dd>
+                <dt>Brands</dt><dd>@(e.Brands.Count == 0 ? "Not chosen yet" : string.Join(", ", e.Brands.OrderByDescending(b => b.IsLead).Select(b => b.Brand.Name)))</dd>
                 @if (e.ExpectedAttendees is not null)
                 {
                     <dt>Expected</dt><dd>@e.ExpectedAttendees people</dd>

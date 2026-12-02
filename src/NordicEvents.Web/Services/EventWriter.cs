@@ -57,8 +57,8 @@ public class EventInput
             Name = e.Name, Type = e.Type, BrandIds = e.Brands.Select(b => b.BrandId).ToList(), LeadBrandId = lead,
             Description = e.Description, Objectives = e.Objectives, IsVirtual = e.IsVirtual, VenueId = e.VenueId ?? "",
             City = e.City, Country = e.Country, Timezone = e.Timezone,
-            StartDate = Tz.DayKey(e.StartDate, e.Timezone), StartTime = Tz.Time(e.StartDate, e.Timezone),
-            EndDate = Tz.DayKey(e.EndDate, e.Timezone), EndTime = Tz.Time(e.EndDate, e.Timezone),
+            StartDate = e.DatesTbc ? null : Tz.DayKey(e.StartDate, e.Timezone), StartTime = e.DatesTbc ? "09:00" : Tz.Time(e.StartDate, e.Timezone),
+            EndDate = e.DatesTbc ? null : Tz.DayKey(e.EndDate, e.Timezone), EndTime = e.DatesTbc ? "17:00" : Tz.Time(e.EndDate, e.Timezone),
             // Date-only fields are calendar days: their UTC date is the day meant
             SetupDate = e.SetupDate?.ToString("yyyy-MM-dd"), ShipBy = e.ShipBy?.ToString("yyyy-MM-dd"), ReturnBy = e.ReturnBy?.ToString("yyyy-MM-dd"),
             OwnerId = e.OwnerId, Currency = e.Currency, BudgetTotal = e.BudgetTotal, TargetRevenue = e.TargetRevenue,
@@ -88,24 +88,56 @@ public class EventWriter(AppDb db)
         return slug.Length == 0 ? "event" : slug;
     }
 
-    public sealed record BuiltTask(string Title, EventPhase Phase, string? Category, Priority Priority, int SortOrder, DateTime DueDate, string? Description);
+    public sealed record BuiltTask(string Title, EventPhase Phase, string? Category, Priority Priority, int SortOrder, DateTime? DueDate, string? Description);
 
     // Steps ≤ 0 count back from the start, > 0 forward from the end. Steps already in the past are due today
     // (midday UTC) and say when they were planned, so a late-created event starts with a clear list.
+    // An event without dates: the tasks wait, each remembering when it falls (WaitingNote), and are dated with the event.
     public static (List<BuiltTask> Tasks, int LateCount) TasksFromTemplate(IEnumerable<ChecklistTemplateItem> items, DateTime start, DateTime end, DateTime now)
     {
-        var today = now.Date;
+        var undated = Event.IsTbcDay(start);
         var late = 0;
         var tasks = items.OrderBy(i => i.SortOrder).Select((item, i) =>
         {
-            var planned = (item.DaysFromStart <= 0 ? start : end).AddDays(item.DaysFromStart);
-            var isLate = planned < today;
-            if (isLate) late++;
-            return new BuiltTask(item.Title, item.Phase, item.Category, item.Priority, i, isLate ? today.AddHours(12) : planned,
-                isLate ? $"Planned for {planned.ToString("d MMM yyyy", GB)}; moved to today because the event was created after that date." : null);
+            var fromEnd = item.DaysFromStart > 0;
+            if (undated) return new BuiltTask(item.Title, item.Phase, item.Category, item.Priority, i, null, WaitingNote(fromEnd, item.DaysFromStart, null));
+            var (due, note) = DueBy((fromEnd ? end : start).AddDays(item.DaysFromStart), now, "the event was created after that date");
+            if (note is not null) late++;
+            return new BuiltTask(item.Title, item.Phase, item.Category, item.Priority, i, due, note);
         }).ToList();
         return (tasks, late);
     }
+
+    // A planned day already in the past → due today (midday UTC), with a note saying when it was planned
+    private static (DateTime Due, string? Note) DueBy(DateTime planned, DateTime now, string why) =>
+        planned < now.Date ? (now.Date.AddHours(12), $"Planned for {planned.ToString("d MMM yyyy", GB)}; moved to today because {why}.") : (planned, null);
+
+    // ── Tasks waiting for the event's dates ──
+    // The note says in plain words when the task falls, and is read back when the event gets its dates
+    // (so a renamed task, or one from any checklist, still gets the right day). The task's own text follows it.
+    public const string WaitingPrefix = "Gets its due date when the event's dates are decided";
+    private static readonly Regex WaitingRx = new(@"^Gets its due date when the event's dates are decided \((?:on the (?<a0>start|end) day|(?<n>\d+) days? (?<dir>before|after) the (?<a>start|end))\)\.(?:\r?\n\r?\n(?<rest>[\s\S]*))?$");
+    private static readonly Regex LateRx = new(@"^Planned for [^;]+; moved to today because [^.]*\.(?:\r?\n\r?\n)?");
+
+    public static string WaitingNote(bool fromEnd, int days, string? rest)
+    {
+        var anchor = fromEnd ? "end" : "start";
+        var n = Math.Abs(days);
+        var when = days == 0 ? $"on the {anchor} day" : $"{n} day{(n == 1 ? "" : "s")} {(days < 0 ? "before" : "after")} the {anchor}";
+        return $"{WaitingPrefix} ({when}).{(string.IsNullOrWhiteSpace(rest) ? "" : "\n\n" + rest)}";
+    }
+
+    public static (bool FromEnd, int Days, string? Text)? ParseWaiting(string? note)
+    {
+        var m = WaitingRx.Match(note ?? "");
+        if (!m.Success) return null;
+        var rest = m.Groups["rest"].Success && m.Groups["rest"].Value.Trim().Length > 0 ? m.Groups["rest"].Value : null;
+        if (m.Groups["a0"].Success) return (m.Groups["a0"].Value == "end", 0, rest);
+        var n = int.Parse(m.Groups["n"].Value, CultureInfo.InvariantCulture);
+        return (m.Groups["a"].Value == "end", m.Groups["dir"].Value == "before" ? -n : n, rest);
+    }
+
+    private static string? Join(string? a, string? b) => a is null ? b : b is null ? a : $"{a}\n\n{b}";
 
     private static DateTime? Day(string? s, string time) =>
         DateTime.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
@@ -125,10 +157,10 @@ public class EventWriter(AppDb db)
         var err = new Dictionary<string, string>();
         f.Name = f.Name?.Trim() ?? "";
         if (f.Name.Length == 0) err["Name"] = "Give the event a name";
-        if (f.Type is null) err["Type"] = "Pick an event type";
+        // Only the name is needed: everything else can be decided later (type defaults to Conference)
+        f.Type ??= EventType.Conference;
         f.BrandIds = f.BrandIds.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
-        if (f.BrandIds.Count == 0) err["BrandIds"] = "Pick at least one brand";
-        else if (await db.Brands.CountAsync(b => f.BrandIds.Contains(b.Id)) != f.BrandIds.Count) err["BrandIds"] = "That brand no longer exists - reload the page";
+        if (f.BrandIds.Count > 0 && await db.Brands.CountAsync(b => f.BrandIds.Contains(b.Id)) != f.BrandIds.Count) err["BrandIds"] = "That brand no longer exists - reload the page";
         if (!Tz.Known(f.Timezone)) err["Timezone"] = "Pick a time zone";
         if (!Regex.IsMatch(f.Currency ?? "", "^[A-Z]{3}$")) err["Currency"] = "Pick a currency";
         if (f.CoverColour is { Length: > 0 } c && !Regex.IsMatch(c, "^#[0-9a-fA-F]{6}$")) err["CoverColour"] = "Pick a card colour";
@@ -141,17 +173,23 @@ public class EventWriter(AppDb db)
             {
                 if (Text(f.NewVenueName) is null || Text(f.NewVenueCity) is null || Text(f.NewVenueCountry) is null) err["VenueId"] = "A new venue needs a name, city and country";
             }
-            else if (string.IsNullOrEmpty(f.VenueId)) err["VenueId"] = "Pick a venue, add a new one, or mark the event as online";
-            else if (!await db.Venues.AnyAsync(v => v.Id == f.VenueId)) err["VenueId"] = "That venue no longer exists";
+            else if (!string.IsNullOrEmpty(f.VenueId) && !await db.Venues.AnyAsync(v => v.Id == f.VenueId)) err["VenueId"] = "That venue no longer exists";
         }
         if (!string.IsNullOrEmpty(f.OwnerId) && !await db.Users.AnyAsync(u => u.Id == f.OwnerId && u.Active)) err["OwnerId"] = "Pick someone on the team";
 
-        var start = AtVenue(f.StartDate, f.StartTime, f.Timezone);
-        var end = AtVenue(string.IsNullOrEmpty(f.EndDate) ? f.StartDate : f.EndDate, f.EndTime, f.Timezone);
         var setup = Day(f.SetupDate, "08:00");
         var ship = Day(f.ShipBy, "09:00");
         var back = Day(f.ReturnBy, "17:00");
-        if (start is null || end is null) err["StartDate"] = "Pick a start and end date";
+        // No dates yet: the event is stored as "Dates to be decided" (Event.DatesTbcDay)
+        if (string.IsNullOrWhiteSpace(f.StartDate) && string.IsNullOrWhiteSpace(f.EndDate))
+        {
+            if (ship is not null && back is not null && back < ship) err["ReturnBy"] = "Materials can't be back before they leave";
+            return (err, Event.DatesTbcDay, Event.DatesTbcDay, setup, ship, back);
+        }
+        var start = AtVenue(f.StartDate, f.StartTime, f.Timezone);
+        var end = AtVenue(string.IsNullOrEmpty(f.EndDate) ? f.StartDate : f.EndDate, f.EndTime, f.Timezone);
+        if (string.IsNullOrWhiteSpace(f.StartDate)) err["StartDate"] = "Add the start date too, or leave both dates empty";
+        else if (start is null || end is null) err["StartDate"] = "Pick a start and end date";
         else
         {
             if (end < start) err["EndDate"] = "The event ends before it starts - check the dates";
@@ -165,6 +203,7 @@ public class EventWriter(AppDb db)
     private async Task<(string? VenueId, string? City, string? Country)> VenueAsync(EventInput f)
     {
         if (f.IsVirtual) return (null, Text(f.City) ?? "Online", Text(f.Country));
+        if (string.IsNullOrEmpty(f.VenueId)) return (null, Text(f.City), Text(f.Country)); // venue to be decided
         Venue v;
         if (f.VenueId == EventInput.NewVenue)
         {
@@ -176,9 +215,9 @@ public class EventWriter(AppDb db)
         return (v.Id, Text(f.City) ?? v.City, Text(f.Country) ?? v.Country);
     }
 
-    private async Task<string> UniqueSlugAsync(string name, int year)
+    private async Task<string> UniqueSlugAsync(string name, int? year)
     {
-        var b = Slugify(name.Contains(year.ToString()) ? name : $"{name} {year}");
+        var b = Slugify(year is null || name.Contains(year.ToString()!) ? name : $"{name} {year}");
         var slug = b;
         for (var n = 2; await db.Events.AnyAsync(e => e.Slug == slug); n++) slug = $"{b}-{n}";
         return slug;
@@ -209,11 +248,11 @@ public class EventWriter(AppDb db)
         var (venueId, city, country) = await VenueAsync(f);
         var ownerId = string.IsNullOrEmpty(f.OwnerId) ? me.Id : f.OwnerId;
         var owner = await db.Users.FirstAsync(u => u.Id == ownerId);
-        var lead = f.BrandIds.Contains(f.LeadBrandId ?? "") ? f.LeadBrandId! : f.BrandIds[0];
+        var lead = f.BrandIds.Contains(f.LeadBrandId ?? "") ? f.LeadBrandId! : f.BrandIds.FirstOrDefault();
         var e = new Event
         {
             Name = f.Name, Type = f.Type!.Value, Status = f.StartAsIdea ? EventStatus.Idea : EventStatus.Planning,
-            Slug = await UniqueSlugAsync(f.Name, start.Year), Description = Text(f.Description), Objectives = Text(f.Objectives),
+            Slug = await UniqueSlugAsync(f.Name, Event.IsTbcDay(start) ? null : start.Year), Description = Text(f.Description), Objectives = Text(f.Objectives),
             StartDate = start, EndDate = end, SetupDate = setup, ShipBy = ship, ReturnBy = back, Timezone = f.Timezone,
             IsVirtual = f.IsVirtual, VenueId = venueId, City = city, Country = country, Currency = f.Currency,
             BudgetTotal = f.BudgetTotal, TargetRevenue = f.TargetRevenue, ExpectedAttendees = f.ExpectedAttendees,
@@ -225,12 +264,14 @@ public class EventWriter(AppDb db)
 
         // The owner leads the event, so they're on the guest list from day one: every day, and every night if they travel
         var local = e.IsVirtual || (!string.IsNullOrEmpty(owner.HomeCity) && owner.HomeCity == e.City);
+        // Nowhere to go yet (no venue or city): where they sleep and how they travel wait too
+        var unknown = !e.IsVirtual && string.IsNullOrEmpty(e.City);
         db.EventStaff.Add(new EventStaff
         {
             EventId = e.Id, UserId = ownerId, Name = owner.Name, Group = PersonGroup.Staff, BasedIn = owner.HomeCity, EventRole = "Event lead",
-            Status = AttendanceStatus.Confirmed, Days = JsonMap(PlanCalculator.EventDays(e), "YES"), Dinner = YesNoTbc.Tbc,
-            Stay = local ? StayType.OwnHome : StayType.Hotel, Nights = JsonMap(PlanCalculator.EventNights(e), local ? "NO" : "TBC"),
-            TravelMode = local ? TravelMode.Local : TravelMode.Tbc, Rooms = local ? 0 : 1,
+            Status = AttendanceStatus.Confirmed, Days = e.DatesTbc ? "{}" : JsonMap(PlanCalculator.EventDays(e), "YES"), Dinner = YesNoTbc.Tbc,
+            Stay = unknown ? null : local ? StayType.OwnHome : StayType.Hotel, Nights = e.DatesTbc ? "{}" : JsonMap(PlanCalculator.EventNights(e), local ? "NO" : "TBC"),
+            TravelMode = unknown ? null : local ? TravelMode.Local : TravelMode.Tbc, Rooms = local || unknown ? 0 : 1,
         });
 
         // Other people the admin set up on the event, with what they may see and change (never the owner: they lead it)
@@ -266,6 +307,58 @@ public class EventWriter(AppDb db)
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return new(e, [], taskCount, lateCount);
+    }
+
+    // The event just got its dates: every open task waiting for them gets its due date from its note
+    private async Task DateWaitingTasksAsync(Event e, CurrentUser me, DateTime now)
+    {
+        var waiting = await db.Tasks.Where(t => t.EventId == e.Id && t.DueDate == null && t.Status != Data.TaskStatus.Done
+            && t.Description != null && t.Description.StartsWith(WaitingPrefix)).ToListAsync();
+        var n = 0;
+        foreach (var task in waiting)
+        {
+            if (ParseWaiting(task.Description) is not { } w) continue;
+            var (due, note) = DueBy((w.FromEnd ? e.EndDate : e.StartDate).AddDays(w.Days), now, "the event got its dates after that date");
+            task.DueDate = due;
+            task.Description = Join(note, w.Text);
+            n++;
+        }
+        if (n > 0) Log(me, e.Id, "updated", "Task", null, $"Gave {n} waiting tasks their due dates from the event's new dates");
+    }
+
+    // The event's dates were taken away: open tasks wait for the new dates, each keeping how far it was from the start
+    private async Task ParkTasksAsync(Event e, DateTime oldStart, CurrentUser me)
+    {
+        var open = await db.Tasks.Where(t => t.EventId == e.Id && t.Status != Data.TaskStatus.Done && t.DueDate != null).ToListAsync();
+        foreach (var t in open)
+        {
+            var rest = t.Description is null ? null : LateRx.Replace(t.Description, "");
+            t.Description = WaitingNote(false, (t.DueDate!.Value.Date - oldStart.Date).Days, string.IsNullOrWhiteSpace(rest) ? null : rest);
+            t.DueDate = null;
+        }
+        if (open.Count > 0) Log(me, e.Id, "updated", "Task", null, $"{open.Count} open tasks wait for the event's new dates");
+    }
+
+    // The event lead's guest-list row from an event created without dates or a place: fill what was left empty
+    // (days, nights, where they stay, how they travel) once the event has them. Anything already set is kept.
+    private async Task FillLeadAsync(Event e)
+    {
+        if (e.OwnerId is null) return;
+        var row = await db.EventStaff.FirstOrDefaultAsync(s => s.EventId == e.Id && s.UserId == e.OwnerId);
+        if (row is null) return;
+        var owner = await db.Users.AsNoTracking().FirstAsync(u => u.Id == e.OwnerId);
+        var known = e.IsVirtual || !string.IsNullOrEmpty(e.City);
+        var local = e.IsVirtual || (!string.IsNullOrEmpty(owner.HomeCity) && owner.HomeCity == e.City);
+        static bool Empty(string? json) => string.IsNullOrWhiteSpace(json) || json.Trim() == "{}";
+        if (known && row.Stay is null)
+        {
+            row.Stay = local ? StayType.OwnHome : StayType.Hotel;
+            row.TravelMode ??= local ? TravelMode.Local : TravelMode.Tbc;
+            row.Rooms = local ? 0 : 1;
+        }
+        if (e.DatesTbc) return;
+        if (Empty(row.Days)) row.Days = JsonMap(PlanCalculator.EventDays(e), "YES");
+        if (row.Stay is not null && Empty(row.Nights)) row.Nights = JsonMap(PlanCalculator.EventNights(e), row.Stay == StayType.OwnHome ? "NO" : "TBC");
     }
 
     // ── Edit ──
@@ -317,7 +410,7 @@ public class EventWriter(AppDb db)
         Set("card colour", e.CoverColour, Text(f.CoverColour)?.ToLowerInvariant(), v => e.CoverColour = v);
         if (!string.IsNullOrEmpty(f.OwnerId)) Set("owner", e.OwnerId, f.OwnerId, v => e.OwnerId = v);
 
-        var lead = f.BrandIds.Contains(f.LeadBrandId ?? "") ? f.LeadBrandId! : f.BrandIds[0];
+        var lead = f.BrandIds.Contains(f.LeadBrandId ?? "") ? f.LeadBrandId! : f.BrandIds.FirstOrDefault();
         var before = string.Join(",", e.Brands.Select(b => $"{b.BrandId}:{b.IsLead}").Order());
         var after = string.Join(",", f.BrandIds.Select(id => $"{id}:{id == lead}").Order());
         if (before != after)
@@ -328,8 +421,15 @@ public class EventWriter(AppDb db)
         }
         if (changed.Count > 0) Log(me, e.Id, "updated", "Event", e.Id, $"Updated {string.Join(", ", changed)}");
 
-        // Moving the start moves open task dates with it (unless the user said not to)
-        var shiftDays = changed.Contains("dates") && f.ShiftTasks ? (int)Math.Round((start - db.Entry(e).Property(x => x.StartDate).OriginalValue).TotalDays, MidpointRounding.AwayFromZero) : 0;
+        // Moving the start moves open task dates with it (unless the user said not to). Not when the event gets its
+        // first dates or goes back to "to be decided": then waiting starting tasks get their dates instead.
+        var oldStart = db.Entry(e).Property(x => x.StartDate).OriginalValue;
+        var wasTbc = Event.IsTbcDay(oldStart);
+        var shiftDays = changed.Contains("dates") && f.ShiftTasks && !wasTbc && !e.DatesTbc ? (int)Math.Round((start - oldStart).TotalDays, MidpointRounding.AwayFromZero) : 0;
+        await db.SaveChangesAsync();
+        if (wasTbc && !e.DatesTbc) await DateWaitingTasksAsync(e, me, DateTime.UtcNow);
+        if (!wasTbc && e.DatesTbc) await ParkTasksAsync(e, oldStart, me);
+        await FillLeadAsync(e);
         await db.SaveChangesAsync();
         if (shiftDays != 0)
         {

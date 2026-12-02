@@ -3,7 +3,9 @@
 @{
     var e = Model.Event;
     ViewData["Title"] = "Add from the catalogue";
-    ViewData["Subtitle"] = $"{e.Name} · {Fmt.Range(e.StartDate, e.EndDate)} · availability counts every event with overlapping dates";
+    ViewData["Subtitle"] = e.DatesTbc
+        ? $"{e.Name} · {Fmt.DatesTbc}: items go on the list now and book stock once the event has dates"
+        : $"{e.Name} · {Fmt.Range(e.StartDate, e.EndDate)} · availability counts every event with overlapping dates";
     ViewData["Theme"] = EventView.Theme(e);
     var pickedId = TempData["EventCatalogueItem"] as string;
     var pickedMessage = TempData["EventCatalogueAdded"] as string;

@@ -24,7 +24,8 @@ public static class EventView
     // dnalife-led events switch the accent to dnalife blue
     public static string Theme(Event e) => LeadBrand(e)?.ShortCode == "DNA" ? "dnalife" : "nordic";
     public static string Where(Event e) => e.IsVirtual ? "Online"
-        : string.Join(", ", new[] { e.Venue?.Name, e.City, e.Country }.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct());
+        : string.Join(", ", new[] { e.Venue?.Name, e.City, e.Country }.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct()) is { Length: > 0 } w ? w
+        : e.VenueId is null ? "Venue to be decided" : "";
     // The event's accent colour (a #hex from the database), else the brand tint token
     public static string Accent(Event e) => e.CoverColour is not null && System.Text.RegularExpressions.Regex.IsMatch(e.CoverColour, "^#[0-9a-fA-F]{3,8}$") ? e.CoverColour : "var(--tint-50)";
 }

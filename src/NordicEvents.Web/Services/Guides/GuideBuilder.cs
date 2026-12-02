@@ -151,7 +151,8 @@ public static class GuideBuilder
         var today = Tz.Today(tz);
         (string, string, bool)? countdown = null;
         var until = (FromKey(first) - FromKey(today)).Days;
-        if (until > 1) countdown = ($"{until} days", $"until {Fill(content.CountdownLabel, e) ?? "the event"}", false);
+        if (e.DatesTbc) countdown = null; // no dates yet: nothing to count down to
+        else if (until > 1) countdown = ($"{until} days", $"until {Fill(content.CountdownLabel, e) ?? "the event"}", false);
         else if (until == 1) countdown = ("Tomorrow", Fill(content.CountdownLabel, e) ?? "The event starts", false);
         else if (string.CompareOrdinal(today, last) <= 0) countdown = ("Today", "See the programme for what's on now", true);
 
@@ -180,7 +181,7 @@ public static class GuideBuilder
         // At a glance: when and where from the event, then the guide's own facts
         var glance = new List<GuideFact>
         {
-            new() { K = "When", V = DayRange(first, last), S = staff && days.Any(d => d.SetupDay) && conferenceDays.Count > 0
+            new() { K = "When", V = e.DatesTbc ? "[Dates to be decided]" : DayRange(first, last), S = staff && days.Any(d => d.SetupDay) && conferenceDays.Count > 0
                 ? $"Conference {conferenceDays[0].Name} to {conferenceDays[^1].Name}; set-up before" : conferenceDays.Count > 1 ? $"{conferenceDays.Count} days" : null },
             new() { K = "Where", V = e.IsVirtual ? "Online" : venue?.Name ?? e.City ?? "[Venue]", S = venueAddress },
         };
