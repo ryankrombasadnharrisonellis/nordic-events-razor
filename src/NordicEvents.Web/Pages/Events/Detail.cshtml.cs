@@ -409,6 +409,49 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         return Redirect($"/events/{Event.Id}?tab=files#n-{id}");
     }
 
+    public async Task<IActionResult> OnPostDocumentAsync(string? name, string? url, string? formId)
+    {
+        if (!await LoadAsync()) return NotFound();
+        if (!CanPostNotes) return StatusCode(403);
+        var back = $"/events/{Event.Id}?tab=files";
+        var address = ProfilePhoto.WebLink(url);
+        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 160 || url?.Length > 2048 || address is null)
+        {
+            TempData["Problem"] = "Enter a document title and a valid web link.";
+            return Redirect(back);
+        }
+        var id = formId is not null && System.Text.RegularExpressions.Regex.IsMatch(formId, "^c[0-9a-z]{24}$") ? formId : Data.Ids.New();
+        await using var tx = await Db.Database.BeginTransactionAsync();
+        await Db.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM "Event" WHERE id = {Event.Id} FOR UPDATE""");
+
+        if (!await Db.Documents.AnyAsync(d => d.Id == id))
+        {
+            Db.Documents.Add(new() { Id = id, EventId = Event.Id, Name = name.Trim(), Type = "Link", Url = address });
+            Db.Activities.Add(new() { EventId = Event.Id, UserId = Me.Id, Action = "created", Entity = "Document", EntityId = id, Summary = $"Added document link {name.Trim()}" });
+            await Db.SaveChangesAsync();
+            Flash("Document link saved.");
+        }
+        await tx.CommitAsync();
+        return Redirect(back + "#document-" + id);
+    }
+
+    public async Task<IActionResult> OnPostRemoveDocumentAsync(string documentId)
+    {
+        if (!await LoadAsync()) return NotFound();
+        if (!CanPostNotes) return StatusCode(403);
+        await using var tx = await Db.Database.BeginTransactionAsync();
+        var query = Db.Documents.Where(d => d.EventId == Event.Id && d.Id == documentId);
+        var name = await query.Select(d => d.Name).FirstOrDefaultAsync();
+        if (name is not null && await query.ExecuteDeleteAsync() > 0)
+        {
+            Db.Activities.Add(new() { EventId = Event.Id, UserId = Me.Id, Action = "deleted", Entity = "Document", EntityId = documentId, Summary = $"Removed document link {name}" });
+            await Db.SaveChangesAsync();
+            Flash("Document link removed.");
+        }
+        await tx.CommitAsync();
+        return Redirect($"/events/{Event.Id}?tab=files");
+    }
+
     // ── Post-event: lessons learned and reviews (Node: routes/postevent.js) ──
     // Admins / event managers / owner, a custom grant with Post-event "edit", or (no grant) staff and finance
     public bool CanWritePost => Rights.Full || (Rights.Custom ? Rights.Edits("post") : Me.Role is Role.Staff or Role.Finance);

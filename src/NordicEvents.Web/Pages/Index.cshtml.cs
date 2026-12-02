@@ -66,11 +66,13 @@ public class IndexModel(AppDb db) : AppPage(db)
         Featured = Upcoming.FirstOrDefault(e => e.Status == EventStatus.Live) ?? Upcoming.FirstOrDefault();
         FeaturedIsNow = Featured is not null && Featured.StartDate.Date <= today;
 
-        BoxesMoving = await Db.Assets.CountAsync(a => a.Status == AssetStatus.InTransit || a.Status == AssetStatus.Returning);
-
-        // Recent activity, leaving out events where this person has part of the event hidden
         var rights = await Access.MapAsync(Db, Me);
-        var recent = await Db.Activities.Include(a => a.User).Include(a => a.Event)
+        var movingEvents = await Db.Assets.Where(a => a.Status == AssetStatus.InTransit || a.Status == AssetStatus.Returning)
+            .Select(a => a.EventId).ToListAsync();
+        BoxesMoving = movingEvents.Count(id => NordicEvents.Web.Services.MaterialsService.CanSeeEvent(id, rights));
+
+        // Account access history is available only in the admin log.
+        var recent = await Db.Activities.Where(a => a.Entity != "Account").Include(a => a.User).Include(a => a.Event)
             .OrderByDescending(a => a.CreatedAt).AsNoTracking().Take(40).ToListAsync();
         Activity = recent.Where(a => a.EventId is null || !rights(a.EventId).Custom || rights(a.EventId).Areas.Values.All(l => l != Level.Hidden))
             .Take(8).ToList();

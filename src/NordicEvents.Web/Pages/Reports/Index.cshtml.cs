@@ -37,7 +37,7 @@ public class IndexModel(AppDb db) : AppPage(db)
             .AsQueryable();
         if (eventId is not null)
         {
-            var e = await query.Include(x => x.Report).Include(x => x.Reviews).ThenInclude(r => r.Supplier)
+            var e = await query.Include(x => x.Sessions).ThenInclude(s => s.Attendance).Include(x => x.Report).Include(x => x.Reviews).ThenInclude(r => r.Supplier)
                 .Include(x => x.Reviews).ThenInclude(r => r.Venue).FirstOrDefaultAsync(x => x.Id == eventId || x.Slug == eventId);
             if (e is null) return NotFound();
             Scorecard = Build(e, await Access.ForEventAsync(Db, Me, e.Id), DateTime.UtcNow);

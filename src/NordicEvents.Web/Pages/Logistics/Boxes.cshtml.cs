@@ -29,6 +29,7 @@ public class BoxesModel(AppDb db) : AppPage(db)
     public bool CanSend => Access.CanEdit(Me.Role);
     public bool CanSendBox { get; private set; }
     public Func<string, EventRights> Rights { get; private set; } = _ => Access.From(Role.Viewer, null);
+    [BindProperty(SupportsGet = true)] public bool Moving { get; set; }
     public int MovingCount { get; private set; }
 
     public async Task<IActionResult> OnGetAsync()
@@ -38,7 +39,7 @@ public class BoxesModel(AppDb db) : AppPage(db)
             .OrderBy(a => a.AssetTag).ToListAsync()).Where(a => MaterialsService.CanSeeEvent(a.EventId, Rights)).ToList();
         Events = all.Select(a => a.Event).OfType<Event>().DistinctBy(e => e.Id).OrderBy(e => e.Name).ToList();
         MovingCount = all.Count(a => BoxShipping.Moving(a.Status));
-        Rows = all.Where(a => (!Status.HasValue || a.Status == Status) && (EventId is null || a.EventId == EventId) &&
+        Rows = all.Where(a => (!Moving || BoxShipping.Moving(a.Status)) && (!Status.HasValue || a.Status == Status) && (EventId is null || a.EventId == EventId) &&
             (string.IsNullOrWhiteSpace(Q) || $"{a.AssetTag} {a.LocationName} {a.City} {a.Country} {a.CatalogueItem?.Name} {a.Contents}".Contains(Q.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
         await LoadMapAsync();
         if (BoxId is null) return Page();
@@ -90,6 +91,6 @@ public class BoxesModel(AppDb db) : AppPage(db)
             Flash(count == 0 ? "Already marked as arrived." : $"Confirmed arrival for {count} {(count == 1 ? "box" : "boxes")}.");
         }
         catch (UserError error) { TempData["Problem"] = error.Message; }
-        return RedirectToPage(new { Q, Status, EventId, BoxId, Map });
+        return RedirectToPage(new { Q, Status, EventId, BoxId, Map, Moving });
     }
 }

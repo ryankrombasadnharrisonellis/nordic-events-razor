@@ -27,7 +27,7 @@
         @if (Model.CanSendBox) { <a class="btn-ghost" href="/shipping/new?boxId=@box.Id">Send this box</a> }
         @if (BoxShipping.Moving(box.Status) && Model.History.Any(p => p.Status is not (MovementStatus.Planned or MovementStatus.Booked)))
         {
-            <form method="post" asp-page-handler="Arrive" asp-route-boxId="@box.Id" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId" asp-route-map="@Model.Map" class="toolbar">
+            <form method="post" asp-page-handler="Arrive" asp-route-boxId="@box.Id" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId" asp-route-map="@Model.Map" asp-route-moving="@Model.Moving" class="toolbar">
                 <input type="hidden" name="assetIds" value="@box.Id" />
                 <label class="sr-only" for="arrival-note">Arrival note</label><input id="arrival-note" name="note" maxlength="500" placeholder="Arrival note (optional)" />
                 <label><input type="checkbox" name="damaged" value="true" /> Arrived damaged</label>
@@ -46,16 +46,16 @@
             @if (Model.History.Count == 0) { <tr><td colspan="5" class="muted">No movements recorded.</td></tr> }
             </tbody></table>
         </div>
-        <a asp-page="./Boxes" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId" asp-route-map="@Model.Map" class="btn-ghost small">Close box details</a>
+        <a asp-page="./Boxes" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId" asp-route-map="@Model.Map" asp-route-moving="@Model.Moving" class="btn-ghost small">Close box details</a>
     </section>
 }
 <div class="toolbar wrap">
     <a class="badge blue" asp-page="./Boxes">All boxes</a>
-    <a class="badge @((Model.Status == AssetStatus.InTransit) ? "green" : "blue")" asp-page="./Boxes" asp-route-status="InTransit">In transit</a>
-    <span class="muted small">@Model.MovingCount boxes on the move, including returns</span>
+    <a class="badge @(Model.Moving ? "green" : "blue")" asp-page="./Boxes" asp-route-moving="true">On the move · @Model.MovingCount</a>
 </div>
 <form method="get" class="toolbar wrap" role="search">
     <input type="hidden" name="map" value="@Model.Map" />
+    @if (Model.Moving) { <input type="hidden" name="moving" value="true" /> }
     <input class="grow" type="search" name="q" value="@Model.Q" placeholder="Tag, item or location" aria-label="Search boxes" />
     <label class="sr-only" for="asset-status">Box status</label>
     <select asp-for="Status" id="asset-status"><option value="">All statuses</option>
@@ -76,7 +76,7 @@
         @foreach (var a in Model.Rows)
         {
             <tr id="box-@a.Id" data-box-place="@a.LocationName">
-                <td><a class="strong logistics-box-link" asp-page="./Boxes" asp-route-boxId="@a.Id" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId" asp-route-map="@Model.Map" asp-fragment="box-details">
+                <td><a class="strong logistics-box-link" asp-page="./Boxes" asp-route-boxId="@a.Id" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId" asp-route-map="@Model.Map" asp-route-moving="@Model.Moving" asp-fragment="box-details">
                     @if (a.CatalogueItem is { } item) { <partial name="/Pages/Catalogue/_Thumb.cshtml" model='(item, "sm")' /> }
                     <span>@a.AssetTag <small class="muted">@a.CatalogueItem?.Name</small></span>
                 </a></td>

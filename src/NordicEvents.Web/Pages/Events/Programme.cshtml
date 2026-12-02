@@ -1,0 +1,52 @@
+@page "/events/{id}/programme"
+@model NordicEvents.Web.Pages.Events.ProgrammeModel
+@{
+    var e = Model.Event;
+    var heading = Model.Guest ? "Attendee programme" : "Team run sheet";
+    ViewData["Title"] = heading;
+    ViewData["Subtitle"] = e.Name;
+    ViewData["Theme"] = EventView.Theme(e);
+    ViewData["PrintPriceSheet"] = true;
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/events/@e.Id?tab=agenda">← Agenda & speakers</a>
+    @if (Model.Rows.Count > 0) { <button type="button" class="btn" data-print>Print @heading.ToLowerInvariant()</button> }
+}
+<nav class="seg sub-tabs no-print" aria-label="Programme views">
+    <a href="/events/@e.Id/programme" class="@(!Model.Guest ? "active" : null)">Team run sheet</a>
+    <a href="/events/@e.Id/programme?guest=true" class="@(Model.Guest ? "active" : null)">Attendee programme</a>
+</nav>
+<form method="get" class="toolbar no-print" role="search">
+    @if (Model.Guest) { <input type="hidden" name="guest" value="true" /> }
+    <input type="search" asp-for="Q" class="grow" aria-label="Search programme" placeholder="Session, track or speaker" />
+    <select asp-for="Day" aria-label="Programme day"><option value="">All days</option>
+        @foreach (var day in Model.Days) { <option value="@day">@Fmt.Date(DateOnly.ParseExact(day, "yyyy-MM-dd").ToDateTime(TimeOnly.MinValue), "ddd d MMM")</option> }
+    </select>
+    <select asp-for="Room" aria-label="Programme room"><option value="">All rooms</option>
+        @foreach (var room in Model.Rooms) { <option value="@room">@room</option> }
+    </select>
+    <button class="btn-ghost" type="submit">Filter</button>
+</form>
+<article class="card programme-sheet">
+    <div class="card-head"><div><h2>@e.Name</h2><p class="muted">@heading · @Tz.City(e.Timezone) time</p></div></div>
+    @foreach (var day in Model.Rows.GroupBy(s => Tz.DayKey(s.StartsAt, e.Timezone)))
+    {
+        <section>
+            <h3>@Fmt.Date(Tz.Local(day.First().StartsAt, e.Timezone), "dddd d MMMM")</h3>
+            <ul class="list">
+                @foreach (var s in day)
+                {
+                    <li class="programme-session">
+                        <span class="badge blue">@Tz.Time(s.StartsAt, e.Timezone)–@Tz.Time(s.EndsAt, e.Timezone)</span>
+                        <div>
+                            <strong>@s.Title</strong>
+                            <div class="small muted">@string.Join(" · ", new[] { s.Room, s.Track, string.Join(", ", s.Speakers.Select(sp => sp.Speaker?.Name).OfType<string>()) }.Where(x => !string.IsNullOrWhiteSpace(x)))</div>
+                            @if (!Model.Guest && !string.IsNullOrWhiteSpace(s.Notes)) { <div class="pre-line">@s.Notes</div> }
+                        </div>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+    @if (Model.Rows.Count == 0) { <p class="muted">No sessions match these filters.</p> }
+</article>

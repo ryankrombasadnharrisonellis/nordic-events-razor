@@ -364,3 +364,13 @@ a.event-metric:hover { text-decoration: none; box-shadow: inset 0 0 0 2px var(--
 .price-sheet .price-sheet-summary, .price-sheet .price-highlight { background: var(--sheet-tint, var(--c-primary-soft)); }
 .price-sheet :is(table, th, .price-sheet-summary) { border-color: var(--sheet-accent, var(--c-primary)); }
 .price-confirm-vat { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-sm); }
+
+.event-document-add { margin-bottom: var(--space-3); padding: var(--space-3); border-radius: var(--radius); background: var(--c-primary-soft); }
+.event-document-add summary { cursor: pointer; font-weight: 600; color: var(--c-primary-deep); }
+.event-document-add form { margin-top: var(--space-3); }
+.programme-sheet section > h3 { background: var(--c-primary-soft); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); }
+.programme-sheet .programme-session { justify-content: start; align-items: start; }
+@media print {
+  .programme-sheet .programme-session { break-inside: avoid; }
+  .programme-sheet section > h3 { break-after: avoid; }
+}
