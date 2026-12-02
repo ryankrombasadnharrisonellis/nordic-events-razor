@@ -76,6 +76,13 @@ if (builder.Configuration["NORDIC_EVENTS_GUIDE_SCHEMA"] is { Length: > 0 } guide
     await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(guideSchemaPath));
     app.Logger.LogInformation("Event guide schema verified.");
 }
+if (builder.Configuration["NORDIC_EVENTS_OFFER_SCHEMA"] is { Length: > 0 } offerSchemaPath)
+{
+    await using var releaseScope = app.Services.CreateAsyncScope();
+    var db = releaseScope.ServiceProvider.GetRequiredService<AppDb>();
+    await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(offerSchemaPath));
+    app.Logger.LogInformation("Offer sheet schema verified.");
+}
 
 app.UseForwardedHeaders();
 

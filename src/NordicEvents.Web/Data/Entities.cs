@@ -873,3 +873,16 @@ public class EventGuide
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public string? UpdatedById { get; set; }
 }
+
+// A printable offer sheet for one event (own schema, see db/2026-12-02-offer-sheets.sql). Kind = PACKAGES | GENETIC.
+public class OfferSheet
+{
+    public string Id { get; set; } = Ids.New();
+    public string EventId { get; set; } = "";
+    public string Kind { get; set; } = "PACKAGES";
+    public string Title { get; set; } = "";
+    public string Content { get; set; } = "{}"; // jsonb
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public string? UpdatedById { get; set; }
+}

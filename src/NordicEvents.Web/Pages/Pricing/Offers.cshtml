@@ -1,0 +1,58 @@
+@page "/pricing/offers"
+@model NordicEvents.Web.Pages.Pricing.OffersModel
+@using NordicEvents.Web.Services.Offers
+@{
+    ViewData["Title"] = "Pricing & checklists";
+    ViewData["Subtitle"] = "Offer sheets for events: start from a standard design, set the prices, print.";
+}
+<partial name="_PrintNav" />
+@if (Model.CanCreateFor.Count > 0)
+{
+    <section class="card">
+        <div class="card-head"><h2>New offer sheet</h2></div>
+        <form method="post" asp-page-handler="Create" class="offer-new">
+            <label class="field"><span class="field-label">Event</span>
+                <select name="eventId" required>@foreach (var e in Model.CanCreateFor) { <option value="@e.Id" selected="@(e.Id == Model.EventId)">@e.Name · @Fmt.Range(e.StartDate, e.EndDate)</option> }</select></label>
+            <fieldset class="offer-kinds">
+                <legend class="field-label">Design</legend>
+                @foreach (var (kind, name, what) in OfferKinds.All)
+                {
+                    <label class="offer-kind"><input type="radio" name="kind" value="@kind" checked="@(kind == OfferKinds.Packages)" required /><span><strong>@name</strong><span class="muted small">@what</span></span></label>
+                }
+            </fieldset>
+            <label class="field"><span class="field-label">Name (optional)</span><input name="title" maxlength="120" placeholder="e.g. Test offers · EUR" /></label>
+            <div><button type="submit" class="btn">Make offer sheet</button></div>
+        </form>
+    </section>
+}
+<section class="card">
+    <div class="card-head"><h2>Offer sheets</h2>
+        <form method="get" class="row gap"><select name="eventId" aria-label="Event" data-autosubmit><option value="">All events</option>@foreach (var e in Model.Events) { <option value="@e.Id" selected="@(e.Id == Model.EventId)">@e.Name</option> }</select><noscript><button class="btn-ghost small">Filter</button></noscript></form>
+    </div>
+    @if (Model.Rows.Count == 0) { <p class="muted">No offer sheets yet@(Model.CanCreateFor.Count > 0 ? ". Make one above." : ".")</p> }
+    else
+    {
+        <div class="table-wrap"><table>
+            <thead><tr><th>Offer sheet</th><th>Event</th><th>Design</th><th>Changed</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    <tr>
+                        <td><a class="strong" href="/pricing/offers/@r.Sheet.Id">@r.Sheet.Title</a></td>
+                        <td><a href="/events/@r.Event.Id?tab=sales">@r.Event.Name</a></td>
+                        <td>@OfferKinds.Name(r.Sheet.Kind)</td>
+                        <td class="small">@Fmt.Date(r.Sheet.UpdatedAt, "d MMM HH:mm")</td>
+                        <td><span class="row gap wrap">
+                            <a class="btn-ghost small" href="/pricing/offers/@r.Sheet.Id">Open & print</a>
+                            @if (r.CanEdit)
+                            {
+                                <a class="btn small" href="/pricing/offers/@r.Sheet.Id/edit">Edit</a>
+                                <form method="post" asp-page-handler="Delete" asp-route-eventId="@Model.EventId" class="inline-form"><input type="hidden" name="id" value="@r.Sheet.Id" /><button class="btn-ghost small danger-text" data-confirm="Remove this offer sheet?">Remove</button></form>
+                            }
+                        </span></td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+</section>

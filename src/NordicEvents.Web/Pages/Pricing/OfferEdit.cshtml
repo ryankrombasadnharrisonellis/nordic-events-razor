@@ -1,0 +1,144 @@
+@page "/pricing/offers/{id}/edit"
+@model NordicEvents.Web.Pages.Pricing.OfferEditModel
+@using NordicEvents.Web.Services.Offers
+@{
+    var c = Model.Input;
+    var e = Model.Event;
+    ViewData["Title"] = "Edit offer sheet";
+    ViewData["Subtitle"] = $"{OfferKinds.Name(Model.Sheet.Kind)} · {e.Name}";
+    ViewData["Theme"] = EventView.Theme(e);
+    static List<T> Pad<T>(List<T> rows, int extra = 2) where T : new() => [.. rows, .. Enumerable.Range(0, extra).Select(_ => new T())];
+    string? Num(decimal? v) => v?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/pricing/offers?eventId=@e.Id">← Offer sheets</a>
+    <a class="btn-ghost" href="/pricing/offers/@Model.Sheet.Id">Open & print</a>
+}
+@if (Model.Problem is not null) { <div class="error-box" role="alert">@Model.Problem</div> }
+<form method="post">
+    <input type="hidden" asp-for="Stamp" />
+    <section class="card">
+        <div class="card-head"><h2>Sheet</h2></div>
+        <div class="form-grid">
+            <label class="field"><span class="field-label">Name in the list</span><input asp-for="Title" maxlength="120" /></label>
+            <label class="field"><span class="field-label">Currency</span><select name="Input.Currency">@foreach (var cur in OfferSheetContent.Currencies) { <option selected="@(cur == c.Currency)">@cur</option> }</select></label>
+            <label class="field"><span class="field-label">Heading (bold)</span><input name="Input.Heading" value="@c.Heading" maxlength="80" /></label>
+            <label class="field"><span class="field-label">Heading (light)</span><input name="Input.HeadingLight" value="@c.HeadingLight" maxlength="80" /></label>
+            @if (!Model.Genetic)
+            {
+                <label class="field wide"><span class="field-label">Intro</span><textarea name="Input.Intro" rows="2" maxlength="600">@c.Intro</textarea>
+                    <span class="field-hint">{qty1}, {pct1}, {qty2}, {pct2} and {currency} fill themselves in.</span></label>
+            }
+            else
+            {
+                <label class="field wide"><span class="field-label">Condition (pill at the top)</span><input name="Input.Condition" value="@c.Condition" maxlength="300" /></label>
+            }
+            <label class="field"><span class="field-label">Offers available until</span><input name="Input.OffersUntil" value="@c.OffersUntil" maxlength="120" placeholder="Offers available until @Fmt.Date(Tz.Local(e.EndDate, e.Timezone), "dddd d MMMM")" /></label>
+            <label class="field"><span class="field-label">Call to action</span><input name="Input.CallToAction" value="@c.CallToAction" maxlength="200" /></label>
+        </div>
+    </section>
+
+    @if (!Model.Genetic)
+    {
+        <section class="card">
+            <div class="card-head"><h2>Packs and discounts</h2></div>
+            <div class="offer-tiers">
+                <label class="field"><span class="field-label">Pack 1: tests</span><input type="number" name="Input.Qty1" value="@c.Qty1" min="1" max="1000" /></label>
+                <label class="field"><span class="field-label">Pack 1: % off</span><input type="number" name="Input.Pct1" value="@c.Pct1" min="0" max="90" /></label>
+                <label class="field"><span class="field-label">Pack 2: tests</span><input type="number" name="Input.Qty2" value="@c.Qty2" min="1" max="1000" /></label>
+                <label class="field"><span class="field-label">Pack 2: % off</span><input type="number" name="Input.Pct2" value="@c.Pct2" min="0" max="90" /></label>
+            </div>
+            <p class="muted small">Pack prices are worked out from the practitioner price (rounded to the whole @c.Currency). Type a price in "Pack 1 / Pack 2 price" only to override it.</p>
+            @{ var packages = Pad(c.Packages); }
+            <div class="guide-rows">
+                @for (var i = 0; i < packages.Count; i++)
+                {
+                    var p = packages[i];
+                    <div class="guide-row offer-pack-row@(i >= c.Packages.Count ? " blank" : "")">
+                        <label class="field"><span class="field-label">Package</span><input name="Input.Packages[@i].Name" value="@p.Name" maxlength="120" /></label>
+                        <label class="field"><span class="field-label">Contents</span><input name="Input.Packages[@i].Contents" value="@p.Contents" maxlength="200" /></label>
+                        <label class="field"><span class="field-label">Patient</span><input type="number" step="0.01" min="0" name="Input.Packages[@i].PatientPrice" value="@Num(p.PatientPrice)" /></label>
+                        <label class="field"><span class="field-label">Practitioner</span><input type="number" step="0.01" min="0" name="Input.Packages[@i].PractitionerPrice" value="@Num(p.PractitionerPrice)" /></label>
+                        <label class="field"><span class="field-label">Pack 1 price</span><input type="number" step="0.01" min="0" name="Input.Packages[@i].Price1" value="@Num(p.Price1)" placeholder="@c.Money(c.TierPrice(p, 1))" /></label>
+                        <label class="field"><span class="field-label">Pack 2 price</span><input type="number" step="0.01" min="0" name="Input.Packages[@i].Price2" value="@Num(p.Price2)" placeholder="@c.Money(c.TierPrice(p, 2))" /></label>
+                        <label class="check"><input type="checkbox" name="Input.Packages[@i].Starred" value="true" checked="@p.Starred" /> *</label>
+                    </div>
+                }
+            </div>
+            <h3>Add-ons (order form)</h3>
+            @{ var adds = Pad(c.AddOns, 1); }
+            <div class="guide-rows">
+                @for (var i = 0; i < adds.Count; i++)
+                {
+                    <div class="guide-row three@(i >= c.AddOns.Count ? " blank" : "")">
+                        <label class="field"><span class="field-label">Add-on</span><input name="Input.AddOns[@i].Name" value="@adds[i].Name" maxlength="80" /></label>
+                        <label class="field"><span class="field-label">Note</span><input name="Input.AddOns[@i].Note" value="@adds[i].Note" maxlength="160" /></label>
+                        <label class="field"><span class="field-label">Price per test</span><input type="number" step="0.01" min="0" name="Input.AddOns[@i].Price" value="@Num(adds[i].Price)" /></label>
+                    </div>
+                }
+            </div>
+            <label class="field"><span class="field-label">How it works (one point per line)</span><textarea asp-for="HowItWorksText" rows="5"></textarea></label>
+        </section>
+    }
+    else
+    {
+        <section class="card">
+            <div class="card-head"><h2>Tests and bundle</h2></div>
+            @{ var tests = Pad(c.Tests, 1); }
+            <div class="guide-rows">
+                @for (var i = 0; i < tests.Count; i++)
+                {
+                    <div class="guide-row offer-test-row@(i >= c.Tests.Count ? " blank" : "")">
+                        <label class="field"><span class="field-label">Test</span><input name="Input.Tests[@i].Name" value="@tests[i].Name" maxlength="80" /></label>
+                        <label class="field"><span class="field-label">Tag</span><input name="Input.Tests[@i].Tag" value="@tests[i].Tag" maxlength="40" placeholder="e.g. New & updated" /></label>
+                        <label class="field"><span class="field-label">Event price</span><input type="number" step="0.01" min="0" name="Input.Tests[@i].EventPrice" value="@Num(tests[i].EventPrice)" /></label>
+                        <label class="field"><span class="field-label">Regular price</span><input type="number" step="0.01" min="0" name="Input.Tests[@i].RegularPrice" value="@Num(tests[i].RegularPrice)" /></label>
+                        <label class="field"><span class="field-label">Mark</span><input name="Input.Tests[@i].Mark" value="@tests[i].Mark" maxlength="4" placeholder="*" /></label>
+                    </div>
+                }
+            </div>
+            <div class="form-grid">
+                <label class="field"><span class="field-label">Bundle label</span><input name="Input.BundleLabel" value="@c.BundleLabel" maxlength="60" /></label>
+                <label class="field"><span class="field-label">Bundle price</span><input type="number" step="0.01" min="0" name="Input.BundlePrice" value="@Num(c.BundlePrice)" />
+                    <span class="field-hint">@(c.BundleSaving is { } save ? $"Saves {c.Money(save)} on the event prices added up" : "")</span></label>
+                <label class="field wide"><span class="field-label">Bundle note</span><input name="Input.BundleNote" value="@c.BundleNote" maxlength="200" /></label>
+                <label class="field wide"><span class="field-label">Training line</span><input name="Input.Training" value="@c.Training" maxlength="300" /></label>
+                <label class="field wide"><span class="field-label">Add-ons line</span><input name="Input.MoreLine" value="@c.MoreLine" maxlength="160" /></label>
+            </div>
+            <h3>Value test add-ons</h3>
+            @{ var adds = Pad(c.AddOns, 1); }
+            <div class="guide-rows">
+                @for (var i = 0; i < adds.Count; i++)
+                {
+                    <div class="guide-row offer-test-row@(i >= c.AddOns.Count ? " blank" : "")">
+                        <label class="field"><span class="field-label">Test</span><input name="Input.AddOns[@i].Name" value="@adds[i].Name" maxlength="80" /></label>
+                        <label class="field"><span class="field-label">Single</span><input type="number" step="0.01" min="0" name="Input.AddOns[@i].Single" value="@Num(adds[i].Single)" /></label>
+                        <label class="field"><span class="field-label">Add-on</span><input type="number" step="0.01" min="0" name="Input.AddOns[@i].AddOn" value="@Num(adds[i].AddOn)" /></label>
+                        <label class="field"><span class="field-label">Regular</span><input type="number" step="0.01" min="0" name="Input.AddOns[@i].Regular" value="@Num(adds[i].Regular)" /></label>
+                        <label class="field"><span class="field-label">Mark</span><input name="Input.AddOns[@i].Mark" value="@adds[i].Mark" maxlength="4" placeholder="**" /></label>
+                    </div>
+                }
+            </div>
+            <label class="field"><span class="field-label">Footnotes (one per line; [square brackets] = to confirm)</span><textarea asp-for="FootnotesText" rows="3"></textarea></label>
+        </section>
+    }
+
+    <section class="card">
+        <div class="card-head"><h2>Order form</h2></div>
+        <div class="form-grid">
+            <label class="field"><span class="field-label">Order form heading</span><input name="Input.FormHeading" value="@c.FormHeading" maxlength="80" /></label>
+            @if (!Model.Genetic) { <label class="field"><span class="field-label">Order form call to action</span><input name="Input.FormCallToAction" value="@c.FormCallToAction" maxlength="200" /></label> }
+            <label class="field wide"><span class="field-label">Payment link (printed as a QR code, https only)</span><input name="Input.PayLink" value="@c.PayLink" maxlength="1024" placeholder="https://…" /></label>
+            <label class="field wide"><span class="field-label">Text next to the QR code</span><input name="Input.PayText" value="@c.PayText" maxlength="300" /></label>
+            @if (!Model.Genetic) { <label class="field"><span class="field-label">Payment note</span><input name="Input.PaymentNote" value="@c.PaymentNote" maxlength="200" /></label> }
+            <label class="field"><span class="field-label">Validity (orange pill)</span><input name="Input.Validity" value="@c.Validity" maxlength="120" /></label>
+            <label class="field wide"><span class="field-label">Details to fill in (one per line)</span><textarea asp-for="FormFieldsText" rows="5"></textarea></label>
+        </div>
+    </section>
+
+    <div class="form-bar sticky-save">
+        <button type="submit" class="btn">Save</button>
+        <button type="submit" class="btn-ghost" name="then" value="print">Save and open</button>
+        <a class="btn-ghost" href="/pricing/offers?eventId=@e.Id">Cancel</a>
+    </div>
+</form>
