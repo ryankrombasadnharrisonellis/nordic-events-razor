@@ -4,7 +4,7 @@
     var ev = Model.Event;
     var list = Model.SelectedList;
     var promo = Model.Rows.Select(x => x.Code).OfType<string>().Distinct().ToList();
-    ViewData["Title"] = ev is null ? "Pricing & print" : "Event price sheet";
+    ViewData["Title"] = ev is null ? "Pricing & checklists" : "Event price sheet";
     ViewData["Subtitle"] = ev is null ? "Search and print Nordic product price lists." : ev.Name;
     ViewData["PrintPriceSheet"] = true;
     var showEventPrice = ev is not null || Model.Template == "supplements";

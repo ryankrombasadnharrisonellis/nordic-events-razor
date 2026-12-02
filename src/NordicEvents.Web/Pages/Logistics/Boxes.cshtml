@@ -7,8 +7,6 @@
     var box = Model.Box;
 }
 @section HeroActions {
-    <a class="btn-ghost" href="/shipping">Shipments</a>
-    @if (Model.CanSend) { <a class="btn" href="/shipping/new">Send boxes</a> }
 }
 @if (box is not null)
 {
@@ -24,7 +22,6 @@
                 @if (box.Event is { } e) { <dt>Event</dt><dd><a href="/events/@e.Id?tab=kit&view=assets">@e.Name</a></dd> }
             </dl>
         </div>
-        @if (Model.CanSendBox) { <a class="btn-ghost" href="/shipping/new?boxId=@box.Id">Send this box</a> }
         @if (BoxShipping.Moving(box.Status) && Model.History.Any(p => p.Status is not (MovementStatus.Planned or MovementStatus.Booked)))
         {
             <form method="post" asp-page-handler="Arrive" asp-route-boxId="@box.Id" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId" asp-route-map="@Model.Map" asp-route-moving="@Model.Moving" class="toolbar">
@@ -40,7 +37,7 @@
             @foreach (var p in Model.History)
             {
                 <tr><td>@p.FromLocation → @p.ToLocation</td><td><span class="badge @Fmt.Tone(p.Status)">@Fmt.Label(p.Status)</span></td>
-                    <td>@if (p.Shipment is { } s) { <a href="/shipping/@s.Id">@s.Number</a> } else { @p.TrackingNumber }</td>
+                    <td>@(p.Shipment?.Number ?? p.TrackingNumber)</td>
                     <td>@Fmt.Date(p.DeliveredAt ?? p.ShipDate ?? p.CreatedAt)</td><td>@p.Notes</td></tr>
             }
             @if (Model.History.Count == 0) { <tr><td colspan="5" class="muted">No movements recorded.</td></tr> }

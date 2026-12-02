@@ -1,7 +1,7 @@
 @{
     var packing = Context.Request.Path.StartsWithSegments("/catalogue/lists");
 }
-<nav class="seg sub-tabs print-nav no-print" aria-label="Pricing and print">
+<nav class="seg sub-tabs print-nav no-print" aria-label="Pricing and checklists">
     <a href="/pricing" class="@(packing ? null : "active")" aria-current="@(packing ? null : "page")">Price lists</a>
     <a href="/catalogue/lists" class="@(packing ? "active" : null)" aria-current="@(packing ? "page" : null)">Packing checklists</a>
 </nav>

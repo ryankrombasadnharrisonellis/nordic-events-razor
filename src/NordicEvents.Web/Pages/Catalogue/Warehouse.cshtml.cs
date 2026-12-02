@@ -32,7 +32,7 @@ public class WarehouseModel(AppDb db) : AppPage(db)
         var events = await Db.Events.AsNoTracking().Where(e => Db.Kit.Any(k => k.EventId == e.Id && live.Contains(k.Status))).ToListAsync();
         var ids = events.Select(e => e.Id).ToList();
         var kit = await Db.Kit.AsNoTracking().Where(k => ids.Contains(k.EventId) && live.Contains(k.Status)).ToListAsync();
-        var jobs = await Db.DesignJobs.AsNoTracking().Where(j => j.EventId != null && ids.Contains(j.EventId) && DesignRules.Open.Contains(j.Status)).GroupBy(j => j.EventId!).Select(g => new { g.Key, n = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.n);
+        var jobs = await Db.DesignJobs.AsNoTracking().Where(j => j.EventId != null && ids.Contains(j.EventId)).GroupBy(j => j.EventId!).Select(g => new { g.Key, n = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.n);
         Job Summary(Event e, List<EventKitItem> lines)
         {
             var (from, to) = MaterialBookings.WindowOf(e);

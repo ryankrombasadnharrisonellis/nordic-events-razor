@@ -13,7 +13,7 @@
     var web = SimpleForm.WebLink(s.Website);
 }
 @section HeroActions {
-    @if (SupplierDirectory.IsCarrier(s)) { <a class="btn-ghost" href="/shipping?view=carriers">← Shipping carriers</a> }
+    @if (SupplierDirectory.IsCarrier(s)) { <a class="btn-ghost" href="/suppliers">← Suppliers & venues</a> }
     else { <a class="btn-ghost" href="/suppliers">← Suppliers & venues</a> }
     @if (SupplierDirectory.CanEditSuppliers(Model.Me)) { <a class="btn" href="/suppliers/@s.Id/edit">Edit supplier</a> }
 }

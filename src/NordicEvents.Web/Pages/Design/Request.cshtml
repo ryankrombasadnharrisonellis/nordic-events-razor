@@ -4,10 +4,10 @@
 @{
     var j = Model.Job;
     ViewData["Title"] = j?.Title ?? "New design request";
-    ViewData["Subtitle"] = j?.Event?.Name ?? "Give the design team the details and pictures they need.";
+    ViewData["Subtitle"] = j?.Event?.Name ?? "A title, pictures and any notes for the design team.";
 }
 @section HeroActions {
-    <a class="btn-ghost" href="/design">Design board</a>
+    <a class="btn-ghost" href="/design">All design requests</a>
     @if (j?.Event is { } e) { <a href="/events/@e.Id?tab=kit" class="btn-ghost">Event materials</a> }
     @if (j?.CatalogueItem is { } item) { <a href="/catalogue/@item.Id" class="btn-ghost">Catalogue item</a> }
 }

@@ -127,18 +127,16 @@ public class RequestModel(AppDb db) : AppPage(db)
                 if (!MaterialsService.CanChangeEvent(Form.EventId, Me, rights)) return StatusCode(403);
                 if (Form.EventId is not null && !Events.Any(e => e.Id == Form.EventId)) throw new UserError("Choose an available event.");
                 if (Clean(Form.Title, 160) is not { } title) throw new UserError("Enter a short title for the request.");
-                if (!DesignRules.Types.Contains(Form.Type) && Form.Type != job?.Type) throw new UserError("Choose a request type.");
-                if (!DesignRules.Statuses.Contains(Form.Status)) throw new UserError("Choose a status.");
-                if (Form.Copies is <= 0 or > 100000) throw new UserError("Enter between 1 and 100,000 copies.");
                 if (Form.CatalogueItemId is { } item && !await Db.CatalogueItems.AnyAsync(i => i.Id == item)) throw new UserError("That catalogue item no longer exists.");
                 var existing = await Db.DesignAttachments.CountAsync(a => a.JobId == requestedId);
                 if (existing + files.Count > MaxFiles) throw new UserError($"A request can have up to {MaxFiles} pictures.");
                 var created = job is null;
                 if (job is null) Db.DesignJobs.Add(job = new DesignJob { Id = requestedId, RequestedById = Me.Id });
-                job.Title = title; job.Type = Form.Type; job.Status = Form.Status; job.EventId = Form.EventId;
-                job.CatalogueItemId = Form.CatalogueItemId; job.Markets = Clean(Form.Markets, 200); job.Copies = Form.Copies;
-                job.NeededBy = Form.NeededBy?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-                job.Notes = Clean(Form.Notes, 5000); job.AssignedTo = Clean(Form.AssignedTo, 160); job.UpdatedAt = DateTime.UtcNow;
+                // A request is a title, which event, notes and pictures; the design itself happens outside the system.
+                // Older fields (type, status, markets, copies, needed by, designer) are kept as they were.
+                if (created) { job.Type = "Other"; job.Status = DesignJobStatus.New; }
+                job.Title = title; job.EventId = Form.EventId; job.CatalogueItemId = Form.CatalogueItemId;
+                job.Notes = Clean(Form.Notes, 5000); job.UpdatedAt = DateTime.UtcNow;
                 foreach (var file in files) { file.JobId = job.Id; file.UploadedById = Me.Id; job.Attachments.Add(file); }
                 Log(job, created ? "created" : "updated", $"Saved design request {job.Title}");
             }

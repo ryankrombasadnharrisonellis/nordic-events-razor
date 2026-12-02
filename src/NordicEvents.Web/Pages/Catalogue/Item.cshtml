@@ -147,7 +147,7 @@
         @if (Model.Jobs.Count > 0)
         {
             <ul class="list compact">
-                @foreach (var j in Model.Jobs) { <li><a href="/design/@j.Id">@j.Title</a><span class="badge @Fmt.Tone(j.Status)">@NordicEvents.Web.Services.DesignRules.StatusLabel(j.Status)</span></li> }
+                @foreach (var j in Model.Jobs) { <li><a href="/design/@j.Id">@j.Title</a>@if (j.Event is { } je) { <span class="muted small">@je.Name</span> }</li> }
             </ul>
         }
         else { <p class="muted small">No design requests for this item.</p> }

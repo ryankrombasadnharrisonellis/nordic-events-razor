@@ -12,8 +12,8 @@
     var sections = new (string Heading, (string Href, string Text, bool Ready)[] Links)[]
     {
         ("Planning", [("/", "Dashboard", true), ("/events", "Events", true), ("/tasks", "Tasks", true), ("/staff", "Staff & travel", true), ("/speakers", "Speakers", true)]),
-        ("Materials", [("/catalogue", "Catalogue & warehouse", true), ("/boxes", "Box tracker", true), ("/shipping", "Shipping", true), ("/design", "Design requests", true)]),
-        ("Business", [("/pricing", "Pricing & print", true), ("/suppliers", "Suppliers & venues", true), ("/reports", "Reports & ROI", true)]),
+        ("Materials", [("/catalogue", "Catalogue & warehouse", true), ("/boxes", "Box tracker", true), ("/shipping", "Shipping", false), ("/design", "Design requests", true)]),
+        ("Business", [("/pricing", "Pricing & checklists", true), ("/suppliers", "Suppliers & venues", true), ("/reports", "Reports & ROI", true)]),
     };
     var packing = Context.Request.Path.StartsWithSegments("/catalogue/lists");
     bool Active(string href) => href switch
@@ -82,7 +82,7 @@
                                 }
                                 else
                                 {
-                                    <span class="shell-link soon" title="Not in the Razor Pages version yet">@link.Text <small>coming next</small></span>
+                                    <span class="shell-link soon" title="@(link.Href == "/shipping" ? "Being built as its own module" : "Not ready yet")">@link.Text <small>coming next</small></span>
                                 }
                             }
                         </section>

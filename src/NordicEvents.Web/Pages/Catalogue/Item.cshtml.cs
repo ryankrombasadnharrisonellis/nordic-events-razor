@@ -70,7 +70,7 @@ public class ItemModel(AppDb db, MaterialsService materials) : AppPage(db)
         Events = (await (from k in Db.Kit join e in Db.Events on k.EventId equals e.Id where k.CatalogueItemId == Item.Id orderby e.StartDate descending select new OnEvent(k, e))
             .AsNoTracking().ToListAsync()).Where(row => MaterialsService.CanSeeEvent(row.Event.Id, rights)).Take(12).ToList();
         if (Item.DesignId is not null) Versions = await Db.CatalogueItems.AsNoTracking().Where(c => c.DesignId == Item.DesignId && c.Id != Item.Id).ToListAsync();
-        Jobs = (await Db.DesignJobs.AsNoTracking().Where(j => j.CatalogueItemId == Item.Id).OrderByDescending(j => j.CreatedAt).ToListAsync())
+        Jobs = (await Db.DesignJobs.AsNoTracking().Include(j => j.Event).Where(j => j.CatalogueItemId == Item.Id).OrderByDescending(j => j.CreatedAt).ToListAsync())
             .Where(j => MaterialsService.CanSeeEvent(j.EventId, rights)).ToList();
         if (CanEdit && HasStock)
         {
