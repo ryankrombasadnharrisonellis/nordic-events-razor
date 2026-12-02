@@ -29,6 +29,7 @@ public class IndexModel(AppDb db) : AppPage(db)
 
     public async Task<IActionResult> OnGetAsync(string? eventId)
     {
+        if (!Access.CanSeeReports(Me.Role)) return StatusCode(StatusCodes.Status403Forbidden);
         var query = Db.Events.AsNoTracking().AsSplitQuery().Include(e => e.Brands).ThenInclude(b => b.Brand).Include(e => e.Venue)
             .Include(e => e.Tasks).Include(e => e.Attendees).Include(e => e.Staff).Include(e => e.Hotels).Include(e => e.TravelLegs)
             .Include(e => e.Exhibitors).Include(e => e.StockLines).ThenInclude(l => l.Product)

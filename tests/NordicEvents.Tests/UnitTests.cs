@@ -60,6 +60,9 @@ public class AccessTests
     [Fact] public void BrokenJsonFallsBackToViewOnly() =>
         Assert.All(Access.CleanAreas("not json").Values, l => Assert.Equal(Level.View, l));
 
+    [Fact] public void OnlyAdminsSeeReports() =>
+        Assert.Equal([Role.Admin], Enum.GetValues<Role>().Where(Access.CanSeeReports));
+
     [Fact] public void CheckInNeedsAttendeesEditOnACustomGrant()
     {
         var staff = new CurrentUser("u", "Tom", Role.Staff, null);
