@@ -183,13 +183,14 @@ function fit(points, width, height, minWidth) {
 const inventorySection = document.getElementById('box-inventory');
 const inventoryTitle = inventorySection.querySelector('[data-box-inventory-title]');
 const clearPlace = inventorySection.querySelector('[data-box-clear-place]');
+const inventoryHeading = inventoryTitle.textContent;
 
 function selectPlace(name, jump = false) {
   place = jump ? name : place === name ? null : name;
   for (const row of inventory) row.hidden = place !== null && row.dataset.boxPlace !== place;
   get('[data-map-inventory]').hidden = place === null;
   clearPlace.hidden = place === null;
-  inventoryTitle.textContent = place ? 'Boxes at ' + place : 'Box inventory';
+  inventoryTitle.textContent = place ? 'Boxes at ' + place : inventoryHeading;
   if (jump && place !== null) {
     inventoryTitle.focus({ preventScroll: true });
     inventorySection.scrollIntoView({ block: 'start' });
