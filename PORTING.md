@@ -23,7 +23,7 @@ same database (see "How parity is checked").
 | Area | Status | Notes |
 |---|---|---|
 | Shell, branding, login / logout, status pages | ✅ 30 Nov | Same CSS and logos; 404 / 403 / 400 pages keep their status code |
-| Dashboard | ✅ 30 Nov | Next event, numbers (each opens its rows), schedule, task queue (Overdue / Coming up / Mine / All open), recent activity. Calendar view and materials card not yet |
+| Dashboard | ✅ 30 Nov | Next event, numbers (each opens its rows), schedule, task queue (Overdue / Coming up / Mine / All open), recent activity. **Events calendar** (2 Dec): every event except cancelled on a month grid (Monday first, each event's own local dates), the next event filled teal, others with their accent stripe, past events greyed; ‹ › months (`?cal=2026-12`, keeps the task queue choice), This month; a list on phones. Built by `Lib/EventCalendar.cs`. Checked in the browser (desktop + phone, month steps, bars open the event, console clean). Materials card not yet |
 | Events list | ✅ 30 Nov | Search, Current / Upcoming / All / by status with counts, budget blank when money hidden |
 | Event page: Overview | ✅ 1 Dec | Details in the event's time zone, Needs attention from the plan (links to the rows on ported tabs), result tile, venue contacts. Material shortages (another event holds the same stock on overlapping dates) included 1 Dec - the list matches Node's text for text |
 | Event page: Tasks | ✅ 1 Dec | Filters, search, tick, add / edit / delete, several owners, add a checklist's steps (steps already there skipped) |

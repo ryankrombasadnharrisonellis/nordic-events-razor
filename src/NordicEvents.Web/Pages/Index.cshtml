@@ -57,6 +57,77 @@
     </div>
 </div>
 
+@{
+    var cal = Model.Calendar;
+    var gb = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+    var thisMonth = EventCalendar.Code(EventCalendar.FirstOfMonth(DateOnly.FromDateTime(today)));
+    var queueQuery = Request.Query.ContainsKey("queue") ? $"&queue={Uri.EscapeDataString(Model.Queue ?? "")}" : "";
+    string CalHref(string month) => $"?cal={month}{queueQuery}#events-calendar";
+    string Dates(EventCalendar.Item i) => i.Start == i.End ? i.Start.ToString("d MMM", gb)
+        : i.Start.Month == i.End.Month && i.Start.Year == i.End.Year ? $"{i.Start.Day}–{i.End.ToString("d MMM", gb)}"
+        : $"{i.Start.ToString("d MMM", gb)} – {i.End.ToString("d MMM", gb)}";
+}
+<section class="card cal" id="events-calendar" aria-labelledby="cal-heading">
+    <div class="card-head">
+        <h3 id="cal-heading">Events calendar</h3>
+        <nav class="cal-nav" aria-label="Calendar month">
+            <a class="cal-step" href="@CalHref(cal.Prev)" aria-label="Previous month" title="Previous month">‹</a>
+            <span class="cal-month" aria-live="polite">@cal.Label</span>
+            <a class="cal-step" href="@CalHref(cal.Next)" aria-label="Next month" title="Next month">›</a>
+            @if (cal.Key != thisMonth)
+            {
+                <a class="btn-ghost small" href="@CalHref(thisMonth)">This month</a>
+            }
+        </nav>
+    </div>
+    <div class="cal-grid">
+        <div class="cal-weekdays" aria-hidden="true">
+            @foreach (var w in EventCalendar.Weekdays) { <span>@w</span> }
+        </div>
+        @foreach (var week in cal.Weeks)
+        {
+            <div class="cal-week" style="--lanes: @week.Lanes">
+                @for (var i = 0; i < 7; i++)
+                {
+                    var d = week.Days[i];
+                    <div class="cal-day@(d.InMonth ? "" : " out")@(d.IsThis ? " this" : "")" style="grid-column: @(i + 1)">
+                        <time datetime="@d.Date.ToString("yyyy-MM-dd")" aria-current="@(d.IsToday ? "date" : null)">@d.Date.Day</time>
+                    </div>
+                }
+                @foreach (var b in week.Bars)
+                {
+                    var ev = b.Event;
+                    <a class="cal-bar@(ev.IsThis ? " is-this" : "")@(ev.Status == EventStatus.Closed ? " is-closed" : "")@(b.FromBefore ? " from-before" : "")@(b.ToAfter ? " to-after" : "")"
+                       style="grid-column: @b.Column / span @b.Span; grid-row: @(b.Lane + 2); --cal-accent: @ev.Accent"
+                       href="/events/@ev.Id" title="@ev.Name · @Dates(ev)@(ev.Where.Length > 0 ? $" · {ev.Where}" : "") · @Fmt.Label(ev.Status)">@(b.FromBefore ? "… " : "")@ev.Name</a>
+                }
+            </div>
+        }
+    </div>
+    <div class="cal-agenda">
+        @if (cal.Events.Count == 0)
+        {
+            <p class="muted">No events in @cal.Label.</p>
+        }
+        @foreach (var ev in cal.Events)
+        {
+            <a class="dashboard-event-link@(ev.IsThis ? " is-this" : "")" href="/events/@ev.Id" style="--cal-accent: @ev.Accent">
+                <time datetime="@ev.Start.ToString("yyyy-MM-dd")">@Dates(ev)</time>
+                <span><strong>@ev.Name</strong><small>@ev.Where</small></span>
+                <span class="badge @Fmt.Tone(ev.Status)">@Fmt.Label(ev.Status)</span>
+            </a>
+        }
+    </div>
+    <div class="cal-foot">
+        @if (Model.Featured is not null)
+        {
+            <span class="cal-legend"><span class="cal-key is-this" aria-hidden="true"></span>@(Model.FeaturedIsNow ? "Happening now" : "Next event")</span>
+        }
+        <span class="cal-legend"><span class="cal-key" aria-hidden="true"></span>Events</span>
+        <span class="muted small">@cal.Events.Count event@(cal.Events.Count == 1 ? "" : "s") in @cal.Label · click one to open it</span>
+    </div>
+</section>
+
 <div class="dashboard-work dashboard-planning">
     <section class="dashboard-schedule dashboard-schedule-colour" aria-labelledby="dashboard-schedule-heading">
         <div class="dashboard-section-heading">

@@ -15,7 +15,9 @@ public class IndexModel(AppDb db) : AppPage(db)
         [("overdue", "Overdue", "Nothing is overdue."), ("upcoming", "Coming up", "No open tasks coming up."), ("mine", "My tasks", "Nothing is assigned to you."), ("open", "All open", "No open tasks.")];
 
     [BindProperty(SupportsGet = true)] public string? Queue { get; set; }
+    [BindProperty(SupportsGet = true)] public string? Cal { get; set; } // the calendar's month ("2026-12"), else this month
 
+    public EventCalendar.Month Calendar { get; private set; } = null!;
     public Event? Featured { get; private set; }
     public bool FeaturedIsNow { get; private set; }
     public List<Event> Upcoming { get; private set; } = [];
@@ -65,6 +67,11 @@ public class IndexModel(AppDb db) : AppPage(db)
         UpcomingEvents = Upcoming.Count;
         Featured = Upcoming.FirstOrDefault(e => e.Status == EventStatus.Live) ?? Upcoming.FirstOrDefault();
         FeaturedIsNow = Featured is not null && Featured.StartDate.Date <= today;
+
+        // Events calendar: every event (not cancelled) by month, the next event filled teal
+        var todayDate = DateOnly.FromDateTime(today);
+        Calendar = EventCalendar.Build(EventCalendar.ParseMonth(Cal) ?? EventCalendar.FirstOfMonth(todayDate),
+            events.Select(e => EventCalendar.ToItem(e, Featured?.Id ?? "")), todayDate);
 
         var rights = await Access.MapAsync(Db, Me);
         var movingEvents = await Db.Assets.Where(a => a.Status == AssetStatus.InTransit || a.Status == AssetStatus.Returning)
