@@ -237,3 +237,60 @@ a.badge { text-decoration: none; }
 @media print { .catalogue-pick-bar { display: none; } }
 
 .tracker-map-card [hidden], .box-inventory tr[hidden] { display: none; }
+
+/* Event header */
+.hero:has(.event-snapshot) {
+  background: radial-gradient(ellipse at 100% 0%, var(--c-accent), transparent 70%), var(--c-primary-deep);
+}
+.event-header-tools, .event-header-status, .event-header-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.event-header-tools { justify-content: space-between; gap: var(--space-3) var(--space-5); margin-bottom: var(--space-4); }
+.event-header-label { font: 600 var(--fs-sm) var(--font-head); margin-right: var(--space-1); }
+.event-status-editor summary { cursor: pointer; font-size: var(--fs-sm); text-decoration: underline; }
+.event-status-editor { position: relative; }
+.event-status-editor form {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  z-index: 3;
+  display: grid;
+  gap: var(--space-2);
+  width: min(14rem, 75vw);
+  background: var(--c-surface);
+  color: var(--c-text);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lift);
+}
+.event-status-editor form button { justify-self: start; background: var(--c-primary); color: var(--c-primary-ink); border-color: var(--c-primary); }
+.event-snapshot { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-3); }
+.event-metric {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--c-surface);
+  color: var(--c-primary-deep);
+}
+.event-metric h2 { font-size: var(--fs-sm); color: inherit; }
+.event-metric strong { font: 600 clamp(var(--fs-xl), 2vw, var(--fs-2xl)) var(--font-head); line-height: 1.15; }
+.event-metric strong span { font-size: var(--fs-md); }
+.event-metric small { color: var(--c-text-2); }
+.event-metric progress { width: 100%; height: .55rem; margin-top: var(--space-1); accent-color: var(--c-blue); }
+.event-countdown { background: var(--c-amber-soft); color: var(--c-amber); }
+.event-task-metric { background: var(--c-primary-soft); }
+.event-registration-metric { background: var(--c-green-soft); color: var(--c-green); }
+.event-finance-metric.loss { background: var(--c-red-soft); color: var(--c-red); }
+a.event-metric:hover { text-decoration: none; box-shadow: inset 0 0 0 2px var(--c-primary-mid); }
+.event-snapshot a:focus-visible { outline: 2px solid var(--c-primary-ink); outline-offset: 3px; }
+@media (max-width: 480px) {
+  .event-status-editor form { position: static; margin-top: var(--space-2); }
+}
+.kit-globe .kit-map-pin .kit-pin-label { font-size: 10px; stroke: var(--map-land); }

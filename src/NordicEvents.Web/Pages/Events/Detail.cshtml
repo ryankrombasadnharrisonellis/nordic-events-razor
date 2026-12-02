@@ -16,50 +16,85 @@
 }
 @section HeroActions {
     <a class="btn-ghost" href="/events">← All events</a>
-    @if (Model.CanChangeStatus)
-    {
-        <form method="post" asp-page-handler="Status" class="status-form">
-            <label class="sr-only" for="status-pick">Status</label>
-            <select id="status-pick" name="status">
-                @foreach (var st in Enum.GetValues<EventStatus>()) { <option value="@st" selected="@(e.Status == st)">@Fmt.Label(st)</option> }
-            </select>
-            <button type="submit" class="btn-ghost">Change status</button>
-        </form>
-    }
-    @if (Model.Tabs.Any(t => t.Key == "attendees"))
-    {
-        <a class="btn-ghost" href="/events/@e.Id/desk">Event desk</a>
-    }
-    @if (Model.Rights.CanManageAccess && Access.CanEdit(Model.Me.Role))
-    {
-        <a class="btn-ghost" href="/events/@e.Id/access">Team access</a>
-    }
-    @if (Model.CanOpenSettings)
-    {
-        <a class="btn-ghost" href="@Model.SettingsLink">@(Model.CanEditDetails ? "Settings" : "VAT & rates")</a>
-    }
     @if (Model.CanEditDetails)
     {
         <a class="btn" href="/events/@e.Id/edit">Edit event</a>
     }
 }
 @section HeroExtra {
-    <div class="hero-tiles">
-        <div class="hero-tile static"><b>@(days > 0 ? days.ToString() : Fmt.Label(e.Status))</b><small>@(days > 0 ? "days to go" : "status")</small></div>
+    <div class="event-header-tools">
+        <div class="event-header-status">
+            <span class="event-header-label">Event status</span>
+            <span class="badge @Fmt.Tone(e.Status)">@Fmt.Label(e.Status)</span>
+            @if (Model.CanChangeStatus)
+            {
+                <details class="event-status-editor">
+                    <summary>Change status</summary>
+                    <form method="post" asp-page-handler="Status">
+                        <label for="status-pick">New status</label>
+                        <select id="status-pick" name="status">
+                            @foreach (var st in Enum.GetValues<EventStatus>()) { <option value="@st" selected="@(e.Status == st)">@Fmt.Label(st)</option> }
+                        </select>
+                        <button type="submit" class="btn small">Save status</button>
+                    </form>
+                </details>
+            }
+        </div>
+        @if (Model.Tabs.Any(t => t.Key == "attendees") || (Model.Rights.CanManageAccess && Access.CanEdit(Model.Me.Role)) || Model.CanOpenSettings)
+        {
+            <nav class="event-header-links" aria-label="Event tools">
+                <span class="event-header-label">Event tools</span>
+                @if (Model.Tabs.Any(t => t.Key == "attendees"))
+                {
+                    <a class="btn-ghost small" href="/events/@e.Id/desk">Event desk</a>
+                }
+                @if (Model.Rights.CanManageAccess && Access.CanEdit(Model.Me.Role))
+                {
+                    <a class="btn-ghost small" href="/events/@e.Id/access">Team access</a>
+                }
+                @if (Model.CanOpenSettings)
+                {
+                    <a class="btn-ghost small" href="@Model.SettingsLink">@(Model.CanEditDetails ? "Event settings" : "VAT & rates")</a>
+                }
+            </nav>
+        }
+    </div>
+    <section class="event-snapshot" aria-label="Event at a glance">
+        <div class="event-metric event-countdown">
+            <h2>Event timing</h2>
+            <strong>@(days > 0 ? days.ToString() : Fmt.Label(e.Status))</strong>
+            <small>@(days > 0 ? days == 1 ? "day to go" : "days to go" : Fmt.Range(e.StartDate, e.EndDate))</small>
+        </div>
         @if (Model.Tabs.Any(t => t.Key == "tasks"))
         {
-            <a class="hero-tile" href="@Here("tasks")"><b>@done/@Model.Tasks.Count</b><small>tasks done</small></a>
+            <a class="event-metric event-task-metric" href="@Here("tasks")">
+                <h2>Task progress</h2>
+                <strong>@done <span>of @Model.Tasks.Count</span></strong>
+                <small>tasks complete</small>
+                @if (Model.Tasks.Count > 0)
+                {
+                    <progress value="@done" max="@Model.Tasks.Count" aria-label="Tasks complete"></progress>
+                }
+            </a>
         }
         @if (Model.Tabs.Any(t => t.Key == "attendees"))
         {
-            <a class="hero-tile" href="@Here("attendees")"><b>@Model.AttendeeCount</b><small>@Model.Paid paid · @Model.Pending pending · @Model.Plan.Overview.Foc free</small></a>
+            <a class="event-metric event-registration-metric" href="@Here("attendees")">
+                <h2>Registrations</h2>
+                <strong>@Model.AttendeeCount</strong>
+                <small>@Model.Paid paid · @Model.Pending pending · @Model.Plan.Overview.Foc free</small>
+            </a>
         }
         @if (Model.Tabs.Any(t => t.Key == "budget"))
         {
             var o = Model.Plan.Overview;
-            <a class="hero-tile@(o.Result < 0 ? " neg" : "")" href="@Here("budget")"><b>@Fmt.Money((decimal)o.Result, e.Currency)</b><small>result: @Fmt.Money((decimal)o.RevenueExcl, e.Currency) revenue − @Fmt.Money((decimal)o.TotalCost, e.Currency) costs</small></a>
+            <a class="event-metric event-finance-metric @(o.Result < 0 ? "loss" : "")" href="@Here("budget")">
+                <h2>Financial result</h2>
+                <strong>@Fmt.Money((decimal)o.Result, e.Currency)</strong>
+                <small>Revenue @Fmt.Money((decimal)o.RevenueExcl, e.Currency) · Costs @Fmt.Money((decimal)o.TotalCost, e.Currency)</small>
+            </a>
         }
-    </div>
+    </section>
 }
 
 @if (Model.Rights.Custom)

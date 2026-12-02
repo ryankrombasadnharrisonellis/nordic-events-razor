@@ -124,20 +124,32 @@ function renderGlobe() {
   const path = geoPath(projection);
   const drawingParts = [svg('circle', { class: 'globe-rim', cx: 180, cy: 180, r: radius }),
     svg('path', { class: 'globe-grid', d: path(grid) }), svg('path', { class: 'globe-land', d: path(world) })];
+  const detailed = zoom >= 1.5;
   for (const { from, to, attention } of routes.values()) {
-    if (regionOf(from) === regionOf(to)) continue;
+    if (!detailed && regionOf(from) === regionOf(to)) continue;
     const d = path({ type: 'LineString', coordinates: [[from.lng, from.lat], [to.lng, to.lat]] });
     if (d) drawingParts.push(svg('path', { class: 'bx-arc' + (attention ? ' problem' : ''), d }));
   }
-  const visible = markers.filter((marker) => geoDistance(center, marker.coordinates) < Math.PI / 2 - .055).map((marker) => {
+  const visible = (detailed ? plotted : markers).map((marker) => {
+    const coordinates = detailed ? [marker.lng, marker.lat] : marker.coordinates;
+    return { ...marker, coordinates };
+  }).filter((marker) => geoDistance(center, marker.coordinates) < Math.PI / 2 - .055).map((marker) => {
     const [x, y] = projection(marker.coordinates);
     return { ...marker, x, y };
-  }).filter(({ x, y }) => x > -10 && x < 370 && y > -10 && y < 370);
+  }).filter(({ x, y }) => x > 12 && x < 348 && y > 12 && y < 332);
   const focused = document.activeElement?.closest('[data-map-pin]')?.getAttribute('aria-label');
-  for (const marker of declutter(visible, 39)) {
-    if (Math.hypot(marker.bx - marker.x, marker.by - marker.y) > 1)
-      drawingParts.push(svg('line', { x1: marker.x, y1: marker.y, x2: marker.bx, y2: marker.by, class: 'bx-lead' }));
-    drawingParts.push(pin(marker, marker.bx, marker.by, 13, null, marker.name === active, () => selectRegion(marker.name)));
+  const positions = declutter(visible, detailed ? 38 : 39);
+  for (const marker of positions) {
+    const x = Math.max(14, Math.min(346, marker.bx));
+    const y = Math.max(14, Math.min(330, marker.by));
+    if (Math.hypot(x - marker.x, y - marker.y) > 1)
+      drawingParts.push(svg('line', { x1: marker.x, y1: marker.y, x2: x, y2: y, class: 'bx-lead' }));
+    const label = detailed && marker.city && visible.filter((p) => p.city === marker.city).length === 1 ? marker.city : null;
+    const selected = detailed ? marker.name === place : marker.name === active;
+    const node = pin(marker, x, y, detailed ? 10 : 13, label, selected,
+      () => detailed ? selectPlace(marker.name) : selectRegion(marker.name));
+    if (detailed) node.dataset.placeName = marker.name;
+    drawingParts.push(node);
   }
   drawing.replaceChildren(...drawingParts);
   if (focused && document.activeElement === document.body)
