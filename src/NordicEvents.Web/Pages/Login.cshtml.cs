@@ -39,16 +39,7 @@ public class LoginModel(AppDb db) : PageModel
         db.Activities.Add(new() { UserId = user.Id, Action = "signed_in", Entity = "Account", Summary = "Signed in to Nordic Events." });
         await db.SaveChangesAsync();
 
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, user.Id),
-            new(ClaimTypes.Name, user.Name),
-            new(ClaimTypes.Role, user.Role.ToString()),
-        };
-        if (user.AvatarColor is not null) claims.Add(new("avatarColor", user.AvatarColor));
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
-            new AuthenticationProperties { IsPersistent = true });
+        await NordicEvents.Web.Security.ExampleAccounts.SignInAsync(HttpContext, user);
         return LocalRedirect(SafeReturn());
     }
 

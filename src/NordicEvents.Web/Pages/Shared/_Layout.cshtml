@@ -4,8 +4,15 @@
   Pages set ViewData["Title"], ViewData["Subtitle"], optional ViewData["Theme"] ("dnalife"), and the sections
   HeroActions (buttons in the hero) and HeroExtra (tiles under the title).
 *@
+@inject Microsoft.Extensions.Configuration.IConfiguration Config
+@inject NordicEvents.Web.Data.AppDb Db
 @{
     var me = User.Identity?.IsAuthenticated == true ? CurrentUser.From(User) : null;
+    // "View as" an example account (demo): admins, or a session an admin switched
+    var canSwitch = me is not null && ExampleAccounts.MaySwitch(User, Config);
+    var switchedFromName = me is null ? null : ExampleAccounts.SwitchedFromName(User);
+    var examples = canSwitch ? await ExampleAccounts.ListAsync(Db) : [];
+    var here = Context.Request.Path + Context.Request.QueryString;
     var path = Context.Request.Path.Value ?? "/";
     var title = ViewData["Title"] as string ?? "Nordic Events";
     // Only pages that work are links; the rest are marked "coming next"
@@ -59,14 +66,44 @@
                         <button type="button" class="user-btn" aria-label="Account" aria-expanded="false" data-menu-toggle>
                             <partial name="_Avatar" model="(me.Name, me.AvatarColor, 32)" />
                         </button>
-                        <div class="menu right" hidden data-menu-panel>
-                            <div class="menu-head"><div class="strong">@me.Name</div><div class="muted small">@Fmt.Label(me.Role)</div></div>
+                        <div class="menu right@(examples.Count > 0 ? " switcher" : "")" hidden data-menu-panel>
+                            <div class="menu-head"><div class="strong">@me.Name</div><div class="muted small">@Fmt.Label(me.Role)@(switchedFromName is not null ? $" · example account" : "")</div></div>
+                            @if (switchedFromName is not null)
+                            {
+                                <form method="post" asp-page="/Account/Switch" asp-page-handler="Back"><input type="hidden" name="back" value="@here" /><button type="submit" class="menu-item strong">← Back to @switchedFromName</button></form>
+                            }
+                            @if (examples.Count > 0)
+                            {
+                                <div class="menu-section">
+                                    <div class="menu-label">View as an example account</div>
+                                    <p class="muted small menu-note">See exactly what each level of access can see and do. Password for all of them: <code>demo1234</code></p>
+                                    @foreach (var x in examples.Where(x => x.Id != me.Id))
+                                    {
+                                        <form method="post" asp-page="/Account/Switch">
+                                            <input type="hidden" name="userId" value="@x.Id" /><input type="hidden" name="back" value="@here" />
+                                            <button type="submit" class="menu-item switch-item" title="@string.Join("\n", x.Events)">
+                                                <partial name="_Avatar" model="(x.Name, x.AvatarColor, 28)" />
+                                                <span><span class="strong">@x.Name</span> <span class="badge @(x.Role switch { Role.Admin => "red", Role.EventManager => "blue", Role.Staff => "green", Role.Finance => "amber", _ => "grey" })">@Fmt.Label(x.Role)</span>
+                                                    <span class="small muted block">@x.What</span>
+                                                    @foreach (var ev in x.Events) { <span class="small block switch-event">@ev</span> }</span>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            }
                             <form method="post" asp-page="/Logout"><button type="submit" class="menu-item">Log out</button></form>
                         </div>
                     </div>
                 </div>
             }
         </header>
+        @if (switchedFromName is not null && me is not null)
+        {
+            <div class="viewing-as" role="status">
+                <span>You're viewing Nordic Events as <strong>@me.Name</strong> (@Fmt.Label(me.Role)), an example account.</span>
+                <form method="post" asp-page="/Account/Switch" asp-page-handler="Back"><input type="hidden" name="back" value="@here" /><button type="submit" class="btn small">Back to @switchedFromName</button></form>
+            </div>
+        }
         <div class="shell-workspace">
             <aside class="shell-sidebar" data-nav>
                 <nav id="site-navigation" aria-label="Main navigation">
