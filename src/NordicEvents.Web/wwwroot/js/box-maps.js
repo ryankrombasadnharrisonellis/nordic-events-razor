@@ -73,6 +73,8 @@ let active = regions.has(region) ? region : regions.has('Europe') ? 'Europe' : m
 const activeCenter = () => markers.find((marker) => marker.name === active)?.coordinates || defaultCenter;
 let center = activeCenter();
 let zoom = 1;
+let closeFrame;
+let closeZoom = 1;
 let place = null;
 let drag;
 let frameRequest;
@@ -183,12 +185,40 @@ function selectPlace(name) {
   }
 }
 
+function setCloseView(frame) {
+  close.setAttribute('viewBox', frame.join(' '));
+  get('[data-close-reset]').disabled = closeZoom === 1;
+}
+
+function magnifyClose(factor, event) {
+  const nextZoom = Math.max(1, Math.min(4, closeZoom * factor));
+  if (nextZoom === closeZoom) return;
+  const { x, y, width, height } = close.viewBox.baseVal;
+  const transform = close.getScreenCTM();
+  const anchor = event && transform && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)
+    ? new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse())
+    : new DOMPoint(x + width / 2, y + height / 2);
+  const [left, top, fullWidth, fullHeight] = closeFrame;
+  const nextWidth = fullWidth / nextZoom;
+  const nextHeight = fullHeight / nextZoom;
+  const nextX = anchor.x - (anchor.x - x) * nextWidth / width;
+  const nextY = anchor.y - (anchor.y - y) * nextHeight / height;
+  closeZoom = nextZoom;
+  setCloseView([
+    Math.max(left, Math.min(left + fullWidth - nextWidth, nextX)),
+    Math.max(top, Math.min(top + fullHeight - nextHeight, nextY)),
+    nextWidth,
+    nextHeight
+  ]);
+}
+
 function renderRegion() {
   get('[data-map-region]').textContent = active ? active + ' close-up' : 'Close-up';
   close.setAttribute('aria-label', (active || 'Regional') + ' kit locations');
   const regional = regions.get(active) || [];
   close.toggleAttribute('hidden', !regional.length);
   get('[data-map-empty]').hidden = !!regional.length;
+  get('[data-close-reset]').hidden = !regional.length;
   const europe = active === 'Europe';
   const project = europe ? europeXY : worldXY;
   const point = (p) => { const [x, y] = project(p.lat, p.lng); return { ...p, x, y }; };
@@ -198,7 +228,9 @@ function renderRegion() {
   if (points.length) {
     const frame = fit([...points, ...localRoutes.map((r) => r.to)], europe ? 640 : 1000, europe ? 495 : 435, europe ? 230 : 145);
     const unit = frame[2] / 640;
-    close.setAttribute('viewBox', frame.join(' '));
+    closeFrame = frame;
+    closeZoom = 1;
+    setCloseView(frame);
     const stocked = new Set(regional.map((p) => p.country));
     const children = (europe ? geo.europe : geo.world).map(({ n, d }) => svg('path', { d, class: 'kit-map-country' + (stocked.has(n) ? ' stocked' : '') }));
     for (const { key, from, to, attention } of localRoutes) {
@@ -285,7 +317,46 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     globe.classList.remove('dragging');
   });
 }
-globe.addEventListener('wheel', (event) => { event.preventDefault(); magnify(Math.exp(-event.deltaY * .0025)); }, { passive: false });
+function bindMapZoom(surface, applyZoom) {
+  let gestureScale;
+  surface.addEventListener('wheel', (event) => {
+    const mode = event.deltaMode;
+    if (!event.deltaY) return;
+    event.preventDefault();
+    if (gestureScale !== undefined) return;
+    const pixels = event.deltaY * (mode === 1 ? 16 : mode === 2 ? surface.clientHeight : 1);
+    applyZoom(Math.exp(-pixels * (event.ctrlKey ? .009 : .0025)), event);
+  }, { passive: false });
+  // Safari reports trackpad pinches as gesture events with a scale relative to the start.
+  surface.addEventListener('gesturestart', (event) => {
+    event.preventDefault();
+    gestureScale = 1;
+  }, { passive: false });
+  surface.addEventListener('gesturechange', (event) => {
+    event.preventDefault();
+    if (!Number.isFinite(event.scale) || event.scale <= 0) return;
+    applyZoom(event.scale / (gestureScale ?? 1), event);
+    gestureScale = event.scale;
+  }, { passive: false });
+  surface.addEventListener('gestureend', (event) => {
+    event.preventDefault();
+    gestureScale = undefined;
+  }, { passive: false });
+}
+
+bindMapZoom(globe, magnify);
+bindMapZoom(close, magnifyClose);
+close.addEventListener('keydown', (event) => {
+  if (['+', '='].includes(event.key)) magnifyClose(1.5);
+  else if (['-', '_'].includes(event.key)) magnifyClose(1 / 1.5);
+  else return;
+  event.preventDefault();
+});
+get('[data-close-reset]').addEventListener('click', () => {
+  close.focus();
+  closeZoom = 1;
+  setCloseView(closeFrame);
+});
 globe.addEventListener('keydown', (event) => {
   const offsets = { ArrowLeft: [-18, 0], ArrowRight: [18, 0], ArrowUp: [0, 14], ArrowDown: [0, -14] };
   if (['+', '='].includes(event.key)) magnify(1.5);

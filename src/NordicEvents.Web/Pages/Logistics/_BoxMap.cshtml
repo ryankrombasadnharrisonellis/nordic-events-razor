@@ -11,7 +11,7 @@
                 <div class="globe-heading"><h4>World globe</h4>
                     <button class="btn-ghost small" type="button" data-map-action="expand" aria-expanded="false">Expand globe</button>
                 </div>
-                <p class="muted small">Drag to rotate. Scroll or use + / − to zoom in to individual locations.</p>
+                <p class="muted small">Drag to rotate. Pinch, scroll, or use + / − to see individual locations.</p>
                 <div class="globe-stage">
                     <svg viewBox="0 0 360 360" class="kit-globe" tabindex="0" aria-label="Kit globe. Use arrow keys to rotate and + or − to zoom.">
                         <defs><radialGradient id="globe-sea" cx="34%" cy="29%" r="72%">
@@ -33,8 +33,12 @@
                 <div class="chips" data-map-regions></div>
             </div>
             <div class="kit-close-panel">
-                <h4 data-map-region>Europe close-up</h4>
-                <svg data-map-close role="group" aria-label="Europe kit locations"></svg>
+                <div class="globe-heading">
+                    <h4 data-map-region>Europe close-up</h4>
+                    <button class="btn-ghost small" type="button" data-close-reset disabled>Reset map zoom</button>
+                </div>
+                <p class="muted small" id="kit-close-help">Pinch or scroll over the map, or focus it and use + / −.</p>
+                <svg data-map-close role="group" tabindex="0" aria-label="Europe kit locations" aria-describedby="kit-close-help"></svg>
                 <p class="muted small" data-map-empty hidden>No mapped locations match these filters.</p>
             </div>
             <div class="kit-places-panel">
