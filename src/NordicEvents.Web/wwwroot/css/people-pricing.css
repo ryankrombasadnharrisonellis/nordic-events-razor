@@ -37,3 +37,9 @@
     .print-price-sheet .shell-workspace { display: block; }
     .print-price-sheet .page-body { padding: 0; }
 }
+
+.catalogue-artwork-link { display: inline-block; margin-top: var(--space-2); overflow-wrap: anywhere; }
+.catalogue-stock-form { align-items: end; }
+.catalogue-stock-form .field { min-width: 0; max-width: 100%; }
+.catalogue-stock-form select { max-width: min(100%, 22rem); }
+.directory-rating { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }

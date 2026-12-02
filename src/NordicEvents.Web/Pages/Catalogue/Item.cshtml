@@ -6,28 +6,28 @@
     var i = Model.Item;
     ViewData["Title"] = i.Name;
     ViewData["Subtitle"] = string.Join(" · ", new[] { i.Sku, i.Section, i.BrandLabel }.Where(x => !string.IsNullOrEmpty(x)));
-    var counted = i.Kind is MaterialKind.Stock or MaterialKind.Consumable;
     var side2 = Model.Side == 1 && i.Image2Url is not null;
     var picture = SimpleForm.WebLink(side2 ? i.Image2Url : i.ImageUrl);
     var qty = CatalogueRules.DefaultQty(i);
-    var here = side2 ? Model.Here + (Model.Here.Contains('?') ? "&side=1" : "?side=1") : Model.Here;
-    var sep = here.Contains('?') ? "&" : "?";
+    var side = side2 ? 1 : 0;
+    var artworkOnly = i.StoredAt?.Equals("Artwork only", StringComparison.OrdinalIgnoreCase) == true;
+    var notCounted = CatalogueRules.NotCounted(i);
+    var market = string.Join(" · ", new[] { i.Language, i.Region }.Where(value => !string.IsNullOrWhiteSpace(value)));
 }
 @section HeroActions {
-    <a class="btn-ghost" href="/design?itemId=@i.Id">Design requests</a>
-    <a class="btn-ghost" href="@Model.Back#item-@i.Id">Back to catalogue</a>
+    <a class="btn-ghost" href="@Model.Back#item-@i.Id">← Back to catalogue</a>
     @if (Model.CanEdit) { <a class="btn-ghost" href="/catalogue/@i.Id/edit">Edit details</a> }
-    @if (Model.ListBeingMade is not null)
+    @if (Model.ListBeingMade is not null && i.Active)
     {
-        <form method="post" action="@(here)@(sep)handler=AddToList" asp-antiforgery="true" class="inline-form">
+        <form method="post" action="@Model.ItemUrl(i.Id, side, "AddToList")" asp-antiforgery="true" class="inline-form">
             <label class="sr-only" for="list-quantity">Quantity</label>
             <input id="list-quantity" class="qty" type="number" name="quantity" value="@qty" min="1" max="100000" required />
             <button type="submit" class="btn">Add to checklist</button>
         </form>
     }
-    @if (Model.PlanEvent is not null)
+    @if (Model.PlanEvent is not null && i.Active)
     {
-        <form method="post" action="@(here)@(sep)handler=Add" asp-antiforgery="true" class="inline-form">
+        <form method="post" action="@Model.ItemUrl(i.Id, side, "Add")" asp-antiforgery="true" class="inline-form">
             @if (i.Kind == MaterialKind.Digital) { <input type="hidden" name="quantity" value="1" /> }
             else
             {
@@ -38,49 +38,62 @@
         </form>
     }
 }
-<partial name="_MaterialsNav" />
 <div class="grid-2 catalogue-inspection">
     <section class="card item-detail">
         @if (i.Image2Url is not null)
         {
-            <nav class="seg" aria-label="Side">
-                <a href="@Model.Here" class="@(!side2 ? "active" : "")">Front</a>
-                <a href="@(Model.Here)@(Model.Here.Contains('?') ? "&" : "?")side=1" class="@(side2 ? "active" : "")">Back / page 2</a>
+            <nav class="seg" aria-label="Artwork views">
+                <a href="@Model.ItemUrl(i.Id)" class="@(!side2 ? "active" : "")" aria-current="@(!side2 ? "page" : null)">Front</a>
+                <a href="@Model.ItemUrl(i.Id, 1)" class="@(side2 ? "active" : "")" aria-current="@(side2 ? "page" : null)">Back / page 2</a>
             </nav>
         }
         <div class="catalogue-photo-stage">
-            @if (picture is not null) { <img src="@picture" alt="@i.Name" class="item-image" onerror="this.hidden = true" /> }
-            <div class="catalogue-photo-empty">@(picture is null ? "No photo added" : "Photo unavailable")</div>
+            @if (picture is not null)
+            {
+                <img src="@picture" alt="@i.Name" class="item-image" onerror="this.hidden = true" />
+            }
+            <div class="catalogue-photo-empty">@(picture is null ? "No artwork added" : "Artwork preview unavailable")</div>
+            @if (picture is not null)
+            {
+                <a href="@picture" class="small catalogue-artwork-link" target="_blank" rel="noopener noreferrer" aria-label="Open full-size artwork in a new tab">Open full-size artwork ↗</a>
+            }
         </div>
     </section>
     <div class="col-stack">
         <section class="card">
             <div class="card-head"><h3>Item details</h3></div>
-            <div class="row gap wrap"><partial name="_KindPill" model="i.Kind" />@if (i.CatalogueStatus is not null) { <span class="badge grey">@i.CatalogueStatus</span> }</div>
+            <div class="row gap wrap">
+                <partial name="_KindPill" model="i.Kind" />
+                @if (!i.Active) { <span class="badge grey">Archived</span> }
+                else if (i.CatalogueStatus is not null) { <span class="badge grey">@i.CatalogueStatus</span> }
+            </div>
             <dl class="dl">
-                <dt>Format</dt><dd>@(i.Format ?? "-")@(i.Pages is not null ? $" · {i.Pages} pages" : "")</dd>
-                <dt>Language</dt><dd>@(i.Language ?? "-")@(i.Region is not null ? $" · {i.Region}" : "")@(i.Category is CatalogueCategory.OfferForm or CatalogueCategory.PriceList ? $" · {i.Currency}" : "")</dd>
-                <dt>Artwork date</dt><dd>@(i.Version ?? "-")</dd>
+                @if (i.Format is not null) { <dt>Format</dt><dd>@i.Format</dd> }
+                @if (i.Pages is { } pages) { <dt>Pages</dt><dd>@pages</dd> }
+                @if (market.Length > 0) { <dt>Language / market</dt><dd>@market</dd> }
+                @if (CatalogueRules.ShowsCurrency(i) && i.Currency is not null) { <dt>Currency</dt><dd>@i.Currency</dd> }
+                @if (i.Version is not null) { <dt>Artwork version</dt><dd>@i.Version</dd> }
                 @if (i.Dimensions is not null) { <dt>Size</dt><dd>@i.Dimensions</dd> }
                 @if (i.WeightKg is not null) { <dt>Weight</dt><dd>@i.WeightKg kg</dd> }
-                @if (i.MadeForEvent is not null) { <dt>Made for</dt><dd><a href="/events/@i.MadeForEvent.Id">@i.MadeForEvent.Name</a></dd> }
+                @if (Model.MadeForEventVisible && i.MadeForEvent is not null) { <dt>Made for</dt><dd><a href="/events/@i.MadeForEvent.Id">@i.MadeForEvent.Name</a></dd> }
                 @if (i.SourceFile is not null) { <dt>Artwork file</dt><dd class="small break">@i.SourceFile</dd> }
                 @if (i.Notes is not null) { <dt>Notes</dt><dd class="pre-line">@i.Notes</dd> }
             </dl>
         </section>
-        @if (counted)
+        @if (Model.HasStock)
         {
             <section class="card" id="stock">
                 <div class="card-head"><h3>Stock</h3></div>
                 <dl class="dl">
-                    <dt>Owned</dt><dd>@if (CatalogueRules.NotCounted(i)) { <span class="text-amber">Not counted yet</span> } else { @i.StockOnHand }</dd>
-                    <dt>Stored at</dt><dd>@(i.StoredAt ?? "-")</dd>
+                    <dt>Owned</dt><dd>@if (notCounted) { <span class="text-amber">Not counted yet</span> } else { @i.StockOnHand }</dd>
+                    <dt>Stored at</dt><dd>@(i.StoredAt ?? "Location unrecorded")</dd>
                 </dl>
+                @if (artworkOnly && i.StockOnHand == 0) { <p class="muted small">Only the artwork is recorded. If physical copies exist, record the count and storage location here.</p> }
                 @if (Model.CanEdit)
                 {
                     <details class="tab-extra">
                         <summary>Recount</summary>
-                        <form method="post" action="@(here)@(sep)handler=Stock" asp-antiforgery="true" class="row gap wrap">
+                        <form method="post" action="@Model.ItemUrl(i.Id, side, "Stock")" asp-antiforgery="true" class="row gap wrap catalogue-stock-form">
                             <label class="field"><span>Stock count</span><input type="number" min="0" class="qty" name="stockOnHand" value="@i.StockOnHand" required /></label>
                             <label class="field"><span>Note (optional)</span><input name="note" maxlength="200" /></label>
                             <button type="submit" class="btn small">Save count</button>
@@ -88,7 +101,7 @@
                     </details>
                     <details class="tab-extra">
                         <summary>Move stock</summary>
-                        <form method="post" action="@(here)@(sep)handler=Stock" asp-antiforgery="true" class="row gap wrap">
+                        <form method="post" action="@Model.ItemUrl(i.Id, side, "Stock")" asp-antiforgery="true" class="row gap wrap catalogue-stock-form">
                             <div class="field">
                                 <label for="stock-destination">Destination</label>
                                 <select id="stock-destination" name="storedAt">
@@ -110,7 +123,7 @@
 </div>
 <div class="grid-2">
     <section class="card">
-        <div class="card-head"><h3>Events</h3></div>
+        <div class="card-head"><h3>Used at events</h3></div>
         @if (Model.Events.Count == 0) { <p class="muted small">Not on any event's list yet.</p> }
         else
         {
@@ -125,28 +138,34 @@
         {
             <h4>Other versions of this design</h4>
             <ul class="list compact">
-                @foreach (var v in Model.Versions) { <li><a href="/catalogue/@v.Id">@v.Name</a><span class="muted small">@string.Join(" · ", new[] { v.Sku, v.Language, v.Region ?? v.BrandLabel }.Where(x => !string.IsNullOrEmpty(x)))</span></li> }
-            </ul>
-        }
-        @if (Model.Jobs.Count > 0)
-        {
-            <h4>Design requests</h4>
-            <ul class="list compact">
-                @foreach (var j in Model.Jobs) { <li><a href="/design/@j.Id">@j.Title</a><span class="badge @Fmt.Tone(j.Status)">@NordicEvents.Web.Services.DesignRules.StatusLabel(j.Status)</span></li> }
+                @foreach (var v in Model.Versions) { <li><a href="@Model.ItemUrl(v.Id)">@v.Name</a><span class="muted small">@string.Join(" · ", new[] { v.Sku, v.Language, v.Region ?? v.BrandLabel }.Where(x => !string.IsNullOrEmpty(x)))</span></li> }
             </ul>
         }
     </section>
     <section class="card">
-        <div class="card-head"><h3>History</h3></div>
-        @if (Model.History.Count == 0) { <p class="muted small">No stock changes yet.</p> }
-        else
+        <div class="card-head"><h3>Design requests</h3><a class="btn-ghost small" href="/design?itemId=@i.Id">Open requests</a></div>
+        @if (Model.Jobs.Count > 0)
         {
             <ul class="list compact">
-                @foreach (var m in Model.History)
-                {
-                    <li><span>@Fmt.Label(m.Type) @Math.Abs(m.Quantity)@(m.Event is null ? "" : $" · {m.Event.Name}")@(m.Note is null ? "" : $" · {m.Note}")</span><span class="muted small">@m.User?.Name · @Fmt.DayMonth(m.CreatedAt)</span></li>
-                }
+                @foreach (var j in Model.Jobs) { <li><a href="/design/@j.Id">@j.Title</a><span class="badge @Fmt.Tone(j.Status)">@NordicEvents.Web.Services.DesignRules.StatusLabel(j.Status)</span></li> }
             </ul>
         }
+        else { <p class="muted small">No design requests for this item.</p> }
     </section>
+    @if (Model.HasStock || Model.History.Count > 0)
+    {
+        <section class="card">
+            <div class="card-head"><h3>Stock history</h3></div>
+            @if (Model.History.Count == 0) { <p class="muted small">No stock changes yet.</p> }
+            else
+            {
+                <ul class="list compact">
+                    @foreach (var m in Model.History)
+                    {
+                        <li><span>@Fmt.Label(m.Type)@(m.Type == StockMovementType.Moved ? "" : $" · {m.Quantity:+0;-0;0}")@(m.Event is null ? "" : $" · {m.Event.Name}")@(m.Note is null ? "" : $" · {m.Note}")</span><span class="muted small">@m.User?.Name · @Fmt.DayMonth(m.CreatedAt)</span></li>
+                    }
+                </ul>
+            }
+        </section>
+    }
 </div>

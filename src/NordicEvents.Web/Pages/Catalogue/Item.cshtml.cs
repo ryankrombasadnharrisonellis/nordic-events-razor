@@ -31,15 +31,19 @@ public class ItemModel(AppDb db, MaterialsService materials) : AppPage(db)
     public Event? PlanEvent { get; private set; }
     public CatalogueList? ListBeingMade { get; private set; }
     public bool CanEdit => CatalogueShared.MayEdit(Me);
+    public bool MadeForEventVisible { get; private set; }
+    public bool HasStock => Item.Kind is MaterialKind.Stock or MaterialKind.Consumable;
     public string Back =>
         ReturnTo is { } path && path.StartsWith("/catalogue?", StringComparison.Ordinal) && Url.IsLocalUrl(path) && !path.Contains('#')
             ? path
             : QueryHelpers.AddQueryString("/catalogue", new Dictionary<string, string?> { ["plan"] = PlanEvent?.Id, ["list"] = ListBeingMade?.Id });
 
-    public string Here => QueryHelpers.AddQueryString($"/catalogue/{Id}", new Dictionary<string, string?>
-    {
-        ["plan"] = PlanEvent?.Id, ["list"] = ListBeingMade?.Id, ["back"] = ReturnTo is not null ? Back : null
-    });
+    public string ItemUrl(string id, int side = 0, string? handler = null) =>
+        QueryHelpers.AddQueryString($"/catalogue/{id}", new Dictionary<string, string?>
+        {
+            ["plan"] = PlanEvent?.Id, ["list"] = ListBeingMade?.Id, ["back"] = ReturnTo is not null ? Back : null,
+            ["side"] = side == 1 ? "1" : null, ["handler"] = handler
+        });
 
     private IActionResult ReturnWithConfirmation(string message)
     {
@@ -61,22 +65,24 @@ public class ItemModel(AppDb db, MaterialsService materials) : AppPage(db)
     public async Task<IActionResult> OnGetAsync()
     {
         if (!await LoadAsync()) return NotFound();
-        Events = await (from k in Db.Kit join e in Db.Events on k.EventId equals e.Id where k.CatalogueItemId == Item.Id orderby e.StartDate descending select new OnEvent(k, e))
-            .AsNoTracking().Take(12).ToListAsync();
-        if (Item.DesignId is not null) Versions = await Db.CatalogueItems.AsNoTracking().Where(c => c.DesignId == Item.DesignId && c.Id != Item.Id).ToListAsync();
         var rights = await Access.MapAsync(Db, Me);
+        MadeForEventVisible = MaterialsService.CanSeeEvent(Item.MadeForEventId, rights);
+        Events = (await (from k in Db.Kit join e in Db.Events on k.EventId equals e.Id where k.CatalogueItemId == Item.Id orderby e.StartDate descending select new OnEvent(k, e))
+            .AsNoTracking().ToListAsync()).Where(row => MaterialsService.CanSeeEvent(row.Event.Id, rights)).Take(12).ToList();
+        if (Item.DesignId is not null) Versions = await Db.CatalogueItems.AsNoTracking().Where(c => c.DesignId == Item.DesignId && c.Id != Item.Id).ToListAsync();
         Jobs = (await Db.DesignJobs.AsNoTracking().Where(j => j.CatalogueItemId == Item.Id).OrderByDescending(j => j.CreatedAt).ToListAsync())
             .Where(j => MaterialsService.CanSeeEvent(j.EventId, rights)).ToList();
-        if (CanEdit && Item.Kind is (MaterialKind.Stock or MaterialKind.Consumable))
+        if (CanEdit && HasStock)
         {
             var recorded = await Db.CatalogueItems.AsNoTracking()
-                .Where(x => x.StoredAt != null && x.Kind == MaterialKind.Stock).Select(x => x.StoredAt!).Distinct().ToListAsync();
+                .Where(x => x.Active && x.StoredAt != null && (x.Kind == MaterialKind.Stock || x.Kind == MaterialKind.Consumable))
+                .Select(x => x.StoredAt!).Distinct().ToListAsync();
             StoragePlaces = CatalogueRules.Places.Concat(recorded.Where(p => !string.IsNullOrWhiteSpace(p) &&
-                    !p.Equals("Artwork only", StringComparison.OrdinalIgnoreCase)))
+                    !p.Equals("Artwork only", StringComparison.OrdinalIgnoreCase) && !p.Equals("To confirm", StringComparison.OrdinalIgnoreCase)))
                 .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray();
         }
-        History = await Db.StockMovements.AsNoTracking().Include(m => m.Event).Include(m => m.User).Where(m => m.CatalogueItemId == Item.Id)
-            .OrderByDescending(m => m.CreatedAt).Take(25).ToListAsync();
+        History = (await Db.StockMovements.AsNoTracking().Include(m => m.Event).Include(m => m.User).Where(m => m.CatalogueItemId == Item.Id)
+            .OrderByDescending(m => m.CreatedAt).ToListAsync()).Where(row => MaterialsService.CanSeeEvent(row.EventId, rights)).Take(25).ToList();
         return Page();
     }
 
@@ -85,7 +91,8 @@ public class ItemModel(AppDb db, MaterialsService materials) : AppPage(db)
     {
         if (!CanEdit) return StatusCode(StatusCodes.Status403Forbidden);
         if (!await LoadAsync()) return NotFound();
-        var back = (Side == 1 ? QueryHelpers.AddQueryString(Here, "side", "1") : Here) + "#stock";
+        if (!HasStock) return BadRequest();
+        var back = ItemUrl(Id, Side) + "#stock";
         var destination = string.IsNullOrWhiteSpace(newLocation) ? storedAt?.Trim() : newLocation.Trim();
         if (!ModelState.IsValid || (stockOnHand is null && string.IsNullOrEmpty(destination)) || destination?.Length > 300)
         {
@@ -103,7 +110,7 @@ public class ItemModel(AppDb db, MaterialsService materials) : AppPage(db)
         if (!await LoadAsync()) return NotFound();
         if (PlanEvent is null) return StatusCode(StatusCodes.Status403Forbidden);
         try { return ReturnWithConfirmation(await materials.AddFromCatalogueAsync(PlanEvent.Id, Item.Id, quantity, null, false, false, Me)); }
-        catch (UserError ex) { TempData["Problem"] = ex.Message; return Redirect(Side == 1 ? QueryHelpers.AddQueryString(Here, "side", "1") : Here); }
+        catch (UserError ex) { TempData["Problem"] = ex.Message; return Redirect(ItemUrl(Id, Side)); }
     }
 
     public async Task<IActionResult> OnPostAddToListAsync(int quantity)
@@ -111,6 +118,6 @@ public class ItemModel(AppDb db, MaterialsService materials) : AppPage(db)
         if (!await LoadAsync()) return NotFound();
         if (ListBeingMade is null) return StatusCode(StatusCodes.Status403Forbidden);
         try { return ReturnWithConfirmation(await CatalogueShared.AddToListAsync(Db, Me, ListBeingMade.Id, Item.Id, quantity)); }
-        catch (UserError ex) { TempData["Problem"] = ex.Message; return Redirect(Side == 1 ? QueryHelpers.AddQueryString(Here, "side", "1") : Here); }
+        catch (UserError ex) { TempData["Problem"] = ex.Message; return Redirect(ItemUrl(Id, Side)); }
     }
 }
