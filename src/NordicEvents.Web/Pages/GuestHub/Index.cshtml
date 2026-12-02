@@ -39,7 +39,7 @@
                 @if (Model.Error is not null) { <p class="error-box" role="alert">@Model.Error</p> }
                 <form method="post" asp-page-handler="Enter" class="field">
                     <label for="hub-code">Access code</label>
-                    <input id="hub-code" name="code" maxlength="36" required spellcheck="false" autocapitalize="off" />
+                    <input id="hub-code" name="code" maxlength="128" required autocomplete="off" spellcheck="false" autocapitalize="off" />
                     <div><button class="btn" type="submit">Open attendee hub</button></div>
                 </form>
             </section>

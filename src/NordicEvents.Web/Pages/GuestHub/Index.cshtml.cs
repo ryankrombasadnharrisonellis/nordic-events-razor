@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.EntityFrameworkCore;
 using NordicEvents.Web.Data;
 using NordicEvents.Web.Services;
@@ -8,6 +10,7 @@ using NordicEvents.Web.Services;
 namespace NordicEvents.Web.Pages.GuestHub;
 
 [AllowAnonymous]
+[AttendeeFormRecovery]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class IndexModel(AppDb db) : PageModel
 {
@@ -30,11 +33,22 @@ public class IndexModel(AppDb db) : PageModel
 
     private Task<Attendee?> CurrentAsync() => ResolveAsync(Request.Cookies[AttendeeHub.Cookie]);
 
-    public async Task OnGetAsync()
+    public async Task OnGetAsync(string? retry)
     {
         var attendee = await CurrentAsync();
-        if (attendee is null) return;
-        Event = await db.Events.AsNoTracking().FirstAsync(e => e.Id == attendee.EventId);
+        if (attendee is null)
+        {
+            Error = retry switch
+            {
+                "form" => "This form expired. Enter your access code again.",
+                "cookie" => "Your code was accepted, but this browser did not keep your session. Open the hub in a regular browser tab with cookies enabled and try again.",
+                "session" => "Your session ended. Enter your access code again.",
+                _ => null
+            };
+            return;
+        }
+        Event = await db.Events.AsNoTracking().FirstOrDefaultAsync(e => e.Id == attendee.EventId);
+        if (Event is null) return;
         Sessions = await db.Sessions.AsNoTracking().Where(s => s.EventId == attendee.EventId && s.IsPublic)
             .Include(s => s.Speakers).ThenInclude(sp => sp.Speaker).OrderBy(s => s.StartsAt).ThenBy(s => s.Title).ToListAsync();
         Picks = await db.Set<AttendeeHubSession>().AsNoTracking().Where(s => s.AttendeeId == attendee.Id).ToDictionaryAsync(s => s.SessionId);
@@ -42,14 +56,15 @@ public class IndexModel(AppDb db) : PageModel
 
     public async Task<IActionResult> OnPostEnterAsync(string? code)
     {
-        code = code?.Trim();
+        if (code is { Length: <= 128 })
+            code = string.Concat(code.Where(c => !char.IsWhiteSpace(c) && c != '-'));
         if (await ResolveAsync(code) is null)
         {
             Error = "This code is invalid or has expired. Ask the event team for a current code.";
             return Page();
         }
         Response.Cookies.Append(AttendeeHub.Cookie, code!, CookieSettings());
-        return Redirect("/attendee");
+        return Redirect("/attendee?retry=cookie");
     }
 
     public IActionResult OnPostLeave()
@@ -67,7 +82,7 @@ public class IndexModel(AppDb db) : PageModel
     {
         if (!ModelState.IsValid || save.HasValue == rating.HasValue || rating is < 1 or > 5) return BadRequest();
         var attendee = await CurrentAsync();
-        if (attendee is null) return Redirect("/attendee");
+        if (attendee is null) return Redirect("/attendee?retry=session");
         var now = DateTime.UtcNow;
         var allowed = await db.Sessions.AnyAsync(s => s.Id == sessionId && s.EventId == attendee.EventId
             && s.IsPublic && (!rating.HasValue || s.EndsAt <= now));
@@ -89,4 +104,18 @@ public class IndexModel(AppDb db) : PageModel
         TempData["HubMessage"] = save.HasValue ? (save.Value ? "Added to your schedule." : "Removed from your schedule.") : "Your rating has been saved.";
         return Redirect(rating.HasValue ? "/attendee?view=feedback" : View == "saved" ? "/attendee?view=saved" : "/attendee#session-" + Uri.EscapeDataString(sessionId));
     }
+}
+
+// Razor validates the antiforgery token before calling a handler. Recover with a fresh GET form
+// if an old tab submits a token from before a deployment or the browser drops the form cookie.
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class AttendeeFormRecoveryAttribute : Attribute, IAlwaysRunResultFilter
+{
+    public void OnResultExecuting(ResultExecutingContext context)
+    {
+        if (context.Result is AntiforgeryValidationFailedResult)
+            context.Result = new RedirectResult("/attendee?retry=form");
+    }
+
+    public void OnResultExecuted(ResultExecutedContext context) { }
 }
