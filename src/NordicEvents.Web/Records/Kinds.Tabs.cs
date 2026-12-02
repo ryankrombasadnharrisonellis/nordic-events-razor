@@ -511,7 +511,7 @@ public static partial class Kinds
     public static readonly RecordKind Leads = new()
     {
         Key = "leads", Path = "leads", Noun = "lead", Entity = typeof(Lead), EntityName = "Lead", Tab = "post", Anchor = "l",
-        Title = "Add a lead", EditTitle = r => ((Lead)r).Name, Subtitle = _ => "Someone met at the event who might buy", SubmitLabel = "Add lead", DeleteLabel = "Remove lead",
+        Title = "Add a follow-up contact", EditTitle = r => ((Lead)r).Name, Subtitle = _ => "Someone from the event you plan to contact", SubmitLabel = "Add contact", DeleteLabel = "Remove contact",
         Perms = TeamAndFinance(),
         Fields = c =>
         [

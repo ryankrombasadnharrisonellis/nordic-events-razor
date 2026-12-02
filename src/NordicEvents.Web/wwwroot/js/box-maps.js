@@ -174,10 +174,20 @@ function fit(points, width, height, minWidth) {
   return [Math.max(0, Math.min(width - w, (left + right - w) / 2)), Math.max(0, Math.min(height - h, (top + bottom - h) / 2)), w, h];
 }
 
-function selectPlace(name) {
-  place = place === name ? null : name;
+const inventorySection = document.getElementById('box-inventory');
+const inventoryTitle = inventorySection.querySelector('[data-box-inventory-title]');
+const clearPlace = inventorySection.querySelector('[data-box-clear-place]');
+
+function selectPlace(name, jump = false) {
+  place = jump ? name : place === name ? null : name;
   for (const row of inventory) row.hidden = place !== null && row.dataset.boxPlace !== place;
   get('[data-map-inventory]').hidden = place === null;
+  clearPlace.hidden = place === null;
+  inventoryTitle.textContent = place ? 'Boxes at ' + place : 'Box inventory';
+  if (jump && place !== null) {
+    inventoryTitle.focus({ preventScroll: true });
+    inventorySection.scrollIntoView({ block: 'start' });
+  }
   for (const control of root.querySelectorAll('[data-place-name]')) {
     const selected = control.dataset.placeName === place;
     control.classList.toggle('active', selected);
@@ -211,6 +221,11 @@ function magnifyClose(factor, event) {
     nextHeight
   ]);
 }
+
+clearPlace.addEventListener('click', () => {
+  selectPlace(null);
+  inventoryTitle.focus({ preventScroll: true });
+});
 
 function renderRegion() {
   get('[data-map-region]').textContent = active ? active + ' close-up' : 'Close-up';
@@ -250,7 +265,7 @@ function renderRegion() {
     close.replaceChildren(...children);
   }
   const list = [...regional, ...places.filter((p) => !hasPoint(p))].map((p) => {
-    const node = button('', 'kit-place', false, () => selectPlace(p.name));
+    const node = button('', 'kit-place', false, () => selectPlace(p.name, true));
     node.dataset.placeName = p.name;
     const description = document.createElement('span');
     const name = document.createElement('strong');
@@ -325,7 +340,7 @@ function bindMapZoom(surface, applyZoom) {
     event.preventDefault();
     if (gestureScale !== undefined) return;
     const pixels = event.deltaY * (mode === 1 ? 16 : mode === 2 ? surface.clientHeight : 1);
-    applyZoom(Math.exp(-pixels * (event.ctrlKey ? .009 : .0025)), event);
+    applyZoom(Math.exp(-pixels * (event.ctrlKey ? .024 : .0065)), event);
   }, { passive: false });
   // Safari reports trackpad pinches as gesture events with a scale relative to the start.
   surface.addEventListener('gesturestart', (event) => {
@@ -335,7 +350,7 @@ function bindMapZoom(surface, applyZoom) {
   surface.addEventListener('gesturechange', (event) => {
     event.preventDefault();
     if (!Number.isFinite(event.scale) || event.scale <= 0) return;
-    applyZoom(event.scale / (gestureScale ?? 1), event);
+    applyZoom(Math.pow(event.scale / (gestureScale ?? 1), 2.5), event);
     gestureScale = event.scale;
   }, { passive: false });
   surface.addEventListener('gestureend', (event) => {

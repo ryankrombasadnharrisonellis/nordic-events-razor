@@ -27,15 +27,16 @@
 }
 <div class="toolbar"><a class="btn-ghost" href="/reports/@e.Id">Open event scorecard</a></div>
 <div class="post-tiles">
-    <div class="post-tile"><b>@leads.Count</b><span>leads captured</span><small>@leads.Count(l => (l.Rating ?? 0) >= 4) hot</small></div>
+    <div class="post-tile"><b>@leads.Count</b><span>follow-up contacts</span><small>@leads.Count(l => (l.Rating ?? 0) >= 4) hot</small></div>
     <div class="post-tile"><b>@firstOrders</b><span>first orders</span><small>@Pct(firstOrders, leads.Count) of leads</small></div>
     <div class="post-tile"><b>@(avg is null ? "-" : avg.Value.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))</b><span>average rating</span><small>@rated.Count response@(rated.Count == 1 ? "" : "s")</small></div>
     <div class="post-tile"><b>@(nps is null ? "-" : $"{(nps > 0 ? "+" : "")}{nps}")</b><span>NPS</span><small>@(npsRows.Count > 0 ? $"{npsRows.Count} answered" : "Ask \"would you recommend us?\"")</small></div>
 </div>
 
 <section class="card" id="leads">
-    <div class="card-head"><h3>Leads to follow up · @leads.Count</h3>@if (Model.CanAdd("leads")) { <a class="btn small" href="@Model.AddLink("leads")">+ Add lead</a> }</div>
-    <nav class="chips" aria-label="Lead status">
+    <div class="card-head"><h3>Sales follow-ups · @leads.Count</h3>@if (Model.CanAdd("leads")) { <a class="btn small" href="@Model.AddLink("leads")">+ Add contact</a> }</div>
+    <p class="muted small">Track people who asked to hear from you after the event. Record their interest, assign someone to follow up, and update the status as the conversation progresses.</p>
+    <nav class="chips" aria-label="Follow-up status">
         <a class="chip@(statusFilter == "" ? " on" : "")" href="?tab=post#leads">All @leads.Count</a>
         @foreach (var o in leadStatuses) { <a class="chip@(statusFilter == o.Value ? " on" : "")" href="?tab=post&leads=@o.Value#leads">@o.Label @leads.Count(l => Fmt.Code(l.Status) == o.Value)</a> }
         @if (leads.Any(Overdue)) { <a class="chip@(statusFilter == "overdue" ? " on" : "")" href="?tab=post&leads=overdue#leads">Follow-up overdue @leads.Count(Overdue)</a> }

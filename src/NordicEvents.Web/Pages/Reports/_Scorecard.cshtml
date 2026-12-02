@@ -64,7 +64,7 @@
 @if (Model.Registered.HasValue && Model.Rights.Sees("agenda") && e.Sessions.Count > 0)
 {
     <section class="card">
-        <div class="card-head"><div><h2>Session attendance</h2><p class="muted small">Based on scans recorded in Event desk</p></div>
+        <div class="card-head"><div><h2>Session attendance</h2><p class="muted small">Based on attendance recorded in Event desk</p></div>
             <a class="btn-ghost small" href="/events/@e.Id/desk">Open Event desk</a></div>
         <div class="table-wrap">
             <table><thead><tr><th>Session</th><th>Local start</th><th>Room</th><th>Checked in</th><th>Capacity used</th>@if (Model.Rights.Sees("post")) { <th>Attendee rating</th> }</tr></thead><tbody>

@@ -414,7 +414,7 @@ else if (Model.Tab == "attendees")
                 <a href="@Here("attendees", key)" class="@(view == key ? "active" : "")" aria-current="@(view == key ? "page" : null)">@text</a>
             }
         </nav>
-        <p class="muted small">Check-in times in @Tz.City(tz) time. At the venue, use the <a href="/events/@e.Id/desk">Event desk</a> (badge scanning, session attendance, works offline) and <a href="/events/@e.Id/badges">print name badges</a>. CPD = points from the sessions they were scanned into.</p>
+        <p class="muted small">Check-in times in @Tz.City(tz) time. At the venue, use the <a href="/events/@e.Id/desk">Event desk</a> (badge scanning, session attendance, works offline) and <a href="/events/@e.Id/badges">print name badges</a>. CPD points come from sessions marked attended.</p>
         <div class="table-wrap">
             <table>
                 <thead><tr><th>Delegate</th><th>Ticket</th><th>Order</th><th>Payment</th>@if (Model.Rights.Money) { <th class="right">Paid</th> }<th>Dietary</th><th class="right" title="CPD points from the sessions they were scanned into">CPD</th><th>Check-in</th></tr></thead>

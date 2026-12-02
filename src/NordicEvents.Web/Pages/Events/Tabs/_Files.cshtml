@@ -1,36 +1,44 @@
 @model NordicEvents.Web.Pages.Events.DetailModel
 @* Files & notes: the event's documents and the team's notes (the Node app's Files tab) *@
-@{ var e = Model.Event; var links = e.Documents.Where(d => NordicEvents.Web.Lib.ProfilePhoto.WebLink(d.Url) is not null).OrderBy(d => d.Name).ToList(); }
+@{ var e = Model.Event; var documents = e.Documents.Where(d => d.Type == "Attachment" || ProfilePhoto.WebLink(d.Url) is not null).OrderBy(d => d.Name).ToList(); }
 <div class="grid-2">
     <section class="card">
         <div class="card-head"><h3>Documents</h3></div>
         @if (Model.CanPostNotes)
         {
             <details class="event-document-add">
-                <summary>Add a document link</summary>
-                <form method="post" asp-page-handler="Document" class="form-grid one">
+                <summary>Attach a file</summary>
+                <form method="post" asp-page-handler="Document" enctype="multipart/form-data" class="form-grid one">
                     <input type="hidden" name="formId" value="@Ids.New()" />
-                    <label class="field"><span>Document title</span><input name="name" maxlength="160" required /></label>
-                    <label class="field"><span>Document URL</span><input name="url" type="url" maxlength="2048" placeholder="https://…" required /></label>
-                    <div><button type="submit" class="btn small">Save document link</button></div>
+                    <label class="field"><span>File (up to 15 MB)</span><input name="attachment" type="file" required /></label>
+                    <label class="field"><span>Document title (optional)</span><input name="name" maxlength="160" /></label>
+                    <div><button type="submit" class="btn small">Attach file</button></div>
                 </form>
             </details>
         }
         <ul class="list">
-            @foreach (var d in links)
+            @foreach (var d in documents)
             {
-                <li id="document-@d.Id"><a class="strong" href="@d.Url" target="_blank" rel="noopener noreferrer">@d.Name <span aria-hidden="true">↗</span></a>
+                <li id="document-@d.Id">
+                    @if (d.Type == "Attachment")
+                    {
+                        <a class="strong" asp-page-handler="DownloadDocument" asp-route-documentId="@d.Id" aria-label="Download @d.Name">@d.Name <span aria-hidden="true">↓</span></a>
+                    }
+                    else
+                    {
+                        <a class="strong" href="@d.Url" target="_blank" rel="noopener noreferrer">@d.Name <span aria-hidden="true">↗</span></a>
+                    }
                     @if (Model.CanPostNotes)
                     {
                         <form method="post" asp-page-handler="RemoveDocument">
                             <input type="hidden" name="documentId" value="@d.Id" />
-                            <button type="submit" class="btn-ghost small" data-confirm="Remove this document link?" aria-label="Remove @d.Name">Remove</button>
+                            <button type="submit" class="btn-ghost small" data-confirm="Remove this document?" aria-label="Remove @d.Name">Remove</button>
                         </form>
                     }
                 </li>
             }
         </ul>
-        @if (links.Count == 0) { <p class="muted">No document links yet.</p> }
+        @if (documents.Count == 0) { <p class="muted">No documents yet.</p> }
     </section>
     <section class="card">
         <div class="card-head"><h3>Team notes</h3></div>

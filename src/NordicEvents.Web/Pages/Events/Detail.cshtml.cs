@@ -409,30 +409,55 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         return Redirect($"/events/{Event.Id}?tab=files#n-{id}");
     }
 
-    public async Task<IActionResult> OnPostDocumentAsync(string? name, string? url, string? formId)
+    public async Task<IActionResult> OnPostDocumentAsync(IFormFile? attachment, string? name, string? formId)
     {
         if (!await LoadAsync()) return NotFound();
         if (!CanPostNotes) return StatusCode(403);
         var back = $"/events/{Event.Id}?tab=files";
-        var address = ProfilePhoto.WebLink(url);
-        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 160 || url?.Length > 2048 || address is null)
+        const int uploadLimit = 15 * 1024 * 1024;
+        if (attachment is null || attachment.Length == 0 || attachment.Length > uploadLimit)
         {
-            TempData["Problem"] = "Enter a document title and a valid web link.";
+            TempData["Problem"] = "Choose a file up to 15 MB.";
             return Redirect(back);
         }
+        var fileName = Path.GetFileName(attachment.FileName.Replace('\\', '/')).Trim();
+        if (string.IsNullOrEmpty(fileName) || fileName.Length > 255 || fileName.Any(char.IsControl) || name?.Trim().Length > 160)
+        {
+            TempData["Problem"] = "Shorten the file name or document title and try again.";
+            return Redirect(back);
+        }
+        var title = string.IsNullOrWhiteSpace(name) ? fileName : name.Trim();
         var id = formId is not null && System.Text.RegularExpressions.Regex.IsMatch(formId, "^c[0-9a-z]{24}$") ? formId : Data.Ids.New();
         await using var tx = await Db.Database.BeginTransactionAsync();
         await Db.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM "Event" WHERE id = {Event.Id} FOR UPDATE""");
 
         if (!await Db.Documents.AnyAsync(d => d.Id == id))
         {
-            Db.Documents.Add(new() { Id = id, EventId = Event.Id, Name = name.Trim(), Type = "Link", Url = address });
-            Db.Activities.Add(new() { EventId = Event.Id, UserId = Me.Id, Action = "created", Entity = "Document", EntityId = id, Summary = $"Added document link {name.Trim()}" });
+            using var content = new MemoryStream((int)attachment.Length);
+            await attachment.CopyToAsync(content, HttpContext.RequestAborted);
+            Db.Documents.Add(new() { Id = id, EventId = Event.Id, Name = title, Type = "Attachment" });
+            Db.DocumentFiles.Add(new() { DocumentId = id, FileName = fileName, Data = content.ToArray() });
+            Db.Activities.Add(new() { EventId = Event.Id, UserId = Me.Id, Action = "created", Entity = "Document", EntityId = id, Summary = $"Attached document {title}" });
             await Db.SaveChangesAsync();
-            Flash("Document link saved.");
+            Flash("Document attached.");
         }
         await tx.CommitAsync();
         return Redirect(back + "#document-" + id);
+    }
+
+    public async Task<IActionResult> OnGetDownloadDocumentAsync(string documentId)
+    {
+        var eventId = await Db.Events.Where(e => e.Id == Id || e.Slug == Id).Select(e => e.Id).FirstOrDefaultAsync();
+        if (eventId is null) return NotFound();
+        if (!(await Access.ForEventAsync(Db, Me, eventId)).Sees("files")) return StatusCode(403);
+        var file = await (from a in Db.DocumentFiles.AsNoTracking()
+                          join d in Db.Documents.AsNoTracking() on a.DocumentId equals d.Id
+                          where d.EventId == eventId && d.Id == documentId
+                          select a).FirstOrDefaultAsync();
+        if (file is null) return NotFound();
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.CacheControl = "private, no-store";
+        return File(file.Data, "application/octet-stream", file.FileName);
     }
 
     public async Task<IActionResult> OnPostRemoveDocumentAsync(string documentId)
@@ -444,9 +469,9 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         var name = await query.Select(d => d.Name).FirstOrDefaultAsync();
         if (name is not null && await query.ExecuteDeleteAsync() > 0)
         {
-            Db.Activities.Add(new() { EventId = Event.Id, UserId = Me.Id, Action = "deleted", Entity = "Document", EntityId = documentId, Summary = $"Removed document link {name}" });
+            Db.Activities.Add(new() { EventId = Event.Id, UserId = Me.Id, Action = "deleted", Entity = "Document", EntityId = documentId, Summary = $"Removed document {name}" });
             await Db.SaveChangesAsync();
-            Flash("Document link removed.");
+            Flash("Document removed.");
         }
         await tx.CommitAsync();
         return Redirect($"/events/{Event.Id}?tab=files");

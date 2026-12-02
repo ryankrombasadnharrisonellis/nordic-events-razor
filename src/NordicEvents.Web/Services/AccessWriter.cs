@@ -12,13 +12,21 @@ public class AccessWriter(AppDb db)
     public sealed record Grant(IReadOnlyDictionary<string, Level> Areas, bool CanEditEvent, bool CanChangeStatus, bool CanManageAccess)
     {
         public static Grant From(AccessPreset p) => new(p.Areas, p.CanEditEvent, p.CanChangeStatus, p.CanManageAccess);
+
+        public static Grant? Combine(IEnumerable<string> keys)
+        {
+            var selected = keys.Distinct().Select(AccessPresets.Find).OfType<AccessPreset>().ToList();
+            if (selected.Count == 0) return null;
+            return new(Access.Areas.ToDictionary(a => a.Key, a => selected.Max(p => p.Areas[a.Key])),
+                selected.Any(p => p.CanEditEvent), selected.Any(p => p.CanChangeStatus), selected.Any(p => p.CanManageAccess));
+        }
     }
 
     // Who can be given access on this event: staff, finance and viewer logins other than the event's owner
     public async Task<string?> CheckPersonAsync(string eventId, string? ownerId, string userId)
     {
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-        if (user is null) return "That person no longer exists";
+        if (user is null || !user.Active) return "That person is no longer active";
         if (Access.FullRoles.Contains(user.Role))
             return $"{user.Name} is an {(user.Role == Role.Admin ? "admin" : "event manager")} and can already see and change everything";
         if (user.Id == ownerId) return $"{user.Name} owns this event and already has full access";

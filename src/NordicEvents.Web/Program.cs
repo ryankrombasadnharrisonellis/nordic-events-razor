@@ -70,6 +70,14 @@ if (builder.Configuration["NORDIC_EVENTS_ATTENDEE_SCHEMA"] is { Length: > 0 } at
     app.Logger.LogInformation("Attendee hub schema verified.");
 }
 
+if (builder.Configuration["NORDIC_EVENTS_DOCUMENT_SCHEMA"] is { Length: > 0 } documentSchemaPath)
+{
+    await using var releaseScope = app.Services.CreateAsyncScope();
+    var db = releaseScope.ServiceProvider.GetRequiredService<AppDb>();
+    await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(documentSchemaPath));
+    app.Logger.LogInformation("Event document schema verified.");
+}
+
 app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment()) app.UseExceptionHandler("/Error");

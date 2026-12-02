@@ -130,7 +130,7 @@ public class DeskService(AppDb db)
 
     private async Task<Dictionary<string, object?>> SessionAsync(Event e, DeskRequest body, DateTime at, CurrentUser me, bool money)
     {
-        var session = await db.Sessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == body.SessionId && s.EventId == e.Id) ?? throw new UserError("Pick the session you are scanning for");
+        var session = await db.Sessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == body.SessionId && s.EventId == e.Id) ?? throw new UserError("Choose a session first");
         var a = await FindAsync(e.Id, body);
         if (Blocked(a) is { } stop) throw new Refusal(stop.Outcome, stop.Message, a.Id);
         var id = Ids.New();
@@ -147,7 +147,7 @@ public class DeskService(AppDb db)
         {
             ["outcome"] = made > 0 ? "attended" : "already_attended",
             ["message"] = made > 0 ? $"{Name(a)} is in {session.Title}{cpd}{(a.Status != RegistrationStatus.CheckedIn ? " - not checked in at the desk yet" : "")}"
-                : $"{Name(a)} was already scanned into {session.Title} at {Tz.Time(row.ScannedAt, e.Timezone)}",
+                : $"{Name(a)} was already marked as attending {session.Title} at {Tz.Time(row.ScannedAt, e.Timezone)}",
             ["sessionId"] = session.Id,
             ["attendance"] = new Dictionary<string, object?> { ["attendeeId"] = row.AttendeeId, ["scannedAt"] = row.ScannedAt, ["scannedBy"] = row.ScannedBy },
             ["attendee"] = Shown(a, money),

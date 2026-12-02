@@ -70,6 +70,10 @@
 </form>
 <partial name="_BoxMap" model="Model" />
 <section class="card box-inventory" id="box-inventory">
+    <div class="card-head">
+        <h2 tabindex="-1" data-box-inventory-title>Box inventory</h2>
+        <button type="button" class="btn-ghost small" data-box-clear-place hidden>Show all boxes</button>
+    </div>
     <div class="table-wrap"><table>
         <thead><tr><th>Box</th><th>Last known location</th><th>Origin → destination</th><th>Status</th><th>Event</th><th>Updated</th></tr></thead>
         <tbody>

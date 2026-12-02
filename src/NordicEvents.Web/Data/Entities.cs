@@ -711,6 +711,13 @@ public class Document
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
+public class DocumentFile
+{
+    public string DocumentId { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public byte[] Data { get; set; } = [];
+}
+
 public class EventOffer
 {
     public string Id { get; set; } = Ids.New();

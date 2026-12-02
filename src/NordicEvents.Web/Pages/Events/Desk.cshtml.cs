@@ -53,12 +53,12 @@ public class DeskModel(AppDb db, IAntiforgery antiforgery) : AppPage(db)
                 .Select(l => (l, e.Staff.FirstOrDefault(p => p.Id == l.PersonId)?.Name ?? "Team member")).ToList();
         if (Rights.Sees("food")) Meals = e.Catering.Where(c => c.Date.ToString("yyyy-MM-dd", NordicEvents.Web.Records.Values.Inv) == Day).ToList();
 
-        var scannable = DaySessions.Where(s => Talks.Contains(s.Type) || s.CpdPoints is > 0).ToList();
+        var attendanceSessions = DaySessions.Where(s => Talks.Contains(s.Type) || s.CpdPoints is > 0).ToList();
         DataJson = JsonSerializer.Serialize(new
         {
             eventId = e.Id, timezone = tz, day = Day, currency = e.Currency, canAct = CanAct, money = Rights.Money,
             attendees = e.Attendees.OrderBy(a => a.LastName).ThenBy(a => a.FirstName).Select(a => DeskService.Shown(a, Rights.Money)),
-            sessions = scannable.Select(s => new
+            sessions = attendanceSessions.Select(s => new
             {
                 s.Id, s.Title, s.Room, s.StartsAt, s.EndsAt, s.CpdPoints, s.Capacity,
                 attendance = s.Attendance.Select(x => new { x.AttendeeId, x.ScannedAt, x.ScannedBy }),

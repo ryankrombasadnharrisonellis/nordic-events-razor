@@ -1,0 +1,14 @@
+@model string
+<fieldset class="access-options">
+    <legend>Access options</legend>
+    <p class="muted small">Pick one or more. Each area gets the highest permission from the options you pick.</p>
+    <div class="access-options-grid">
+        @foreach (var p in AccessPresets.All)
+        {
+            <label class="access-option">
+                <input type="checkbox" name="preset" value="@p.Key" checked="@(Model == p.Key)" />
+                <span><strong>@p.Name</strong><small class="muted">@p.Note</small></span>
+            </label>
+        }
+    </div>
+</fieldset>

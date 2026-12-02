@@ -18,6 +18,7 @@ public class AccessModel(AppDb db, AccessWriter writer) : AppPage(db)
     public List<EventAccess> Rows { get; private set; } = [];
     public List<User> Choices { get; private set; } = [];
     public List<User> AlwaysFull { get; private set; } = [];
+    public List<User> UsualRights { get; private set; } = [];
 
     private async Task<IActionResult?> LoadAsync()
     {
@@ -28,17 +29,18 @@ public class AccessModel(AppDb db, AccessWriter writer) : AppPage(db)
         Id = e.Id;
         var rights = await Access.ForEventAsync(Db, Me, e.Id);
         if (!rights.CanManageAccess || !Access.CanEdit(Me.Role)) return StatusCode(StatusCodes.Status403Forbidden);
-        Rows = await Db.EventAccess.AsNoTracking().Include(a => a.User).Where(a => a.EventId == e.Id).OrderBy(a => a.CreatedAt).ToListAsync();
+        Rows = await Db.EventAccess.AsNoTracking().Include(a => a.User).Where(a => a.EventId == e.Id && a.User!.Active && a.UserId != e.OwnerId && AccessPresets.NeedsAccess.Contains(a.User.Role)).OrderBy(a => a.User!.Name).ToListAsync();
         var users = await Db.Users.AsNoTracking().Where(u => u.Active).OrderBy(u => u.Name).ToListAsync();
         var taken = Rows.Select(r => r.UserId).ToHashSet();
         Choices = users.Where(u => AccessPresets.NeedsAccess.Contains(u.Role) && u.Id != e.OwnerId && !taken.Contains(u.Id)).ToList();
-        AlwaysFull = users.Where(u => !AccessPresets.NeedsAccess.Contains(u.Role) || u.Id == e.OwnerId).ToList();
+        AlwaysFull = users.Where(u => Access.FullRoles.Contains(u.Role) || (u.Id == e.OwnerId && u.Role != Role.Viewer)).ToList();
+        UsualRights = users.Where(u => !taken.Contains(u.Id) && !AlwaysFull.Any(full => full.Id == u.Id)).ToList();
         return null;
     }
 
     public async Task<IActionResult> OnGetAsync() => await LoadAsync() ?? Page();
 
-    private IActionResult Back(string? open = null) => Redirect($"/events/{Id}/access{(open is null ? "" : "?open=" + Uri.EscapeDataString(open))}#people");
+    private IActionResult Back(string? open = null) => Redirect($"/events/{Id}/access{(open is null ? "" : "?open=" + Uri.EscapeDataString(open))}#{(open is null ? "people" : "p-" + Uri.EscapeDataString(open))}");
 
     private IActionResult Done(string? problem, string ok, string? open = null)
     {
@@ -46,28 +48,30 @@ public class AccessModel(AppDb db, AccessWriter writer) : AppPage(db)
         return Back(open);
     }
 
-    public async Task<IActionResult> OnPostAddAsync(string userId, string preset)
+    public async Task<IActionResult> OnPostAddAsync(string userId, [FromForm(Name = "preset")] string[] presets)
     {
         if (await LoadAsync() is { } stop) return stop;
-        var p = AccessPresets.Find(preset) ?? AccessPresets.All[0];
-        if (string.IsNullOrEmpty(userId)) return Done("Pick a person to add", "");
-        var (problem, _) = await writer.SetAsync(Id, userId, AccessWriter.Grant.From(p), Me);
-        var name = await Db.Users.Where(u => u.Id == userId).Select(u => u.Name).FirstOrDefaultAsync();
-        return Done(problem, $"{name} added as {p.Name.ToLowerInvariant()}.");
+        if (!Choices.Any(u => u.Id == userId)) return Done("Choose an available team member.", "");
+        var grant = AccessWriter.Grant.Combine(presets);
+        if (grant is null) return Done("Choose at least one access option.", "");
+        var (problem, _) = await writer.SetAsync(Id, userId, grant, Me);
+        return Done(problem, "Access saved. You can now fine-tune individual areas.", userId);
     }
 
-    public async Task<IActionResult> OnPostPresetAsync(string userId, string preset)
+    public async Task<IActionResult> OnPostPresetAsync(string userId, [FromForm(Name = "preset")] string[] presets)
     {
         if (await LoadAsync() is { } stop) return stop;
-        var p = AccessPresets.Find(preset);
-        if (p is null) return Done("Pick what they can do", "");
-        var (problem, _) = await writer.SetAsync(Id, userId, AccessWriter.Grant.From(p), Me);
-        return Done(problem, $"Access changed to {p.Name.ToLowerInvariant()}.");
+        if (!Rows.Any(r => r.UserId == userId)) return Done("This person has no custom access to update.", "");
+        var grant = AccessWriter.Grant.Combine(presets);
+        if (grant is null) return Done("Choose at least one access option.", "", userId);
+        var (problem, changed) = await writer.SetAsync(Id, userId, grant, Me);
+        return Done(problem, changed ? "Access options applied." : "Nothing to change.", userId);
     }
 
     public async Task<IActionResult> OnPostDetailAsync(string userId, bool canEditEvent, bool canChangeStatus, bool canManageAccess)
     {
         if (await LoadAsync() is { } stop) return stop;
+        if (!Rows.Any(r => r.UserId == userId)) return Done("This person has no custom access to update.", "");
         var areas = AccessWriter.AreasFromForm(k => Request.Form[$"area_{k}"].FirstOrDefault());
         var (problem, changed) = await writer.SetAsync(Id, userId, new AccessWriter.Grant(areas, canEditEvent, canChangeStatus, canManageAccess), Me);
         return Done(problem, changed ? "Access saved." : "Nothing to change.", userId);

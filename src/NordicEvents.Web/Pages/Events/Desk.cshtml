@@ -89,7 +89,7 @@
                     @foreach (var s in Model.DaySessions)
                     {
                         <li><div><strong>@s.Title</strong><div class="muted small">@string.Join(" · ", new[] { s.Room }.Concat(s.Speakers.Select(x => x.Speaker?.Name)).Where(x => !string.IsNullOrEmpty(x)))</div>
-                            @if (s.Attendance.Count > 0) { <div class="muted small">@s.Attendance.Count scanned in@(s.CpdPoints is { } cpd ? $" · {cpd:0.#} CPD" : "")</div> }</div>
+                            @if (s.Attendance.Count > 0) { <div class="muted small">@s.Attendance.Count attended@(s.CpdPoints is { } cpd ? $" · {cpd:0.#} CPD" : "")</div> }</div>
                             <span class="small nowrap">@(s.TimeLabel ?? $"{Tz.Time(s.StartsAt, tz)}–{Tz.Time(s.EndsAt, tz)}")</span></li>
                     }
                 </ul>

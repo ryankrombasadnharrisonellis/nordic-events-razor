@@ -11,7 +11,7 @@
     var picture = SimpleForm.WebLink(side2 ? i.Image2Url : i.ImageUrl);
     var qty = CatalogueRules.DefaultQty(i);
     var here = side2 ? Model.Here + (Model.Here.Contains('?') ? "&side=1" : "?side=1") : Model.Here;
-    var sep = Model.Here.Contains('?') ? "&" : "?";
+    var sep = here.Contains('?') ? "&" : "?";
 }
 @section HeroActions {
     <a class="btn-ghost" href="/design?itemId=@i.Id">Design requests</a>
@@ -45,7 +45,7 @@
         {
             <nav class="seg" aria-label="Side">
                 <a href="@Model.Here" class="@(!side2 ? "active" : "")">Front</a>
-                <a href="@(Model.Here)@(sep)side=1" class="@(side2 ? "active" : "")">Back / page 2</a>
+                <a href="@(Model.Here)@(Model.Here.Contains('?') ? "&" : "?")side=1" class="@(side2 ? "active" : "")">Back / page 2</a>
             </nav>
         }
         <div class="catalogue-photo-stage">
@@ -70,7 +70,7 @@
         </section>
         @if (counted)
         {
-            <section class="card">
+            <section class="card" id="stock">
                 <div class="card-head"><h3>Stock</h3></div>
                 <dl class="dl">
                     <dt>Owned</dt><dd>@if (CatalogueRules.NotCounted(i)) { <span class="text-amber">Not counted yet</span> } else { @i.StockOnHand }</dd>
@@ -81,20 +81,26 @@
                     <details class="tab-extra">
                         <summary>Recount</summary>
                         <form method="post" action="@(here)@(sep)handler=Stock" asp-antiforgery="true" class="row gap wrap">
-                            <label class="sr-only" for="count">Stock count</label>
-                            <input id="count" type="number" min="0" class="qty" name="stockOnHand" value="@i.StockOnHand" required />
-                            <label class="sr-only" for="count-note">Why</label>
-                            <input id="count-note" name="note" placeholder="Note (optional)" maxlength="200" />
+                            <label class="field"><span>Stock count</span><input type="number" min="0" class="qty" name="stockOnHand" value="@i.StockOnHand" required /></label>
+                            <label class="field"><span>Note (optional)</span><input name="note" maxlength="200" /></label>
                             <button type="submit" class="btn small">Save count</button>
                         </form>
                     </details>
                     <details class="tab-extra">
-                        <summary>Move</summary>
+                        <summary>Move stock</summary>
                         <form method="post" action="@(here)@(sep)handler=Stock" asp-antiforgery="true" class="row gap wrap">
-                            <label class="sr-only" for="where">Stored at</label>
-                            <input id="where" name="storedAt" value="@i.StoredAt" list="store-places" placeholder="Where it's stored" />
-                            <datalist id="store-places">@foreach (var p in CatalogueRules.Places) { <option value="@p"></option> }</datalist>
-                            <button type="submit" class="btn small">Save place</button>
+                            <div class="field">
+                                <label for="stock-destination">Destination</label>
+                                <select id="stock-destination" name="storedAt">
+                                    <option value="">Choose a location…</option>
+                                    @foreach (var place in Model.StoragePlaces)
+                                    {
+                                        <option value="@place">@place</option>
+                                    }
+                                </select>
+                            </div>
+                            <label class="field"><span>Or enter a new location</span><input name="newLocation" maxlength="300" /></label>
+                            <button type="submit" class="btn small">Save location</button>
                         </form>
                     </details>
                 }

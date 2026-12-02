@@ -10,34 +10,38 @@
     <a class="btn-ghost" href="/events/@e.Id">← Back to the event</a>
 }
 
+<div class="access-overview" aria-label="Access summary">
+    <article><span class="badge green">Full access</span><strong>@Model.AlwaysFull.Count</strong><small>Admins, event managers and the event owner</small></article>
+    <article><span class="badge blue">Custom access</span><strong>@Model.Rows.Count</strong><small>Permissions set for this event</small></article>
+    <article><span class="badge amber">Usual access</span><strong>@Model.UsualRights.Count</strong><small>Permissions from their account role</small></article>
+</div>
+
 <section class="card" id="people">
-    <div class="card-head"><h3>Add someone</h3></div>
-    <form method="post" asp-page-handler="Add" class="access-add">
-        <label class="sr-only" for="add-person">Person to add</label>
-        <select id="add-person" name="userId" required>
-            <option value="">Add a person…</option>
-            @foreach (var u in Model.Choices)
-            {
-                <option value="@u.Id">@u.Name@(u.JobTitle is null ? "" : $" · {u.JobTitle}") · @Fmt.Label(u.Role)</option>
-            }
-        </select>
-        <label class="sr-only" for="add-preset">What they can do</label>
-        <select id="add-preset" name="preset">
-            @foreach (var p in AccessPresets.All) { <option value="@p.Key">@p.Name</option> }
-        </select>
-        <button type="submit" class="btn small">Add</button>
-    </form>
-    <ul class="muted small access-presets">
-        @foreach (var p in AccessPresets.All) { <li><strong>@p.Name:</strong> @p.Note</li> }
-    </ul>
-    <p class="muted small">You can fine-tune each area after adding them. People not listed below keep their usual rights on this event.</p>
+    <div class="card-head"><div><h2>Give someone custom access</h2><p class="muted small">These settings apply to @e.Name.</p></div></div>
+    @if (Model.Choices.Count > 0)
+    {
+        <form method="post" asp-page-handler="Add" class="access-setup">
+            <label class="field"><span>Team member</span>
+                <select name="userId" required>
+                    <option value="">Choose someone…</option>
+                    @foreach (var u in Model.Choices)
+                    {
+                        <option value="@u.Id">@u.Name@(u.JobTitle is null ? "" : $" · {u.JobTitle}") · @Fmt.Label(u.Role)</option>
+                    }
+                </select>
+            </label>
+            <partial name="_AccessOptions" model="(string?)null" />
+            <div><button type="submit" class="btn">Add to event</button></div>
+        </form>
+    }
+    else { <p class="muted">Everyone eligible already has custom access.</p> }
 </section>
 
 <section class="card">
-    <div class="card-head"><h3>Set up on this event (@Model.Rows.Count)</h3></div>
+    <div class="card-head"><h2>Custom access (@Model.Rows.Count)</h2></div>
     @if (Model.Rows.Count == 0)
     {
-        <p class="muted access-empty">Nobody else set up yet. Team members without access here keep their usual rights.</p>
+        <p class="muted access-empty">No custom permissions have been set for this event.</p>
     }
     <ul class="access-list">
         @foreach (var r in Model.Rows)
@@ -51,23 +55,20 @@
                     <div class="grow">
                         <div class="strong">@u.Name <span class="muted small">· @Fmt.Label(u.Role)</span></div>
                         <div class="muted small">@AccessPresets.Summary(areas)</div>
+                        <div class="access-counts">
+                            <span class="badge green">@areas.Values.Count(l => l == Level.Edit) edit</span>
+                            <span class="badge blue">@areas.Values.Count(l => l == Level.View) view</span>
+                            <span class="badge amber">@areas.Values.Count(l => l == Level.Hidden) hidden</span>
+                        </div>
                     </div>
-                    <form method="post" asp-page-handler="Preset" class="row gap">
-                        <input type="hidden" name="userId" value="@u.Id" />
-                        <label class="sr-only" for="preset-@u.Id">Access for @u.Name</label>
-                        <select id="preset-@u.Id" name="preset">
-                            @foreach (var p in AccessPresets.All) { <option value="@p.Key" selected="@(preset?.Key == p.Key)">@p.Name</option> }
-                            @if (preset is null) { <option value="" selected>Custom</option> }
-                        </select>
-                        <button type="submit" class="btn-ghost small">Change</button>
-                    </form>
                     <form method="post" asp-page-handler="Remove" class="inline-form">
                         <input type="hidden" name="userId" value="@u.Id" />
                         <button type="submit" class="btn-ghost small danger-text" data-confirm="Remove @u.Name's access? They go back to their usual rights." aria-label="Remove @u.Name">Remove</button>
                     </form>
                 </div>
                 <details class="access-detail" open="@(Model.Open == u.Id)">
-                    <summary>Fine-tune what @u.Name can do</summary>
+                    <summary>Edit permissions for @u.Name</summary>
+                    <p class="muted small">Set a permission for each area, then save them together.</p>
                     <form method="post" asp-page-handler="Detail">
                         <input type="hidden" name="userId" value="@u.Id" />
                         <table class="access-grid">
@@ -100,12 +101,44 @@
                         }
                         <div class="form-bar"><button type="submit" class="btn small">Save access for @u.Name</button></div>
                     </form>
+                    <details class="access-reapply">
+                        <summary>Apply access options</summary>
+                        <p class="muted small">Applying options replaces this person’s current permissions on this event.</p>
+                        <form method="post" asp-page-handler="Preset" class="access-setup">
+                            <input type="hidden" name="userId" value="@u.Id" />
+                            <partial name="_AccessOptions" model="preset?.Key" />
+                            <div><button type="submit" class="btn-ghost small">Apply options for @u.Name</button></div>
+                        </form>
+                    </details>
                 </details>
             </li>
         }
     </ul>
-    @if (Model.AlwaysFull.Count > 0)
-    {
-        <p class="muted small">Always full access: @string.Join(", ", Model.AlwaysFull.Select(u => u.Name)) (admins, event managers and the event owner).</p>
-    }
+</section>
+
+<section class="card access-directory">
+    <div class="card-head"><h2>Access from account roles</h2></div>
+    <div class="grid-2">
+        <div>
+            <h3>Full access</h3>
+            @if (Model.AlwaysFull.Count == 0) { <p class="muted small">No active accounts in this group.</p> }
+            <ul class="list">
+                @foreach (var u in Model.AlwaysFull)
+                {
+                    <li><span class="strong">@u.Name</span><span class="badge green">@(u.Id == e.OwnerId ? "Event owner" : Fmt.Label(u.Role))</span></li>
+                }
+            </ul>
+        </div>
+        <div>
+            <h3>Usual access</h3>
+            <p class="muted small">These people can see the event. Their account role governs what they can change.</p>
+            @if (Model.UsualRights.Count == 0) { <p class="muted small">No active accounts in this group.</p> }
+            <ul class="list">
+                @foreach (var u in Model.UsualRights)
+                {
+                    <li><span class="strong">@u.Name</span><span class="badge blue">@Fmt.Label(u.Role)</span></li>
+                }
+            </ul>
+        </div>
+    </div>
 </section>
