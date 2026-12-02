@@ -24,7 +24,8 @@
             <label class="field"><span class="field-label">Currency</span><select name="Input.Currency">@foreach (var cur in OfferSheetContent.Currencies) { <option selected="@(cur == c.Currency)">@cur</option> }</select></label>
             <label class="field"><span class="field-label">Heading (bold)</span><input name="Input.Heading" value="@c.Heading" maxlength="80" /></label>
             <label class="field"><span class="field-label">Heading (light)</span><input name="Input.HeadingLight" value="@c.HeadingLight" maxlength="80" /></label>
-            @if (!Model.Genetic)
+            @if (Model.Supplements) { }
+            else if (!Model.Genetic)
             {
                 <label class="field wide"><span class="field-label">Intro</span><textarea name="Input.Intro" rows="2" maxlength="600">@c.Intro</textarea>
                     <span class="field-hint">{qty1}, {pct1}, {qty2}, {pct2} and {currency} fill themselves in.</span></label>
@@ -33,12 +34,32 @@
             {
                 <label class="field wide"><span class="field-label">Condition (pill at the top)</span><input name="Input.Condition" value="@c.Condition" maxlength="300" /></label>
             }
+            @if (!Model.Supplements)
+            {
             <label class="field"><span class="field-label">Offers available until</span><input name="Input.OffersUntil" value="@c.OffersUntil" maxlength="120" placeholder="Offers available until @Fmt.Date(Tz.Local(e.EndDate, e.Timezone), "dddd d MMMM")" /></label>
             <label class="field"><span class="field-label">Call to action</span><input name="Input.CallToAction" value="@c.CallToAction" maxlength="200" /></label>
+            }
         </div>
     </section>
 
-    @if (!Model.Genetic)
+    @if (Model.Supplements)
+    {
+        <section class="card">
+            <div class="card-head"><h2>Supplements</h2><a class="btn-ghost small" href="/events/@e.Id?tab=kit&view=stock">Change products and prices</a></div>
+            <p class="muted small">The list fills itself from this event's <strong>Supplements at the event</strong> (Event materials tab): manufacturer, product, size, RRP including VAT and the event price. The VAT rate and the event discount come from the event's settings, so a change there updates the sheet.</p>
+            <p><strong>@Model.SupplementPreview.Count products</strong> on the sheet now@(Model.SupplementPreview.Count > 0 ? $", starting with {string.Join(", ", Model.SupplementPreview.Select(r => r.Manufacturer).Distinct().Take(4))}" : ". Add them on the event first")</p>
+            <div class="form-grid">
+                <label class="field"><span class="field-label">QR text</span><input name="Input.OrderTitle" value="@c.OrderTitle" maxlength="120" /></label>
+                <label class="field"><span class="field-label">QR text (bold)</span><input name="Input.OrderTitleBold" value="@c.OrderTitleBold" maxlength="120" /></label>
+                <label class="field wide"><span class="field-label">Order link (printed as the QR code, https only)</span><input name="Input.PayLink" value="@c.PayLink" maxlength="1024" placeholder="https://…" />
+                    @if (Model.HasConfiguredOrderLink) { <span class="field-hint">Leave empty to use the event's ordering page.</span> } else { <span class="field-hint">Leave empty for no QR code.</span> }</label>
+                <label class="field wide"><span class="field-label">Line under it</span><input name="Input.Intro" value="@c.Intro" maxlength="600" /><span class="field-hint">{count} = the number of products</span></label>
+                <label class="field wide"><span class="field-label">Footnote</span><input name="Input.Footnote" value="@c.Footnote" maxlength="400" /><span class="field-hint">{vat}, {pct}, {country} and {event} fill themselves in from the event</span></label>
+                <label class="field"><span class="field-label">Manufacturers to list first (one per line, the rest A–Z)</span><textarea asp-for="LeadText" rows="3"></textarea></label>
+            </div>
+        </section>
+    }
+    else if (!Model.Genetic)
     {
         <section class="card">
             <div class="card-head"><h2>Packs and discounts</h2></div>
@@ -123,6 +144,8 @@
         </section>
     }
 
+    @if (!Model.Supplements)
+    {
     <section class="card">
         <div class="card-head"><h2>Order form</h2></div>
         <div class="form-grid">
@@ -135,6 +158,7 @@
             <label class="field wide"><span class="field-label">Details to fill in (one per line)</span><textarea asp-for="FormFieldsText" rows="5"></textarea></label>
         </div>
     </section>
+    }
 
     <div class="form-bar sticky-save">
         <button type="submit" class="btn">Save</button>

@@ -8,7 +8,7 @@ using NordicEvents.Web.Services.Offers;
 namespace NordicEvents.Web.Pages.Pricing;
 
 // Edit an offer sheet's prices and text. Saves only if nobody else saved since it was opened.
-public class OfferEditModel(AppDb db) : AppPage(db)
+public class OfferEditModel(AppDb db, IConfiguration config) : AppPage(db)
 {
     [BindProperty(SupportsGet = true)] public string Id { get; set; } = "";
     [BindProperty] public OfferSheetContent Input { get; set; } = new();
@@ -21,6 +21,10 @@ public class OfferEditModel(AppDb db) : AppPage(db)
     public Event Event { get; private set; } = null!;
     public string? Problem { get; private set; }
     public bool Genetic => Sheet.Kind == OfferKinds.Genetic;
+    public bool Supplements => Sheet.Kind == OfferKinds.Supplements;
+    [BindProperty] public string? LeadText { get; set; }
+    public List<SupplementRows.Row> SupplementPreview { get; private set; } = [];
+    public bool HasConfiguredOrderLink => !string.IsNullOrEmpty(config[$"Pricing:OrderUrls:{Event.Slug}"]);
 
     private async Task<IActionResult?> LoadAsync()
     {
@@ -30,6 +34,7 @@ public class OfferEditModel(AppDb db) : AppPage(db)
         if (e is null) return NotFound();
         if (!OfferAccess.Edits(Me, await Access.ForEventAsync(Db, Me, e.Id))) return StatusCode(StatusCodes.Status403Forbidden);
         Sheet = s; Event = e;
+        if (s.Kind == OfferKinds.Supplements) SupplementPreview = await SupplementRows.LoadAsync(Db, e, OfferSheetContent.Parse(s.Content).LeadManufacturers);
         return null;
     }
 
@@ -41,6 +46,7 @@ public class OfferEditModel(AppDb db) : AppPage(db)
         HowItWorksText = string.Join("\n", Input.HowItWorks);
         FormFieldsText = string.Join("\n", Input.FormFields);
         FootnotesText = string.Join("\n", Input.Footnotes);
+        LeadText = string.Join("\n", Input.LeadManufacturers);
         Stamp = Sheet.UpdatedAt.Ticks;
         return Page();
     }
@@ -51,6 +57,7 @@ public class OfferEditModel(AppDb db) : AppPage(db)
         Input.HowItWorks = [HowItWorksText ?? ""];
         Input.FormFields = [FormFieldsText ?? ""];
         Input.Footnotes = [FootnotesText ?? ""];
+        Input.LeadManufacturers = [LeadText ?? ""];
         var json = Input.Clean().ToJson();
         var title = string.IsNullOrWhiteSpace(Title) ? Sheet.Title : Title.Trim()[..Math.Min(120, Title.Trim().Length)];
         var seen = new DateTime(Stamp, DateTimeKind.Utc);

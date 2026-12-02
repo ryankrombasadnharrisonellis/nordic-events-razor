@@ -6,6 +6,7 @@
     var c = Model.C;
     var e = Model.Event;
     var genetic = Model.Sheet.Kind == OfferKinds.Genetic;
+    var supplements = Model.Sheet.Kind == OfferKinds.Supplements;
     var accent = e.CoverColour is not null && System.Text.RegularExpressions.Regex.IsMatch(e.CoverColour, "^#[0-9a-fA-F]{6}$") ? e.CoverColour : null;
     var name = e.Name.ToUpperInvariant();
     var city = e.City?.ToUpperInvariant();
@@ -31,10 +32,43 @@
         <span>@Model.Sheet.Title</span>
         @if (Model.CanEdit) { <a href="/pricing/offers/@Model.Sheet.Id/edit">Edit</a> }
         <button type="button" onclick="window.print()">Print</button>
-        <span class="offer-bar-note">Prints @(genetic ? "two A4 pages" : "an A3 poster and an A4 order form"). Demo prices.</span>
+        <span class="offer-bar-note">Prints @(supplements ? "on A4, as many pages as the list needs. Products and prices come from the event's stock" : genetic ? "two A4 pages. Demo prices" : "an A3 poster and an A4 order form. Demo prices").</span>
     </div>
 
-@if (!genetic)
+@if (supplements)
+{
+    @* ── A4 supplement list (flows onto more pages) ── *@
+    <section class="sheet flow s">
+        <header class="s-head">
+            <h1 class="g-title s-title"><span>@c.HeadingLight</span><b>@c.Heading</b></h1>
+            <img src="@Model.SupplementLogo" alt="@(Model.SupplementLogo.Contains("health") ? "Nordic Health" : "Nordic Laboratories and dnalife")" />
+        </header>
+        <div class="s-order">
+            @if (Model.OrderLink is not null) { <span class="o-qr s-qr">@Html.Raw(PrintQr.Svg(Model.OrderLink))</span> }
+            <div><p class="s-order-title">@c.OrderTitle <b>@c.OrderTitleBold</b></p>
+                <p class="s-intro">@SupplementRows.Footnote(c.Intro, e, Model.Supplements.Count)</p></div>
+        </div>
+        @if (!Model.SeesStock) { <p class="s-empty">You can't see this event's stock, so the list is hidden.</p> }
+        else if (Model.Supplements.Count == 0) { <p class="s-empty">No supplements for sale on this event yet. Add them on the event's Event materials tab → Supplements at the event.</p> }
+        else
+        {
+            <table class="s-table">
+                <thead><tr><th>Manufacturer</th><th>Product</th><th>Size</th><th class="n">RRP<br /><small>(incl. VAT*)</small></th><th class="n hl">Event price<br /><small>(incl. VAT*)</small></th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Supplements)
+                    {
+                        <tr><td>@r.Manufacturer</td><td><b>@r.Product</b></td><td>@r.Size</td><td class="n">@Fmt.Money(r.Rrp, r.Currency, 2)</td><td class="n hl"><b>@Fmt.Money(r.EventPrice, r.Currency, 2)</b></td></tr>
+                    }
+                </tbody>
+            </table>
+        }
+        <div class="s-end">
+        @if (Model.SupplementNote is not null) { <p class="s-note">@Model.SupplementNote</p> }
+        <p class="s-copy">© Copyright @DateTime.UtcNow.Year Nordic Group. Reproduction may be made for personal use only. Systematic electronic or print reproduction and distribution including duplication of any material in this paper for a fee or for commercial purposes, or modification of the content of the paper are prohibited.</p>
+        </div>
+    </section>
+}
+else if (!genetic)
 {
     @* ── A3 poster ── *@
     <section class="sheet a3">

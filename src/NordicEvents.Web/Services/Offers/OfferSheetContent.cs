@@ -13,10 +13,12 @@ public static class OfferKinds
 {
     public const string Packages = "PACKAGES";
     public const string Genetic = "GENETIC";
+    public const string Supplements = "SUPPLEMENTS";
     public static readonly (string Kind, string Name, string What)[] All =
     [
         (Packages, "Test package offers", "A3 poster + A4 order form: packs of 5 or 10 of the same test package at a discount"),
         (Genetic, "Genetic test special offers", "A4 flyer + A4 order sheet: single genetic tests, an all-3 bundle and value add-ons"),
+        (Supplements, "Supplement special offers", "A4 list of every supplement for sale at the event: RRP and event price, filled in from the event's stock"),
     ];
     public static string Name(string kind) => All.FirstOrDefault(k => k.Kind == kind).Name ?? "Offer sheet";
 }
@@ -54,6 +56,12 @@ public sealed class OfferSheetContent
     public string? BundleNote { get; set; }
     public string? Training { get; set; }
     public string? MoreLine { get; set; }
+
+    // SUPPLEMENTS: the rows come live from the event's "Supplements at the event"; these set the words around them
+    public string? OrderTitle { get; set; }         // "Scan to order supplements"
+    public string? OrderTitleBold { get; set; }     // "here at the event"
+    public string? Footnote { get; set; }           // {vat} {pct} {country} {event} fill themselves in
+    public List<string> LeadManufacturers { get; set; } = []; // listed first, in this order; the rest A-Z
 
     // Both: PACKAGES uses Name, Note, Price (per test); GENETIC uses Name, Single, AddOn, Regular, Mark
     public List<OfferAddOn> AddOns { get; set; } = [];
@@ -93,6 +101,7 @@ public sealed class OfferSheetContent
             PayLink = Uri.TryCreate(PayLink?.Trim(), UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(u.UserInfo) ? u.AbsoluteUri : null,
             PayText = T(PayText, 300), PaymentNote = T(PaymentNote, 200), Validity = T(Validity, 120),
             HowItWorks = Lines(HowItWorks), FormFields = Lines(FormFields), Footnotes = Lines(Footnotes),
+            OrderTitle = T(OrderTitle, 120), OrderTitleBold = T(OrderTitleBold, 120), Footnote = T(Footnote, 400), LeadManufacturers = Lines(LeadManufacturers, 30),
             Qty1 = Math.Clamp(Qty1, 1, 1000), Pct1 = Math.Clamp(Pct1, 0, 90), Qty2 = Math.Clamp(Qty2, 1, 1000), Pct2 = Math.Clamp(Pct2, 0, 90),
             Packages = Packages.Where(p => T(p.Name) is not null).Take(30).Select(p => new OfferPackage
             {
@@ -153,8 +162,19 @@ public static class OfferTemplates
     public static OfferSheetContent Create(string kind, Event e)
     {
         var currency = OfferSheetContent.Currencies.Contains(e.Currency) ? e.Currency : "EUR";
-        return kind == OfferKinds.Genetic ? Genetic(currency) : Packages(currency);
+        return kind switch { OfferKinds.Genetic => Genetic(currency), OfferKinds.Supplements => Supplements(currency), _ => Packages(currency) };
     }
+
+    // "View All Supplements / Special Offers!": the wording of the design team's sheet; the products and prices are the event's own
+    private static OfferSheetContent Supplements(string currency) => new()
+    {
+        Currency = currency,
+        HeadingLight = "View All Supplements", Heading = "Special Offers!",
+        OrderTitle = "Scan to order supplements", OrderTitleBold = "here at the event",
+        Intro = "Event prices for all {count} products are listed below.",
+        Footnote = "*Incl. {vat}% {country} VAT. Event prices are {pct}% off RRP and valid at the {event} only.",
+        LeadManufacturers = ["Nordic Health", "Functional Future"],
+    };
 
     // Package names and contents from the design team's sheet; prices are demo figures
     private static OfferSheetContent Packages(string currency) => new()

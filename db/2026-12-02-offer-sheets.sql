@@ -6,7 +6,7 @@ CREATE SCHEMA IF NOT EXISTS offer_sheets;
 CREATE TABLE IF NOT EXISTS offer_sheets."OfferSheet" (
     id text PRIMARY KEY,
     "eventId" text NOT NULL,
-    kind text NOT NULL CHECK (kind IN ('PACKAGES', 'GENETIC')),
+    kind text NOT NULL,
     title text NOT NULL,
     content jsonb NOT NULL DEFAULT jsonb_build_object(),
     "createdAt" timestamp(3) NOT NULL DEFAULT now(),
@@ -14,5 +14,8 @@ CREATE TABLE IF NOT EXISTS offer_sheets."OfferSheet" (
     "updatedById" text
 );
 CREATE INDEX IF NOT EXISTS "OfferSheet_eventId_idx" ON offer_sheets."OfferSheet" ("eventId");
+-- The kinds of sheet (re-applied on each start so a new kind can be added)
+ALTER TABLE offer_sheets."OfferSheet" DROP CONSTRAINT IF EXISTS "OfferSheet_kind_check";
+ALTER TABLE offer_sheets."OfferSheet" ADD CONSTRAINT "OfferSheet_kind_check" CHECK (kind IN ('PACKAGES', 'GENETIC', 'SUPPLEMENTS'));
 
 COMMIT;

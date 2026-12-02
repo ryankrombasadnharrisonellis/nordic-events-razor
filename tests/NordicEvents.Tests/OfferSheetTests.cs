@@ -58,4 +58,13 @@ public class OfferSheetTests
         Assert.Equal(["DNA Mind", "DNA Gut", "DNA Core"], genetic.Tests.Select(t => t.Name));
         Assert.Equal(10, genetic.AddOns.Count);
     }
+
+    [Fact] public void SupplementFootnoteFillsFromTheEvent()
+    {
+        var e = new Event { Name = "Nordic Conference Copenhagen", Country = "Denmark", VatRate = 0.25m, StockDiscount = 0.30m };
+        var c = OfferTemplates.Create(OfferKinds.Supplements, e);
+        Assert.Equal("*Incl. 25% Danish VAT. Event prices are 30% off RRP and valid at the Nordic Conference Copenhagen only.", SupplementRows.Footnote(c.Footnote, e, 70));
+        Assert.Equal("Event prices for all 70 products are listed below.", SupplementRows.Footnote(c.Intro, e, 70));
+        Assert.Equal(["Nordic Health", "Functional Future"], c.LeadManufacturers);
+    }
 }

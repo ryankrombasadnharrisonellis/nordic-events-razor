@@ -132,3 +132,36 @@ body { margin: 0; background: var(--grey-10); color: var(--ink); font-family: va
   .sheet.a4 { page: a4page; width: 210mm; height: 297mm; aspect-ratio: auto; }
 }
 .o-table td small.inline { display: inline; }
+
+/* Supplement special offers: one A4 sheet that flows onto more pages */
+.sheet.flow { aspect-ratio: auto; overflow: visible; padding-bottom: 5cqw; }
+.s { --line: var(--tint-25); }
+.s-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 5cqw 5cqw 0; }
+.s-head img { width: 14cqw; height: auto; }
+.s-title { margin-left: 0 !important; padding: 0 0 0 4cqw !important; font-size: 6cqw !important; }
+.s-order { display: flex; gap: 4cqw; align-items: center; margin: 4cqw 5cqw 0; padding: 2.4cqw 3cqw; background: var(--tint-25); border-top: .25cqw solid var(--headline); }
+.s-qr { width: 15cqw; background: var(--paper); padding: 1cqw; }
+.s-order-title { color: var(--headline); font-family: var(--font-display); font-weight: 300; font-size: 3.6cqw; line-height: 1.25; }
+.s-order-title b { display: block; font-weight: 600; }
+.s-intro { margin-top: 1.4cqw !important; color: var(--headline); font-size: 1.6cqw; }
+.s-table { width: calc(100% - 10cqw); margin: 4cqw 5cqw 0; border-collapse: collapse; font-size: 1.5cqw; }
+.s-table th { text-align: left; font-family: var(--font-display); color: var(--headline); font-weight: 600; font-size: 1.4cqw; text-transform: uppercase; letter-spacing: .03em;
+  padding: .8cqw .8cqw; border-top: .25cqw solid var(--headline); border-bottom: .25cqw solid var(--headline); vertical-align: bottom; }
+.s-table th small { text-transform: none; font-weight: 500; }
+.s-table td { padding: .5cqw .8cqw; color: var(--headline); }
+.s-table tbody tr:nth-child(odd) td { background: var(--tint-10); }
+.s-table tbody tr:nth-child(even) td { background: var(--paper); }
+.s-table td b { color: var(--headline); }
+.s-table .n { text-align: right; white-space: nowrap; }
+.s-table td.hl { background: var(--tint-40) !important; }
+.s-table tbody tr:nth-child(even) td.hl { background: var(--tint-25) !important; }
+.s-table tr { break-inside: avoid; }
+.s-end { break-inside: avoid; }
+.s-note { margin: 2cqw 5cqw 0 !important; color: var(--headline); font-size: 1.5cqw; }
+.s-copy { margin: 1.4cqw 5cqw 0 !important; color: var(--muted); font-size: 1.1cqw; }
+.s-empty { margin: 4cqw 5cqw 0 !important; padding: 2cqw; background: var(--tint-10); color: var(--headline); font-size: 1.6cqw; }
+@page a4flow { size: A4 portrait; margin: 12mm 0; }
+@media print {
+  .sheet.flow { page: a4flow; width: 210mm; height: auto; break-after: auto; padding-bottom: 0; }
+  .s-head { padding-top: 0; }
+}
