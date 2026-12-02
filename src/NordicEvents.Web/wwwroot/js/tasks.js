@@ -5,7 +5,7 @@
   const count = document.querySelector('[data-picked-count]');
   const show = () => {
     const n = boxes.filter((b) => b.checked).length;
-    if (count) count.textContent = n ? `${n} ticked` : 'Tick tasks to delegate them';
+    if (count) count.textContent = n ? `${n} selected` : 'Select tasks below to give them an owner';
     if (all) { all.checked = n > 0 && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length; }
   };
   all?.addEventListener('change', () => { boxes.forEach((b) => { b.checked = all.checked; }); show(); });

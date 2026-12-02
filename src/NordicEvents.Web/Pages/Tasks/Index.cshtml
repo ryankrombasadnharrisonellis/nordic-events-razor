@@ -63,7 +63,7 @@
 {
     <form method="post" asp-page-handler="Assign" id="bulk" class="bulk-bar" aria-label="Delegate the ticked tasks">
         <input type="hidden" name="back" value="@back" />
-        <strong data-picked-count>Tick tasks to delegate them</strong>
+        <strong data-picked-count>Select tasks below to give them an owner</strong>
         <label class="sr-only" for="bulk-mode">How</label>
         <select id="bulk-mode" name="mode">
             <option value="add">Add as an owner</option>
@@ -76,7 +76,7 @@
             @foreach (var u in Model.People.Where(u => u.Role != Role.Viewer)) { <option value="@u.Id">@u.Name</option> }
             <option value="none">Nobody (remove all owners)</option>
         </select>
-        <button type="submit" class="btn small">Apply to ticked tasks</button>
+        <button type="submit" class="btn small">Apply to selected tasks</button>
     </form>
 }
 
@@ -91,8 +91,8 @@
             <table class="table task-table">
                 <thead>
                     <tr>
-                        @if (Model.Assignable) { <th class="col-pick"><input type="checkbox" data-pick-all aria-label="Tick every task you can delegate" /></th> }
-                        <th class="col-done">Done</th>
+                        @if (Model.Assignable) { <th class="col-pick"><label class="pick-head" title="Select tasks to give them an owner in bulk (bar above)"><input type="checkbox" data-pick-all aria-label="Select every task you can delegate" /> Select</label></th> }
+                        <th class="col-done">Done?</th>
                         <th>Task</th>
                         <th>Event</th>
                         <th>Due</th>
@@ -108,7 +108,7 @@
                         <tr id="t-@t.Id" class="@(isDone ? "row-done" : "")">
                             @if (Model.Assignable)
                             {
-                                <td class="col-pick">@if (r.CanAssign) { <input type="checkbox" name="taskIds" value="@t.Id" form="bulk" data-pick aria-label="Tick @t.Title" /> }</td>
+                                <td class="col-pick">@if (r.CanAssign) { <input type="checkbox" name="taskIds" value="@t.Id" form="bulk" data-pick aria-label="Select @t.Title to delegate" title="Select to give it an owner (bar above)" /> }</td>
                             }
                             <td class="col-done">
                                 @if (r.CanTick)
@@ -117,12 +117,12 @@
                                         <input type="hidden" name="taskId" value="@t.Id" />
                                         <input type="hidden" name="done" value="@((!isDone).ToString().ToLowerInvariant())" />
                                         <input type="hidden" name="back" value="@back" />
-                                        <button type="submit" class="tick-btn" aria-label="@(isDone ? "Open again" : "Mark done"): @t.Title" title="@(isDone ? "Mark not done" : "Mark done")">@(isDone ? "☑" : "☐")</button>
+                                        <button type="submit" class="done-btn@(isDone ? " is-done" : "")" aria-label="@(isDone ? "Done. Click to open again" : "Mark done"): @t.Title" title="@(isDone ? "Done. Click to open it again" : "Mark this task done")">@(isDone ? "✓ Done" : "Mark done")</button>
                                     </form>
                                 }
                                 else
                                 {
-                                    <span class="tick-btn" title="Only the owner or the event's admin can tick this off" aria-label="@(isDone ? "Done" : "Not done")">@(isDone ? "☑" : "☐")</span>
+                                    <span class="done-btn static@(isDone ? " is-done" : "")" title="Only the owner or the event's admin can tick this off">@(isDone ? "✓ Done" : "Not done")</span>
                                 }
                             </td>
                             <td>

@@ -233,12 +233,12 @@ else if (Model.Tab == "tasks")
                                 <input type="hidden" name="done" value="@((!isDone).ToString().ToLowerInvariant())" />
                                 <input type="hidden" name="view" value="@view" />
                                 <input type="hidden" name="q" value="@Model.Q" />
-                                <button type="submit" class="tick-btn" aria-label="@(isDone ? "Open again" : "Mark done"): @t.Title" title="@(isDone ? "Open again" : "Mark done")">@(isDone ? "☑" : "☐")</button>
+                                <button type="submit" class="done-btn@(isDone ? " is-done" : "")" aria-label="@(isDone ? "Done. Click to open again" : "Mark done"): @t.Title" title="@(isDone ? "Done. Click to open it again" : "Mark this task done")">@(isDone ? "✓ Done" : "Mark done")</button>
                             </form>
                         }
                         else
                         {
-                            <span class="tick-btn" aria-hidden="true">@(isDone ? "☑" : "☐")</span>
+                            <span class="done-btn static@(isDone ? " is-done" : "")" title="Only the owner or the event's admin can tick this off">@(isDone ? "✓ Done" : "Not done")</span>
                         }
                         <div>
                             @if (Model.CanOpen("tasks", t))
