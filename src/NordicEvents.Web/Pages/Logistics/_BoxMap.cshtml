@@ -1,37 +1,52 @@
 @model NordicEvents.Web.Pages.Logistics.BoxesModel
-@using System.Globalization
-@using NordicEvents.Web.Services
 @{
-    var locations = Model.Rows.Where(a => a.Lat is >= -90 and <= 90 && a.Lng is >= -180 and <= 180)
-        .GroupBy(a => (Lat: a.Lat!.Value, Lng: a.Lng!.Value)).ToList();
-    var europe = Model.Map == "europe";
-    var frame = europe ? "0 0 640 495" : "0 2 1000 435";
-    var area = europe ? "Europe" : "World";
-    string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+    var locations = Model.MapRows;
 }
 @if (locations.Count > 0)
 {
-    <section class="card logistics-map">
-        <div class="card-head">
-            <div><h2>Box locations</h2><p class="muted small">Last recorded locations</p></div>
-            <nav class="seg" aria-label="Map area">
-                <a class="@(!europe ? "active" : null)" asp-page="./Boxes" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId">World</a>
-                <a class="@(europe ? "active" : null)" asp-page="./Boxes" asp-route-map="europe" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId">Europe</a>
-            </nav>
+    <section class="card tracker-map-card" data-box-maps>
+        <div class="card-head"><h2>Kit locations</h2></div>
+        <div class="kit-map-layout" hidden>
+            <div class="kit-world-panel">
+                <div class="globe-heading"><h4>World globe</h4>
+                    <button class="btn-ghost small" type="button" data-map-action="expand" aria-expanded="false">Expand globe</button>
+                </div>
+                <p class="muted small">Drag to rotate, scroll or use + / − to zoom. Select a region to see its kit.</p>
+                <div class="globe-stage">
+                    <svg viewBox="0 0 360 360" class="kit-globe" tabindex="0" aria-label="Kit globe. Use arrow keys to rotate and + or − to zoom.">
+                        <defs><radialGradient id="globe-sea" cx="34%" cy="29%" r="72%">
+                            <stop offset="0" class="globe-sea-light" /><stop offset="1" class="globe-sea-deep" />
+                        </radialGradient></defs>
+                        <g data-globe-drawing></g>
+                    </svg>
+                </div>
+                <div class="globe-controls">
+                    <button type="button" class="btn-ghost small" data-map-action="west" aria-label="Rotate globe west">←</button>
+                    <button type="button" class="btn-ghost small" data-map-action="recenter">Recenter</button>
+                    <button type="button" class="btn-ghost small" data-map-action="east" aria-label="Rotate globe east">→</button>
+                    <span class="globe-zoom" role="group" aria-label="Zoom">
+                        <button type="button" class="btn-ghost small" data-map-action="out" aria-label="Zoom out">−</button>
+                        <span class="small muted" aria-live="polite" data-globe-zoom></span>
+                        <button type="button" class="btn-ghost small" data-map-action="in" aria-label="Zoom in">+</button>
+                    </span>
+                </div>
+                <div class="chips" data-map-regions></div>
+            </div>
+            <div class="kit-close-panel">
+                <h4 data-map-region>Europe close-up</h4>
+                <svg data-map-close role="group" aria-label="Europe kit locations"></svg>
+                <p class="muted small" data-map-empty hidden>No mapped locations match these filters.</p>
+            </div>
+            <div class="kit-places-panel">
+                <h4>Places</h4>
+                <div class="kit-places-list" data-map-places></div>
+                <a class="btn-ghost small" href="#box-inventory" data-map-inventory hidden>See kit at this place ↓</a>
+            </div>
         </div>
-        <svg viewBox="@frame" role="group" aria-label="@area map of recorded box locations">
-            @if (europe) { <image href="/brand/box-europe-map.svg" width="640" height="495" aria-hidden="true" /> }
-            else { <image href="/brand/box-world-map.svg" x="0" y="2" width="1000" height="435" aria-hidden="true" /> }
-            @foreach (var location in locations)
-            {
-                var (x, y) = europe ? BoxMap.Europe(location.Key.Lat, location.Key.Lng) : BoxMap.Project(location.Key.Lat, location.Key.Lng);
-                if (europe && (location.Key.Lat < 29 || location.Key.Lat > 75 || location.Key.Lng < -32 || location.Key.Lng > 50 || x < 12 || x > 628 || y < 12 || y > 483)) continue;
-                var a = location.First();
-                <a href="#box-@a.Id" aria-label="@a.LocationName, @location.Count() tracked boxes">
-                    <title>@a.LocationName · @location.Count() tracked</title>
-                    <circle cx="@F(x)" cy="@F(y)" r="9" />
-                </a>
-            }
-        </svg>
+        <div class="kit-map-legend muted small" data-map-legend></div>
+        <p class="muted small" data-map-routes hidden><span class="bx-key-arc"></span> Items in transit · red routes need attention</p>
+        <noscript><p class="muted">See the box list below for recorded locations.</p></noscript>
+        <script type="application/json" id="box-map-data">@Json.Serialize(new { rows = locations, region = Model.Map })</script>
+        <script type="module" src="~/js/box-maps.js" asp-append-version="true"></script>
     </section>
 }

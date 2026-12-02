@@ -183,14 +183,11 @@ a.badge { text-decoration: none; }
 }
 
 /* Box tracking and shipping */
-.logistics-detail, .logistics-map { margin-bottom: var(--space-4); }
+.logistics-detail, .tracker-map-card { margin-bottom: var(--space-4); }
 .logistics-box-summary { display: flex; flex-wrap: wrap; align-items: start; gap: var(--space-4); margin-bottom: var(--space-3); }
 .logistics-box-summary .thumb { width: 9rem; height: 7rem; }
 .logistics-box-link { display: flex; align-items: center; gap: var(--space-2); }
 .logistics-box-link small { display: block; }
-.logistics-map svg { width: 100%; max-height: 23rem; display: block; }
-.logistics-map circle { fill: var(--c-primary); stroke: var(--c-surface); stroke-width: 2; }
-.logistics-map a:is(:hover, :focus-visible) circle { fill: var(--c-primary-deep); r: 12; }
 .logistics-parcel { padding: var(--space-3) 0; border-top: 1px solid var(--c-border); }
 .logistics-arrival { display: grid; gap: var(--space-2); }
 .logistics-box-link .thumb { flex: 0 0 auto; }
@@ -238,3 +235,5 @@ a.badge { text-decoration: none; }
   .event-catalogue-pick > .grow { flex-basis: calc(100% - 5rem); min-width: 0; }
 }
 @media print { .catalogue-pick-bar { display: none; } }
+
+.tracker-map-card [hidden], .box-inventory tr[hidden] { display: none; }

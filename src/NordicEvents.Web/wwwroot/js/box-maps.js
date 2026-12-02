@@ -1,0 +1,310 @@
+import { geoArea, geoCentroid, geoDistance, geoEqualEarth, geoGraticule10, geoOrthographic, geoPath } from '../lib/d3-globe.js';
+import geo from './box-outlines.js';
+import { declutter, europeXY, mapCountry, worldXY } from './box-projections.js';
+
+const root = document.querySelector('[data-box-maps]');
+const { rows, region } = JSON.parse(document.getElementById('box-map-data').textContent);
+const get = (selector) => root.querySelector(selector);
+const layout = get('.kit-map-layout');
+const globe = get('.kit-globe');
+const drawing = get('[data-globe-drawing]');
+const close = get('[data-map-close]');
+const inventory = [...document.querySelectorAll('[data-box-place]')];
+const hasPoint = ({ lat, lng }) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+const inEurope = ({ lat, lng }) => lat >= 34 && lat <= 73 && lng >= -26 && lng <= 45;
+const regionOf = (p) => {
+  if (inEurope(p)) return 'Europe';
+  if (p.lng < -30) return p.lat >= 13 ? 'North America' : 'Latin America';
+  if (p.lat < 37 && p.lng < 55) return 'Africa';
+  if (p.lat < 0 && p.lng >= 110) return 'Oceania';
+  return 'Asia';
+};
+function groupBy(items, key) {
+  const groups = new Map();
+  for (const item of items) {
+    const name = key(item);
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(item);
+  }
+  return groups;
+}
+const places = [...groupBy(rows, (row) => row.name)].map(([name, boxes]) => {
+  const point = boxes.find(hasPoint) || boxes[0];
+  return { ...point, name, country: mapCountry(point.country), count: boxes.length, statuses: groupBy(boxes, (row) => row.status) };
+});
+const plotted = places.filter(hasPoint);
+const regions = groupBy(plotted, regionOf);
+const markers = [...regions].map(([name, points]) => ({
+  name,
+  coordinates: geoCentroid({ type: 'MultiPoint', coordinates: points.map((p) => [p.lng, p.lat]) }),
+  count: points.reduce((sum, p) => sum + p.count, 0)
+}));
+const routes = new Map();
+for (const from of rows) {
+  if (!from.destination || !hasPoint(from) || from.destination.locationName === from.name) continue;
+  const to = hasPoint(from.destination) ? from.destination : plotted.find((p) => p.name === from.destination.locationName);
+  if (!to) continue;
+  const key = from.name + ' → ' + from.destination.locationName;
+  routes.set(key, { key, from, to, attention: from.attention || routes.get(key)?.attention });
+}
+
+// Reproject the original Equal Earth outlines back to longitude and latitude for the globe.
+const outlineProjection = geoEqualEarth().rotate([-11, 0]).scale(184.73).translate([500, 243.4]);
+const world = {
+  type: 'MultiPolygon',
+  coordinates: geo.world.flatMap(({ d }) => {
+    const polygons = [];
+    for (const ring of d.match(/M[^Z]+Z/g) || []) {
+      const coordinates = Array.from(ring.matchAll(/(-?[\d.]+),(-?[\d.]+)/g), ([, x, y]) => outlineProjection.invert([Number(x), Number(y)]));
+      if (coordinates.length < 3) continue;
+      coordinates.push(coordinates[0]);
+      if (geoArea({ type: 'Polygon', coordinates: [coordinates] }) > Math.PI * 2) {
+        if (polygons.length) polygons.at(-1).push(coordinates);
+      } else {
+        polygons.push([coordinates]);
+      }
+    }
+    return polygons;
+  })
+};
+const grid = geoGraticule10();
+const defaultCenter = [12, 29];
+let active = regions.has(region) ? region : regions.has('Europe') ? 'Europe' : markers[0]?.name;
+const activeCenter = () => markers.find((marker) => marker.name === active)?.coordinates || defaultCenter;
+let center = activeCenter();
+let zoom = 1;
+let place = null;
+let drag;
+let frameRequest;
+
+function svg(tag, attributes = {}, text) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(label, className, pressed, action) {
+  const node = document.createElement('button');
+  node.type = 'button';
+  node.className = className;
+  node.textContent = label;
+  node.setAttribute('aria-pressed', pressed);
+  node.addEventListener('click', action);
+  return node;
+}
+
+function pin({ name, count, statuses }, x, y, radius, label, selected, action) {
+  const g = svg('g', { class: 'kit-map-pin' + (selected ? ' active' : ''), tabindex: 0, role: 'button',
+    'aria-label': name + ', ' + count + ' items', 'aria-pressed': selected, 'data-map-pin': '' });
+  const breakdown = statuses ? [...statuses.values()].map((items) => items.length + ' ' + items[0].statusLabel.toLowerCase()) : [];
+  g.append(svg('title', {}, [name, count + ' items', ...breakdown].join(' · ')));
+  g.append(svg('circle', { cx: x, cy: y, r: radius }));
+  let offset = 0;
+  const circumference = 2 * Math.PI * radius;
+  for (const [status, items] of statuses || []) {
+    const segment = items.length / count * circumference;
+    g.append(svg('circle', { cx: x, cy: y, r: radius, class: 'kit-status-ring kit-status-' + status,
+      'stroke-dasharray': segment + ' ' + circumference, 'stroke-dashoffset': -offset, transform: 'rotate(-90 ' + x + ' ' + y + ')' }));
+    offset += segment;
+  }
+  g.append(svg('text', { x, y, dy: '.35em', 'font-size': radius * .9 }, count));
+  if (label) g.append(svg('text', { x, y: y + radius * 2.05, 'font-size': radius * .94, class: 'kit-pin-label' }, label));
+  g.addEventListener('click', action);
+  g.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); action(); }
+  });
+  return g;
+}
+
+function renderGlobe() {
+  frameRequest = undefined;
+  const radius = 154 * zoom;
+  const projection = geoOrthographic().scale(radius).translate([180, 180]).rotate([-center[0], -center[1]]).clipAngle(90).precision(.65);
+  const path = geoPath(projection);
+  const drawingParts = [svg('circle', { class: 'globe-rim', cx: 180, cy: 180, r: radius }),
+    svg('path', { class: 'globe-grid', d: path(grid) }), svg('path', { class: 'globe-land', d: path(world) })];
+  for (const { from, to, attention } of routes.values()) {
+    if (regionOf(from) === regionOf(to)) continue;
+    const d = path({ type: 'LineString', coordinates: [[from.lng, from.lat], [to.lng, to.lat]] });
+    if (d) drawingParts.push(svg('path', { class: 'bx-arc' + (attention ? ' problem' : ''), d }));
+  }
+  const visible = markers.filter((marker) => geoDistance(center, marker.coordinates) < Math.PI / 2 - .055).map((marker) => {
+    const [x, y] = projection(marker.coordinates);
+    return { ...marker, x, y };
+  }).filter(({ x, y }) => x > -10 && x < 370 && y > -10 && y < 370);
+  const focused = document.activeElement?.closest('[data-map-pin]')?.getAttribute('aria-label');
+  for (const marker of declutter(visible, 39)) {
+    if (Math.hypot(marker.bx - marker.x, marker.by - marker.y) > 1)
+      drawingParts.push(svg('line', { x1: marker.x, y1: marker.y, x2: marker.bx, y2: marker.by, class: 'bx-lead' }));
+    drawingParts.push(pin(marker, marker.bx, marker.by, 13, null, marker.name === active, () => selectRegion(marker.name)));
+  }
+  drawing.replaceChildren(...drawingParts);
+  if (focused && document.activeElement === document.body)
+    ([...drawing.querySelectorAll('[data-map-pin]')].find((node) => node.getAttribute('aria-label') === focused) || globe).focus();
+  get('[data-globe-zoom]').textContent = Math.round(zoom * 10) / 10 + '×';
+  get('[data-map-action="out"]').disabled = zoom <= 1;
+  get('[data-map-action="in"]').disabled = zoom >= 8;
+}
+
+function redraw() {
+  if (frameRequest === undefined) frameRequest = requestAnimationFrame(renderGlobe);
+}
+
+function fit(points, width, height, minWidth) {
+  const xs = points.map(({ x }) => x), ys = points.map(({ y }) => y);
+  const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+  const ratio = width / height;
+  const w = Math.min(width, Math.max(minWidth, right - left + 85, (bottom - top + 75) * ratio));
+  const h = w / ratio;
+  return [Math.max(0, Math.min(width - w, (left + right - w) / 2)), Math.max(0, Math.min(height - h, (top + bottom - h) / 2)), w, h];
+}
+
+function selectPlace(name) {
+  place = place === name ? null : name;
+  for (const row of inventory) row.hidden = place !== null && row.dataset.boxPlace !== place;
+  get('[data-map-inventory]').hidden = place === null;
+  for (const control of root.querySelectorAll('[data-place-name]')) {
+    const selected = control.dataset.placeName === place;
+    control.classList.toggle('active', selected);
+    control.setAttribute('aria-pressed', selected);
+  }
+}
+
+function renderRegion() {
+  get('[data-map-region]').textContent = active ? active + ' close-up' : 'Close-up';
+  close.setAttribute('aria-label', (active || 'Regional') + ' kit locations');
+  const regional = regions.get(active) || [];
+  close.toggleAttribute('hidden', !regional.length);
+  get('[data-map-empty]').hidden = !!regional.length;
+  const europe = active === 'Europe';
+  const project = europe ? europeXY : worldXY;
+  const point = (p) => { const [x, y] = project(p.lat, p.lng); return { ...p, x, y }; };
+  const points = regional.map(point);
+  const localRoutes = [...routes.values()].filter(({ from, to }) => regionOf(from) === active && regionOf(to) === active)
+    .map((route) => ({ ...route, from: point(route.from), to: point(route.to) }));
+  if (points.length) {
+    const frame = fit([...points, ...localRoutes.map((r) => r.to)], europe ? 640 : 1000, europe ? 495 : 435, europe ? 230 : 145);
+    const unit = frame[2] / 640;
+    close.setAttribute('viewBox', frame.join(' '));
+    const stocked = new Set(regional.map((p) => p.country));
+    const children = (europe ? geo.europe : geo.world).map(({ n, d }) => svg('path', { d, class: 'kit-map-country' + (stocked.has(n) ? ' stocked' : '') }));
+    for (const { key, from, to, attention } of localRoutes) {
+      children.push(svg('path', { d: 'M' + from.x + ',' + from.y + ' Q' + (from.x + to.x) / 2 + ',' + ((from.y + to.y) / 2 - 24 * unit) + ' ' + to.x + ',' + to.y,
+        class: 'bx-arc' + (attention ? ' problem' : '') }));
+      const end = svg('circle', { cx: to.x, cy: to.y, r: 5 * unit, class: 'kit-route-end' });
+      end.append(svg('title', {}, key));
+      children.push(end);
+    }
+    for (const marker of declutter(points, 31 * unit)) {
+      children.push(svg('line', { x1: marker.x, y1: marker.y, x2: marker.bx, y2: marker.by, class: 'bx-lead' }));
+      const label = points.filter((p) => p.city === marker.city).length === 1 ? marker.city : null;
+      const node = pin(marker, marker.bx, marker.by, 11 * unit, label, false, () => selectPlace(marker.name));
+      node.dataset.placeName = marker.name;
+      children.push(node);
+    }
+    close.replaceChildren(...children);
+  }
+  const list = [...regional, ...places.filter((p) => !hasPoint(p))].map((p) => {
+    const node = button('', 'kit-place', false, () => selectPlace(p.name));
+    node.dataset.placeName = p.name;
+    const description = document.createElement('span');
+    const name = document.createElement('strong');
+    const detail = document.createElement('small');
+    const count = document.createElement('b');
+    name.textContent = p.name;
+    detail.textContent = [p.city, p.country, !hasPoint(p) && 'No map pin'].filter(Boolean).join(' · ');
+    count.textContent = p.count;
+    description.append(name, detail);
+    node.append(description, count);
+    return node;
+  });
+  get('[data-map-places]').replaceChildren(...list);
+  get('[data-map-routes]').hidden = !localRoutes.length && ![...routes.values()].some(({ from, to }) => regionOf(from) !== regionOf(to));
+}
+
+function expand(value) {
+  layout.classList.toggle('globe-expanded', value);
+  const control = get('[data-map-action="expand"]');
+  control.setAttribute('aria-expanded', value);
+  control.textContent = value ? 'Shrink globe' : 'Expand globe';
+}
+
+function selectRegion(name) {
+  selectPlace(null);
+  active = name;
+  center = activeCenter();
+  expand(false);
+  for (const control of get('[data-map-regions]').children) {
+    const selected = control.dataset.region === active;
+    control.classList.toggle('active', selected);
+    control.setAttribute('aria-pressed', selected);
+  }
+  renderRegion();
+  redraw();
+}
+
+function turn(x, y) {
+  center = [((center[0] + x + 180) % 360 + 360) % 360 - 180, Math.max(-85, Math.min(85, center[1] + y))];
+  redraw();
+}
+
+function magnify(factor) {
+  zoom = Math.max(1, Math.min(8, zoom * factor));
+  redraw();
+}
+
+globe.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0 || drag || event.target.closest('[data-map-pin]')) return;
+  drag = { id: event.pointerId, x: event.clientX, y: event.clientY, degrees: 175 / globe.getBoundingClientRect().width / zoom };
+  globe.setPointerCapture(event.pointerId);
+  globe.classList.add('dragging');
+});
+globe.addEventListener('pointermove', (event) => {
+  if (event.pointerId !== drag?.id) return;
+  turn((drag.x - event.clientX) * drag.degrees, (event.clientY - drag.y) * drag.degrees);
+  drag.x = event.clientX;
+  drag.y = event.clientY;
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  globe.addEventListener(type, (event) => {
+    if (event.pointerId !== drag?.id) return;
+    drag = undefined;
+    globe.classList.remove('dragging');
+  });
+}
+globe.addEventListener('wheel', (event) => { event.preventDefault(); magnify(Math.exp(-event.deltaY * .0025)); }, { passive: false });
+globe.addEventListener('keydown', (event) => {
+  const offsets = { ArrowLeft: [-18, 0], ArrowRight: [18, 0], ArrowUp: [0, 14], ArrowDown: [0, -14] };
+  if (['+', '='].includes(event.key)) magnify(1.5);
+  else if (['-', '_'].includes(event.key)) magnify(1 / 1.5);
+  else if (offsets[event.key]) turn(...offsets[event.key].map((d) => d / zoom));
+  else return;
+  event.preventDefault();
+});
+const actions = {
+  expand: () => expand(!layout.classList.contains('globe-expanded')),
+  west: () => turn(-35, 0),
+  east: () => turn(35, 0),
+  recenter: () => { center = activeCenter(); zoom = 1; redraw(); },
+  in: () => magnify(1.5),
+  out: () => magnify(1 / 1.5)
+};
+for (const control of root.querySelectorAll('[data-map-action]')) control.addEventListener('click', actions[control.dataset.mapAction]);
+for (const marker of markers) {
+  const selected = marker.name === active;
+  const node = button(marker.name + ' ' + marker.count, 'chip kit-region' + (selected ? ' active' : ''), selected, () => selectRegion(marker.name));
+  node.dataset.region = marker.name;
+  get('[data-map-regions]').append(node);
+}
+for (const [status, boxes] of groupBy(rows, (row) => row.status)) {
+  const item = document.createElement('span');
+  const dot = document.createElement('i');
+  dot.className = 'kit-status-' + status;
+  dot.setAttribute('aria-hidden', 'true');
+  item.append(dot, boxes[0].statusLabel);
+  get('[data-map-legend]').append(item);
+}
+renderRegion();
+renderGlobe();
+layout.hidden = false;

@@ -17,6 +17,10 @@ public class BoxesModel(AppDb db) : AppPage(db)
 
     [BindProperty(SupportsGet = true)] public string? Map { get; set; }
 
+    public sealed record MapBox(string Name, string? City, string? Country, string Status, string StatusLabel,
+        double? Lat, double? Lng, BoxShipping.Destination? Destination, bool Attention);
+    public List<MapBox> MapRows { get; private set; } = [];
+
     public List<Asset> Rows { get; private set; } = [];
     public Asset? Box { get; private set; }
     public List<AssetMovement> History { get; private set; } = [];
@@ -35,6 +39,7 @@ public class BoxesModel(AppDb db) : AppPage(db)
         MovingCount = all.Count(a => BoxShipping.Moving(a.Status));
         Rows = all.Where(a => (!Status.HasValue || a.Status == Status) && (EventId is null || a.EventId == EventId) &&
             (string.IsNullOrWhiteSpace(Q) || $"{a.AssetTag} {a.LocationName} {a.City} {a.Country} {a.CatalogueItem?.Name} {a.Contents}".Contains(Q.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
+        await LoadMapAsync();
         if (BoxId is null) return Page();
         Box = all.FirstOrDefault(b => b.Id == BoxId);
         if (Box is null) return NotFound();
@@ -44,6 +49,26 @@ public class BoxesModel(AppDb db) : AppPage(db)
         CanSendBox = MaterialsService.CanChangeEvent(Box.EventId, Me, Rights) && BoxShipping.Sendable.Contains(Box.Status) &&
             !History.Any(p => p.Shipment is { } s && BoxShipping.Open(s.Status));
         return Page();
+    }
+
+    private async Task LoadMapAsync()
+    {
+        var ids = Rows.Where(a => BoxShipping.Moving(a.Status)).Select(a => a.Id).ToArray();
+        var trips = (await Db.AssetMovements.AsNoTracking()
+            .Where(m => ids.Contains(m.AssetId) && m.Status != MovementStatus.Planned && m.Status != MovementStatus.Booked)
+            .GroupBy(m => m.AssetId).Select(g => g.OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id).First()).ToListAsync())
+            .ToDictionary(m => m.AssetId);
+        foreach (var box in Rows)
+        {
+            var move = trips.GetValueOrDefault(box.Id);
+            var visible = move is not null && MaterialsService.CanSeeEvent(move.EventId, Rights);
+            var destination = visible ? BoxShipping.Place(move) ?? new(move!.ToLocation, null, null, null, null, move.EventId) : null;
+            if (destination is not null && !MaterialsService.CanSeeEvent(destination.EventId, Rights)) destination = null;
+            var attention = visible && (move!.Status is MovementStatus.CustomsHold or MovementStatus.Delayed or MovementStatus.Lost || move.EtaDate < TodayUtc)
+                || box.Condition?.Contains("damaged", StringComparison.OrdinalIgnoreCase) == true;
+            MapRows.Add(new(box.LocationName, box.City, box.Country, Fmt.Code(box.Status), Fmt.Label(box.Status),
+                box.Lat, box.Lng, destination, attention));
+        }
     }
 
     public async Task<IActionResult> OnPostArriveAsync(List<string> assetIds, bool damaged, string? note)

@@ -69,13 +69,13 @@
     <span class="muted small">@Model.Rows.Count shown</span>
 </form>
 <partial name="_BoxMap" model="Model" />
-<section class="card">
+<section class="card box-inventory" id="box-inventory">
     <div class="table-wrap"><table>
         <thead><tr><th>Box</th><th>Last known location</th><th>Status</th><th>Event</th><th>Updated</th></tr></thead>
         <tbody>
         @foreach (var a in Model.Rows)
         {
-            <tr id="box-@a.Id">
+            <tr id="box-@a.Id" data-box-place="@a.LocationName">
                 <td><a class="strong logistics-box-link" asp-page="./Boxes" asp-route-boxId="@a.Id" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId" asp-route-map="@Model.Map" asp-fragment="box-details">
                     @if (a.CatalogueItem is { } item) { <partial name="/Pages/Catalogue/_Thumb.cshtml" model='(item, "sm")' /> }
                     <span>@a.AssetTag <small class="muted">@a.CatalogueItem?.Name</small></span>
