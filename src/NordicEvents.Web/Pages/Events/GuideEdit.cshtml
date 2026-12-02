@@ -116,15 +116,16 @@
             <div class="card-head"><h2>Roles</h2></div>
             <label class="field"><span class="field-label">Intro</span><textarea asp-for="Input.RolesIntro" rows="2"></textarea></label>
             <h3>Duties</h3>
-            <p class="muted small">Separate names with a slash, e.g. <em>Anna / Tom</em>. Each person's card under "Staff attending" lists the duties with their name. Write "Anyone" for shared jobs.</p>
+            <p class="muted small">The jobs on the day and where they happen. Nobody is named against a job.</p>
             @{ var duties = Pad(c.Duties, 3); }
             <div class="guide-rows">
                 @for (var i = 0; i < duties.Count; i++)
                 {
-                    <div class="guide-row three@(i >= c.Duties.Count ? " blank" : "")">
+                    <div class="guide-row two@(i >= c.Duties.Count ? " blank" : "")">
                         <label class="field"><span class="field-label">What</span><input name="Input.Duties[@i].What" value="@duties[i].What" maxlength="200" /></label>
                         <label class="field"><span class="field-label">Where</span><input name="Input.Duties[@i].Where" value="@duties[i].Where" maxlength="120" /></label>
-                        <label class="field"><span class="field-label">Who</span><input name="Input.Duties[@i].Who" value="@duties[i].Who" maxlength="300" /></label>
+                        @* Names saved before 2 Dec are kept, just not shown or asked for *@
+                        <input type="hidden" name="Input.Duties[@i].Who" value="@duties[i].Who" />
                     </div>
                 }
             </div>

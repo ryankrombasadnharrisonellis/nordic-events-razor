@@ -417,6 +417,7 @@ a.event-metric:hover { text-decoration: none; box-shadow: inset 0 0 0 2px var(--
 .guide-rows { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-4); }
 .guide-row { display: grid; gap: var(--space-3); align-items: end; padding-bottom: var(--space-3); border-bottom: 1px solid var(--c-border); }
 .guide-row.note-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; }
+.guide-row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .guide-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .guide-row.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .guide-row.times-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) auto; }
@@ -429,7 +430,7 @@ a.event-metric:hover { text-decoration: none; box-shadow: inset 0 0 0 2px var(--
 .guide-help p + p { margin-top: var(--space-2); }
 .sticky-save { position: sticky; bottom: 0; background: var(--c-bg); z-index: 4; padding-top: var(--space-3); }
 @media (max-width: 760px) {
-  .guide-row.note-row, .guide-row.three, .guide-row.four, .guide-row.times-row { grid-template-columns: 1fr; }
+  .guide-row.note-row, .guide-row.two, .guide-row.three, .guide-row.four, .guide-row.times-row { grid-template-columns: 1fr; }
 }
 
 /* Mark done: a labelled pill instead of a box glyph (Tasks page, event Tasks tab) */

@@ -21,7 +21,6 @@ public class ProfileModel(AppDb db) : AppPage(db)
         [StringLength(60)] public string? Username { get; set; }
         public string? Password { get; set; }
         [StringLength(120)] public string? JobTitle { get; set; }
-        [StringLength(120)] public string? Department { get; set; }
         [StringLength(60)] public string? Phone { get; set; }
         [StringLength(100)] public string? HomeCity { get; set; }
         [StringLength(100)] public string? HomeCountry { get; set; }
@@ -87,7 +86,6 @@ public class ProfileModel(AppDb db) : AppPage(db)
         person.Name = name!;
         person.Email = email!;
         person.JobTitle = Clean(Form.JobTitle);
-        person.Department = Clean(Form.Department);
         person.Phone = Clean(Form.Phone);
         person.HomeCity = Clean(Form.HomeCity);
         person.HomeCountry = Clean(Form.HomeCountry);
@@ -117,7 +115,7 @@ public class ProfileModel(AppDb db) : AppPage(db)
         var p = Person!;
         Form = new Input
         {
-            Name = p.Name, Email = p.Email, JobTitle = p.JobTitle, Department = p.Department, Phone = p.Phone,
+            Name = p.Name, Email = p.Email, JobTitle = p.JobTitle, Phone = p.Phone,
             HomeCity = p.HomeCity, HomeCountry = p.HomeCountry, Dietary = p.Dietary,
             Notes = ShowsNotes ? p.Notes : null, PhotoUrl = ProfilePhoto.WebLink(p.PhotoUrl),
         };

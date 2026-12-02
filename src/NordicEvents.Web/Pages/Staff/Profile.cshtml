@@ -3,7 +3,7 @@
 @{
     var p = Model.Person;
     ViewData["Title"] = p?.Name ?? "Add staff";
-    ViewData["Subtitle"] = p is null ? "Create a staff login and directory profile." : string.Join(" · ", new[] { p.JobTitle, p.Department }.Where(s => !string.IsNullOrWhiteSpace(s)));
+    ViewData["Subtitle"] = p is null ? "Create a staff login and directory profile." : string.Join(" · ", new[] { p.JobTitle }.Where(s => !string.IsNullOrWhiteSpace(s)));
 }
 @section HeroActions {
     <a class="btn-ghost" href="/staff">← Staff directory</a>
@@ -25,7 +25,6 @@
                     <label class="field"><span>Initial password</span><input asp-for="Form.Password" type="password" autocomplete="new-password" minlength="12" required /><small class="muted">Share it privately with the staff member.</small></label>
                 }
                 <label class="field"><span>Job title</span><input asp-for="Form.JobTitle" /></label>
-                <label class="field"><span>Team</span><input asp-for="Form.Department" /></label>
                 <label class="field"><span>Base city</span><input asp-for="Form.HomeCity" /></label>
                 <label class="field"><span>Base country</span><input asp-for="Form.HomeCountry" /></label>
                 <label class="field"><span>Phone</span><input asp-for="Form.Phone" type="tel" /></label>
@@ -55,7 +54,6 @@ else if (p is not null)
                 </div>
             </div>
             <dl class="dl">
-                <dt>Team</dt><dd>@(p.Department ?? "—")</dd>
                 <dt>Based in</dt><dd>@string.Join(", ", new[] { p.HomeCity, p.HomeCountry }.Where(s => !string.IsNullOrWhiteSpace(s)))</dd>
                 <dt>Email</dt><dd><a href="mailto:@p.Email">@p.Email</a></dd>
                 <dt>Phone</dt><dd>@(p.Phone ?? "—")</dd>

@@ -11,13 +11,11 @@ namespace NordicEvents.Web.Pages.Staff;
 public class IndexModel(AppDb db) : AppPage(db)
 {
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }
-    [BindProperty(SupportsGet = true)] public string? Team { get; set; }
     [BindProperty(SupportsGet = true)] public bool Upcoming { get; set; }
 
     public sealed record Person(User User, List<Event> Upcoming);
     public List<Person> All { get; private set; } = [];
     public List<Person> Shown { get; private set; } = [];
-    public List<string> Teams { get; private set; } = [];
 
     // What each login can do, in plain words
     public static readonly Dictionary<Role, (string Text, string Hint, string Tone)> Logins = new()
@@ -39,10 +37,9 @@ public class IndexModel(AppDb db) : AppPage(db)
                            select new { s.UserId, Event = e }).AsNoTracking().ToListAsync();
         var rights = await Access.MapAsync(Db, Me);
         All = users.Select(u => new Person(u, slots.Where(x => x.UserId == u.Id && rights(x.Event.Id).Sees("staff")).Select(x => x.Event).OrderBy(e => e.StartDate).ToList())).ToList();
-        Teams = users.Select(u => u.Department).OfType<string>().Distinct().Order().ToList();
         var q = (Q ?? "").Trim();
-        Shown = All.Where(p => (string.IsNullOrEmpty(Team) || p.User.Department == Team) && (!Upcoming || p.Upcoming.Count > 0)
-            && (q.Length == 0 || new[] { p.User.Name, p.User.Department, p.User.JobTitle, p.User.HomeCity }.Concat(p.Upcoming.Select(e => e.Name))
+        Shown = All.Where(p => (!Upcoming || p.Upcoming.Count > 0)
+            && (q.Length == 0 || new[] { p.User.Name, p.User.JobTitle, p.User.HomeCity }.Concat(p.Upcoming.Select(e => e.Name))
                 .Any(v => v?.Contains(q, StringComparison.OrdinalIgnoreCase) == true))).ToList();
     }
 }

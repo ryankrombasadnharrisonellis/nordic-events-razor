@@ -186,13 +186,8 @@
                     @if (v.Duties.Count > 0)
                     {
                         <div class="tablebox"><table>
-                            <thead><tr><th>What</th><th>Where</th><th>Who</th></tr></thead>
-                            <tbody>@foreach (var d in v.Duties)
-                            {
-                                <tr><td>@d.What</td><td>@d.Where</td>
-                                    <td>@if (string.IsNullOrWhiteSpace(d.Who)) { <span class="tbc">To confirm</span> }
-                                        else { foreach (var who in d.Who.Split('/').Select(x => x.Trim()).Where(x => x.Length > 0)) { if (who == "Anyone") { <span class="muted">Anyone</span> } else { <span class="chip">@who</span> } } }</td></tr>
-                            }</tbody>
+                            <thead><tr><th>What</th><th>Where</th></tr></thead>
+                            <tbody>@foreach (var d in v.Duties) { <tr><td>@d.What</td><td>@d.Where</td></tr> }</tbody>
                         </table></div>
                     }
                 </section>
@@ -206,13 +201,12 @@
                 {
                     <section>
                         <h2>Staff attending</h2>
-                        <p>Everyone on the team, the days they're here and what they look after.</p>
+                        <p>Everyone on the team and the days they're here.</p>
                         <div class="people">
                             @foreach (var p in v.Team)
                             {
                                 <div class="panel person">
-                                    <header><span class="avatar" aria-hidden="true">@Initial(p.Name)</span><div><h3>@p.Name</h3><span class="muted small">@string.Join(" · ", new[] { p.Role, p.Days }.OfType<string>())</span></div></header>
-                                    @if (p.Duties.Count > 0) { <ul>@foreach (var d in p.Duties) { <li>@d.What<span>@d.Where</span></li> }</ul> }
+                                    <header><span class="avatar" aria-hidden="true">@Initial(p.Name)</span><div><h3>@p.Name</h3>@if (p.Days is not null) { <span class="muted small">@p.Days</span> }</div></header>
                                 </div>
                             }
                         </div>

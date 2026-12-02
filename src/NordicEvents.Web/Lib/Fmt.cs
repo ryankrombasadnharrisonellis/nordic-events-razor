@@ -13,6 +13,7 @@ public static class Fmt
     {
         if (value is null) return "";
         var s = value is Enum e ? new UpperSnakeNameTranslator().TranslateMemberName(e.ToString()) : value.ToString() ?? "";
+        if (s == "TODO") return "To do"; // a task's status reads as two words
         s = s.Replace('_', ' ').ToLowerInvariant();
         return s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
     }

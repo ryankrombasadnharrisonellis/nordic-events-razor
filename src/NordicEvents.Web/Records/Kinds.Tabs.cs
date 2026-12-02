@@ -15,7 +15,6 @@ public static partial class Kinds
         [Staff, HotelStay, Hotels, TravelLegs, Catering, Sessions, Kit, StockLines, Offers, Exhibitors, Leads];
 
     public static readonly string[] StaffRoles = ["Event lead", "Stand staff", "Sales", "Speaker host", "Registration desk", "Logistics", "Clinical educator"];
-    public static readonly string[] Teams = ["Management", "Admin", "Clinical", "Marketing", "PR", "Sales Team", "Bus Dev DACH", "Tech", "Speaker", "Videographer", "Guest"];
     public static readonly string[] RoomTypes = ["Double - single occupancy", "Double - double occupancy", "Twin", "Apartment", "Suite"];
     public static readonly string[] HotelRoles = ["Speaker hotel", "Team hotel", "Group house", "Apartment"];
     public static readonly string[] Zones = ["Registration desk", "Smoothie table", "Test kits table", "Nordic supplements tables", "Other supplements tables", "Seat drop", "Stage / Ballroom 1+2", "Exhibition - foyer", "General"];
@@ -69,7 +68,6 @@ public static partial class Kinds
             new() { Name = "group", Label = "Group", Type = FieldType.Enum, EnumType = typeof(PersonGroup), NoEmpty = true, Options = Enum.GetValues<PersonGroup>().Select(g => new Opt(Fmt.Code(g), GroupLabel(g))).ToArray() },
             new() { Name = "status", Label = "Status", Type = FieldType.Enum, EnumType = typeof(AttendanceStatus), NoEmpty = true, Hint = "Declined = greyed out, left out of every count and cost" },
             new() { Name = "eventRole", Label = "Role at event", Suggestions = StaffRoles, Placeholder = "e.g. Stand staff" },
-            new() { Name = "team", Label = "Team", Suggestions = Teams },
             new() { Name = "badgeTitle", Label = "Title on badge" },
             new() { Name = "basedIn", Label = "Based in" },
             Field.H("Days & dinner"),

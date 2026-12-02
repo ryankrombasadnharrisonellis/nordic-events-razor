@@ -214,3 +214,13 @@ public class WaitingTaskTests
         Assert.Equal("Dates TBC", Fmt.Date(Tz.Local(e.StartDate, e.Timezone))); // any time zone
     }
 }
+
+public class LabelTests
+{
+    [Fact] public void TaskStatusReadsAsWords()
+    {
+        Assert.Equal("To do", Fmt.Label(NordicEvents.Web.Data.TaskStatus.Todo));
+        Assert.Equal("In progress", Fmt.Label(NordicEvents.Web.Data.TaskStatus.InProgress));
+        Assert.Equal("Post event", Fmt.Label(EventStatus.PostEvent));
+    }
+}

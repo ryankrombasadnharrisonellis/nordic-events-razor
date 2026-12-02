@@ -55,7 +55,8 @@ public static class GuideBuilder
     public sealed record ProgrammeDay(string Date, string Name, string DateLabel, bool SetupDay, string Eyebrow,
         string? Headline, string? HeadlineTime, bool Hot, List<Slot> Sessions, List<GuideNote> Notes);
     public sealed record SpeakerCard(string Id, string Name, string? Role, string? Bio, string? Photo, List<(string When, string Title)> Sessions);
-    public sealed record TeamMember(string Name, string? Role, string? Days, List<GuideDuty> Duties, bool Lead);
+    // Staff attending: names and days only - nobody is called out with a personal role or duties (Ryan, 2 Dec)
+    public sealed record TeamMember(string Name, string? Days, bool Lead);
     public sealed record HotelCard(string? Who, string Name, string? Address, string? Note, List<string> People, string MapUrl);
     public sealed record Resource(string Name, string Ext, string? Size, string Url, bool Download);
 
@@ -206,13 +207,8 @@ public static class GuideBuilder
                 }
 
         // Duties and the team (staff handbook)
-        var duties = content.Duties.Select(d => new GuideDuty { What = Fill(d.What, e), Where = Fill(d.Where, e), Who = d.Who }).ToList();
-        List<GuideDuty> DutiesOf(EventStaff p)
-        {
-            var firstName = p.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? p.Name;
-            return duties.Where(d => (d.Who ?? "").Split('/', ',').Select(x => x.Trim())
-                .Any(x => x.Equals(p.Name, StringComparison.OrdinalIgnoreCase) || x.Equals(firstName, StringComparison.OrdinalIgnoreCase))).ToList();
-        }
+        // The jobs on the day, without names against them
+        var duties = content.Duties.Select(d => new GuideDuty { What = Fill(d.What, e), Where = Fill(d.Where, e) }).ToList();
         var allDays = days.Select(d => d.Date).ToList();
         string? DaysOf(EventStaff p)
         {
@@ -221,7 +217,7 @@ public static class GuideBuilder
             return yes.Count == 0 ? null : yes.Count == allDays.Count ? "Every day" : string.Join(", ", yes);
         }
         var teamCards = staff ? team.OrderByDescending(IsLead).ThenBy(p => p.Name)
-            .Select(p => new TeamMember(p.Name, p.EventRole ?? p.Team, DaysOf(p), DutiesOf(p), IsLead(p))).ToList() : [];
+            .Select(p => new TeamMember(p.Name, DaysOf(p), IsLead(p))).ToList() : [];
 
         // Contacts: event leads and the venue from the event (staff handbook), then the guide's own
         var contacts = new List<GuideContact>();

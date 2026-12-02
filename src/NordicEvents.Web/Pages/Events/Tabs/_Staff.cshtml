@@ -33,7 +33,7 @@
     var views = new (string Key, string Title)[] { ("roster", "People"), ("days", "Attendance & dinner"), ("hotels", "Hotels"), ("nights", "Hotel nights"), ("flights", "Flights & trains"), ("travel", "Travel & fees") };
     var rows = e.Staff
         .Where(p => group == "all" || (group == "other" ? p.Group is not (PersonGroup.Staff or PersonGroup.Speaker or PersonGroup.SalesRep) : Fmt.Code(p.Group) == group))
-        .Where(p => q.Length == 0 || $"{p.Name} {p.EventRole} {p.Team} {p.BasedIn}".Contains(q, StringComparison.OrdinalIgnoreCase))
+        .Where(p => q.Length == 0 || $"{p.Name} {p.EventRole} {p.BasedIn}".Contains(q, StringComparison.OrdinalIgnoreCase))
         .Where(p => status.Length == 0 || Fmt.Code(p.Status) == status)
         .Where(p => only.Key is null || (!Off(p) && only.Test(p)))
         .OrderBy(p => Off(p)).ThenBy(p => p.Name).ToList();
@@ -208,7 +208,7 @@ else
                         @switch (view)
                         {
                             case "days":
-                                <th>Team</th><th>Status</th>
+                                <th>Status</th>
                                 foreach (var k in plan.Days) { <th class="center@(Model.Day == k ? " calc" : "")">@PlanCalculator.DayName(k)</th> }
                                 <th class="center">Dinner</th><th>Dietary</th>
                                 break;
@@ -225,7 +225,7 @@ else
                                 <th>Status</th>
                                 break;
                             default:
-                                <th>Team</th><th>Expected status</th><th>Attending</th><th>Accommodation</th><th>Travel & arrival</th>
+                                <th>Expected status</th><th>Attending</th><th>Accommodation</th><th>Travel & arrival</th>
                                 break;
                         }
                     </tr>
@@ -254,7 +254,7 @@ else
                             {
                                 case "days":
                                     var dayMap = NordicEvents.Web.Pages.Events.DetailModel.Map(p.Days);
-                                    <td class="small">@(p.Team ?? "-")</td><td><span class="badge @Fmt.Tone(p.Status)">@Fmt.Label(p.Status)</span></td>
+                                    <td><span class="badge @Fmt.Tone(p.Status)">@Fmt.Label(p.Status)</span></td>
                                     foreach (var k in plan.Days)
                                     {
                                         <td class="center"><partial name="~/Pages/Events/Tabs/_YesNo.cshtml" model='Model.Yn("staff", p, p.Id, "days", dayMap.GetValueOrDefault(k, "TBC"), k)' /></td>
@@ -294,7 +294,6 @@ else
                                     break;
                                 default:
                                     var attending = days.Count(k => NordicEvents.Web.Pages.Events.DetailModel.Map(p.Days).GetValueOrDefault(k) == "YES");
-                                    <td>@(p.Team ?? "—")</td>
                                     <td><partial name="~/Pages/Events/Tabs/_SetCell.cshtml" model='Model.Cell("staff", p, p.Id, "status", Fmt.Code(p.Status), $"Expected status for {p.Name}", Fmt.Label(p.Status), attendanceOptions)' /></td>
                                     <td>@(attending > 0 ? $"{attending} / {days.Count} days" : "—")</td>
                                     <td class="quick-stack">
