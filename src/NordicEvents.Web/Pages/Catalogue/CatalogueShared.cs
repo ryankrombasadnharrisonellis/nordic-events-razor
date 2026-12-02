@@ -30,9 +30,10 @@ public static class CatalogueShared
     }
 
     // Add to a printable list: adding one that's already there adds to its quantity. A list books no stock.
-    public static async Task<string> AddToListAsync(AppDb db, string listId, string itemId, int quantity)
+    public static async Task<string> AddToListAsync(AppDb db, CurrentUser user, string listId, string itemId, int quantity)
     {
         if (quantity is < 1 or > 100000) throw new UserError("Quantity must be a whole number of 1 or more");
+        await using var tx = await db.Database.BeginTransactionAsync();
         var list = await db.CatalogueLists.FirstOrDefaultAsync(l => l.Id == listId) ?? throw new UserError("That list no longer exists");
         var item = await db.CatalogueItems.AsNoTracking().FirstOrDefaultAsync(c => c.Id == itemId && c.Active) ?? throw new UserError("That item is no longer in the catalogue");
         var sort = await db.CatalogueListItems.CountAsync(x => x.ListId == list.Id);
@@ -43,7 +44,10 @@ public static class CatalogueShared
             ON CONFLICT ("listId", "catalogueItemId") DO UPDATE SET quantity = "CatalogueListItem".quantity + EXCLUDED.quantity
             """);
         list.UpdatedAt = DateTime.UtcNow;
+        var summary = $"Added {quantity}× {item.Name} to \"{list.Name}\"";
+        db.Activities.Add(new() { UserId = user.Id, EventId = list.EventId, Action = "added", Entity = "CatalogueListItem", EntityId = list.Id, Summary = summary });
         await db.SaveChangesAsync();
-        return $"Added {quantity}× {item.Name} to \"{list.Name}\"";
+        await tx.CommitAsync();
+        return summary;
     }
 }

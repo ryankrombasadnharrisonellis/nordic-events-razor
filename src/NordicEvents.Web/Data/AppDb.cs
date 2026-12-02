@@ -1,4 +1,5 @@
 using System.Text;
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql;
@@ -8,7 +9,7 @@ namespace NordicEvents.Web.Data;
 // The database is the shared schema made by the Node app (prisma/schema.prisma in nordic-events): EF Core
 // maps onto it and never changes it (no migrations here). Tables are named after the model ("Event", "Task"),
 // columns are camelCase, enums are Postgres enum types, times are "timestamp(3)" holding UTC.
-public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
+public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? request = null) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Brand> Brands => Set<Brand>();
@@ -153,7 +154,39 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         // @updatedAt is kept by the application in the shared schema
         foreach (var e in ChangeTracker.Entries().Where(e => e.State is EntityState.Modified or EntityState.Added))
             if (e.Metadata.FindProperty("UpdatedAt") is not null) e.Property("UpdatedAt").CurrentValue = DateTime.UtcNow;
+        AddActivityForUnloggedChanges();
         return base.SaveChangesAsync(ct);
+    }
+
+    // Existing workflow entries describe the operation as a whole. For ordinary saves without one,
+    // record the affected records and field names, without copying sensitive values into the log.
+    private void AddActivityForUnloggedChanges()
+    {
+        var user = request?.HttpContext?.User;
+        var actor = user?.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (user?.Identity?.IsAuthenticated != true || string.IsNullOrEmpty(actor)) return;
+        if (ChangeTracker.Entries<Activity>().Any(e => e.State == EntityState.Added)) return;
+        var changes = ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList();
+        foreach (var e in changes)
+        {
+            if (e.Entity is Activity or DeskScan) continue;
+            var fields = e.State == EntityState.Modified
+                ? e.Properties.Where(p => p.IsModified && p.Metadata.Name is not ("UpdatedAt" or "SortOrder")).Select(p => ActivityNames.Label(p.Metadata.Name)).ToList()
+                : [];
+            if (e.State == EntityState.Modified && fields.Count == 0) continue;
+            string? Value(string name) => e.Metadata.FindProperty(name) is null ? null : e.Property(name).CurrentValue as string;
+            var entity = e.Metadata.ClrType.Name;
+            var action = e.State switch { EntityState.Added => "created", EntityState.Deleted => "deleted", _ => "updated" };
+            var title = Value("Name") ?? Value("Title") ?? Value("Sku");
+            var suffix = string.IsNullOrWhiteSpace(title) ? "" : $" · {title}";
+            Activities.Add(new Activity
+            {
+                UserId = actor, EventId = e.State == EntityState.Deleted && e.Entity is Event ? null : Value("EventId"),
+                Action = action, Entity = entity, EntityId = Value("Id") ?? Value("TaskId"),
+                Summary = $"{ActivityNames.Label(action)} {ActivityNames.Label(entity).ToLowerInvariant()}{suffix}" +
+                    (fields.Count == 0 ? "" : $" · {string.Join(", ", fields)}")
+            });
+        }
     }
 
     private static string Camel(string s) => char.ToLowerInvariant(s[0]) + s[1..];

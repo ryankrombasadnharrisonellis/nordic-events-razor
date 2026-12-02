@@ -35,7 +35,7 @@ public class ListModel(AppDb db) : AppPage(db)
         if (!CanEdit) return StatusCode(StatusCodes.Status403Forbidden);
         try
         {
-            var line = await Db.CatalogueListItems.FirstOrDefaultAsync(x => x.Id == lineId && x.ListId == Id) ?? throw new UserError("That line is no longer on the list");
+            var line = await Db.CatalogueListItems.Include(x => x.CatalogueItem).FirstOrDefaultAsync(x => x.Id == lineId && x.ListId == Id) ?? throw new UserError("That line is no longer on the list");
             if (isChecked is { } c) line.Checked = c;
             if (quantity is not null)
             {
@@ -43,6 +43,9 @@ public class ListModel(AppDb db) : AppPage(db)
                 line.Quantity = n;
             }
             if (hasNote) line.Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim()[..Math.Min(note.Trim().Length, 500)];
+            Db.ChangeTracker.DetectChanges();
+            var changed = Db.Entry(line).Properties.Where(p => p.IsModified).Select(p => ActivityNames.Label(p.Metadata.Name)).ToList();
+            if (changed.Count > 0) await WriteActivityAsync("updated", $"Updated {line.CatalogueItem?.Name ?? "item"} · {string.Join(", ", changed)}");
             await Db.SaveChangesAsync();
         }
         catch (UserError ex) { return Problem(ex.Message); }
@@ -52,7 +55,12 @@ public class ListModel(AppDb db) : AppPage(db)
     public async Task<IActionResult> OnPostRemoveAsync(string lineId)
     {
         if (!CanEdit) return StatusCode(StatusCodes.Status403Forbidden);
-        if (await Db.CatalogueListItems.Where(x => x.Id == lineId && x.ListId == Id).ExecuteDeleteAsync() == 0) return Problem("That line is no longer on the list");
+        await using var tx = await Db.Database.BeginTransactionAsync();
+        var line = await Db.CatalogueListItems.AsNoTracking().Include(x => x.CatalogueItem).FirstOrDefaultAsync(x => x.Id == lineId && x.ListId == Id);
+        if (line is null || await Db.CatalogueListItems.Where(x => x.Id == lineId && x.ListId == Id).ExecuteDeleteAsync() == 0) return Problem("That line is no longer on the list");
+        await WriteActivityAsync("deleted", $"Removed {line.CatalogueItem?.Name ?? "item"}");
+        await Db.SaveChangesAsync();
+        await tx.CommitAsync();
         return Redirect($"/catalogue/lists/{Id}");
     }
 
@@ -60,9 +68,19 @@ public class ListModel(AppDb db) : AppPage(db)
     public async Task<IActionResult> OnPostUntickAsync()
     {
         if (!CanEdit) return StatusCode(StatusCodes.Status403Forbidden);
-        await Db.CatalogueListItems.Where(x => x.ListId == Id).ExecuteUpdateAsync(u => u.SetProperty(x => x.Checked, false));
+        await using var tx = await Db.Database.BeginTransactionAsync();
+        var n = await Db.CatalogueListItems.Where(x => x.ListId == Id && x.Checked).ExecuteUpdateAsync(u => u.SetProperty(x => x.Checked, false));
+        if (n > 0) { await WriteActivityAsync("updated", $"Unticked {n} checklist items"); await Db.SaveChangesAsync(); }
+        await tx.CommitAsync();
         Flash("Everything unticked.");
         return Redirect($"/catalogue/lists/{Id}");
+    }
+
+    private async Task WriteActivityAsync(string action, string message)
+    {
+        var list = await Db.CatalogueLists.AsNoTracking().FirstAsync(x => x.Id == Id);
+        Db.Activities.Add(new() { UserId = Me.Id, EventId = list.EventId, Action = action, Entity = "CatalogueListItem",
+            EntityId = Id, Summary = $"{message} · {list.Name}" });
     }
 
     private IActionResult Problem(string message)

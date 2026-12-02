@@ -94,7 +94,7 @@ public class ItemModel(AppDb db, MaterialsService materials) : AppPage(db)
     {
         if (!await LoadAsync()) return NotFound();
         if (ListBeingMade is null) return StatusCode(StatusCodes.Status403Forbidden);
-        try { return ReturnWithConfirmation(await CatalogueShared.AddToListAsync(Db, ListBeingMade.Id, Item.Id, quantity)); }
+        try { return ReturnWithConfirmation(await CatalogueShared.AddToListAsync(Db, Me, ListBeingMade.Id, Item.Id, quantity)); }
         catch (UserError ex) { TempData["Problem"] = ex.Message; return Redirect(Side == 1 ? QueryHelpers.AddQueryString(Here, "side", "1") : Here); }
     }
 }

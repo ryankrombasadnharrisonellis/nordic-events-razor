@@ -1,0 +1,65 @@
+@page "/admin/activity"
+@model NordicEvents.Web.Pages.Admin.ActivityModel
+@{
+    ViewData["Title"] = "Activity log";
+    ViewData["Subtitle"] = "Review who changed what, when it happened, and which event it affected.";
+}
+@section HeroExtra {
+    <nav class="activity-metrics" aria-label="Activity today in UTC">
+        <a class="activity-metric" href="/admin/activity?action=changes&from=@AppPage.TodayUtc.ToString("yyyy-MM-dd")"><span>Changes today</span><strong>@Model.ChangesToday</strong></a>
+        <a class="activity-metric access" href="/admin/activity?action=signed_in&from=@AppPage.TodayUtc.ToString("yyyy-MM-dd")"><span>Sign-ins today</span><strong>@Model.SignInsToday</strong></a>
+        <div class="activity-metric people"><span>Active accounts today</span><strong>@Model.ActivePeopleToday</strong></div>
+    </nav>
+}
+<section class="card activity-filters">
+    <h2>Find activity</h2>
+    <form method="get" class="activity-filter-grid" role="search">
+        <label class="field"><span>Search</span><input asp-for="Q" type="search" placeholder="Change, person or event" /></label>
+        <label class="field"><span>Person</span>
+            <select asp-for="Person"><option value="">Everyone</option>@foreach (var person in Model.People) { <option value="@person.Id">@person.Name</option> }</select>
+        </label>
+        <label class="field"><span>Action</span>
+            <select asp-for="Action">
+                <option value="">All actions</option><option value="changes">All changes</option><option value="account">All account access</option>
+                @foreach (var action in Model.Actions) { <option value="@action">@ActivityNames.Label(action)</option> }
+            </select>
+        </label>
+        <label class="field"><span>Record type</span>
+            <select asp-for="Area"><option value="">All record types</option>@foreach (var area in Model.Areas.OrderBy(ActivityNames.Label)) { <option value="@area">@ActivityNames.Label(area)</option> }</select>
+        </label>
+        <label class="field"><span>From</span><input asp-for="From" type="date" /></label>
+        <label class="field"><span>Through</span><input asp-for="Until" type="date" /></label>
+        <div class="row gap wrap"><button type="submit" class="btn">Apply filters</button><a class="btn-ghost" href="/admin/activity">Clear</a></div>
+    </form>
+</section>
+<section class="card">
+    <div class="card-head"><div><h2>Activity history</h2><p class="muted small">Newest first · Times shown in UTC</p></div><span class="badge blue">@Model.Total entries</span></div>
+    <div class="table-wrap">
+        <table class="activity-table">
+            <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">What changed</th><th scope="col">Event</th></tr></thead>
+            <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        <td><time datetime="@row.CreatedAt.ToString("O")">@Fmt.Date(row.CreatedAt, "d MMM yyyy")<small>@Fmt.Date(row.CreatedAt, "HH:mm:ss")</small></time></td>
+                        <td><strong>@(row.User?.Name ?? "System or unknown")</strong></td>
+                        <td><span class="badge @ActivityModel.Tone(row.Action)">@ActivityNames.Label(row.Action)</span></td>
+                        <td><small>@ActivityNames.Label(row.Entity)</small>@row.Summary</td>
+                        <td>@if (row.Event is { } e) { <a href="/events/@e.Id">@e.Name</a> } else { <span class="muted">—</span> }</td>
+                    </tr>
+                }
+                @if (Model.Rows.Count == 0) { <tr><td colspan="5" class="muted center">No activity matches these filters.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+    @if (Model.PageCount > 1)
+    {
+        <nav class="row between gap wrap activity-pagination" aria-label="Activity pages">
+            <span class="muted small">@Model.First–@Model.Last of @Model.Total</span>
+            <div class="row gap">
+                @if (Model.P > 1) { <a class="btn-ghost small" href="@Model.Link(Model.P - 1)">Previous</a> }
+                @if (Model.P < Model.PageCount) { <a class="btn-ghost small" href="@Model.Link(Model.P + 1)">Next</a> }
+            </div>
+        </nav>
+    }
+</section>

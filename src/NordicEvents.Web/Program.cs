@@ -12,6 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL") ?? builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Set DATABASE_URL (see .env.example)");
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddDbContext<AppDb>(o => o.UseNpgsql(DotEnv.ToNpgsql(databaseUrl), AppDb.MapEnums));
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>

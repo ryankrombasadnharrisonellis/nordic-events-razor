@@ -22,6 +22,14 @@ public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
     [BindProperty(SupportsGet = true)] public string? Plan { get; set; }
     [BindProperty(SupportsGet = true)] public string? List { get; set; }
 
+    [BindProperty(SupportsGet = true)] public string? Section { get; set; }
+    [BindProperty(SupportsGet = true)] public string? Group { get; set; }
+    [BindProperty(SupportsGet = true)] public string? Sort { get; set; }
+    public sealed record SectionTile(string Name, int Count, CatalogueItem Preview);
+    public List<SectionTile> Sections { get; private set; } = [];
+    public static readonly (string Key, string Label)[] GroupOptions =
+        [("section", "Section"), ("brand", "Brand"), ("language", "Language"), ("format", "Format"), ("location", "Storage location"), ("none", "No grouping")];
+
     public sealed record Card(CatalogueItem Item, int Out, int Booked, int OnEvent, int ReservedForEvent, MaterialBookings.Availability? Availability, int OnList);
     public CatalogueRules.Tab Current => CatalogueRules.TabOf(Tab);
     public Dictionary<string, int> TabCounts { get; private set; } = [];
@@ -50,11 +58,14 @@ public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
             .OrderBy(c => c.Category).ThenBy(c => c.Name).ToListAsync();
         TabCounts = CatalogueRules.Tabs.ToDictionary(t => t.Key, t => all.Count(t.Has));
         InTab = all.Where(Current.Has).ToList();
+        Sections = InTab.GroupBy(SectionName).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new SectionTile(g.Key, g.Count(), g.FirstOrDefault(i => ProfilePhoto.WebLink(i.ImageUrl) is not null) ?? g.First())).ToList();
         var committed = await MaterialBookings.CommitmentsAsync(Db);
         var words = (Q ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var onList = ListBeingMade?.Items.ToDictionary(x => x.CatalogueItemId, x => x.Quantity) ?? [];
         var cards = InTab.Where(i =>
                 words.All(w => $"{i.Name} {i.Sku} {i.Section} {i.Format} {i.BrandLabel} {i.Language} {i.MadeForEvent?.Name}".Contains(w, StringComparison.OrdinalIgnoreCase))
+                && (Section is null || SectionName(i) == Section)
                 && (string.IsNullOrEmpty(Brand) || i.BrandLabel == Brand) && (string.IsNullOrEmpty(Language) || i.Language == Language)
                 && (string.IsNullOrEmpty(Where) || i.StoredAt == Where) && (string.IsNullOrEmpty(Currency) || i.Currency == Currency))
             .Select(i =>
@@ -67,10 +78,24 @@ public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
                     e is null ? null : MaterialBookings.AvailabilityOf(i, e, committed), onList.GetValueOrDefault(i.Id));
             }).ToList();
         Shown = cards.Count;
-        // Past-event items by event (newest first), everything else by section
-        Groups = Current.Key == "past"
-            ? cards.GroupBy(c => c.Item.MadeForEvent?.Name ?? "Not linked to an event").OrderByDescending(g => g.First().Item.MadeForEvent?.StartDate ?? DateTime.MinValue).Select(g => (g.Key, g.ToList())).ToList()
-            : cards.GroupBy(c => c.Item.Section ?? Fmt.Label(c.Item.Category)).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase).Select(g => (g.Key, g.ToList())).ToList();
+        cards = Sort switch
+        {
+            "name" => cards.OrderBy(c => c.Item.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+            "newest" => cards.OrderByDescending(c => c.Item.Version).ThenBy(c => c.Item.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+            _ => cards
+        };
+        var grouped = cards.GroupBy(c => Group switch
+        {
+            "brand" => c.Item.BrandLabel ?? "Brand not recorded",
+            "language" => c.Item.Language ?? "Language not recorded",
+            "format" => c.Item.Format ?? "Format not recorded",
+            "location" => c.Item.StoredAt ?? "Storage not recorded",
+            "none" => Current.Title,
+            _ => SectionName(c.Item)
+        });
+        Groups = ((Group is null or "section") && Current.Key == "past"
+            ? grouped.OrderByDescending(g => g.Max(c => c.Item.MadeForEvent?.StartDate ?? DateTime.MinValue))
+            : grouped.OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)).Select(g => (g.Key, g.ToList())).ToList();
         if (PlanEvent is not null) PlanItemsOnList = all.Count(i => PlanEvent.Kit.Any(k => k.CatalogueItemId == i.Id && k.Status != KitStatus.NotNeeded));
         if (CanEdit && PlanEvent is null && ListBeingMade is null)
         {
@@ -80,15 +105,23 @@ public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
         return Page();
     }
 
+    private string SectionName(CatalogueItem item) => Current.Key == "past"
+        ? item.MadeForEvent?.Name ?? item.Section ?? "Not linked to an event"
+        : item.Section ?? Fmt.Label(item.Category);
+
     public IEnumerable<string> Options(Func<CatalogueItem, string?> pick) => InTab.Select(pick).OfType<string>().Where(s => s.Length > 0).Distinct().Order(StringComparer.OrdinalIgnoreCase);
 
     // Keep the current tab, search, filters and mode in every link and form
-    public string Link(string? tab = null, string? plan = "", string? list = "")
+    public string Link(string? tab = null, string? plan = "", string? list = "", string? section = "", bool clearFilters = false)
     {
         var q = new List<string>();
         void Add(string k, string? v) { if (!string.IsNullOrEmpty(v)) q.Add($"{k}={Uri.EscapeDataString(v)}"); }
         Add("tab", tab ?? Current.Key);
-        if (tab is null) { Add("q", Q); Add("brand", Brand); Add("language", Language); Add("where", Where); Add("currency", Currency); }
+        if (tab is null && !clearFilters)
+        {
+            Add("q", Q); Add("brand", Brand); Add("language", Language); Add("where", Where); Add("currency", Currency);
+            Add("section", section == "" ? Section : section); Add("group", Group); Add("sort", Sort);
+        }
         Add("plan", plan == "" ? Plan : plan);
         Add("list", list == "" ? List : list);
         return "/catalogue" + (q.Count > 0 ? "?" + string.Join("&", q) : "");
@@ -111,7 +144,7 @@ public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
     public async Task<IActionResult> OnPostAddToListAsync(string itemId, int quantity)
     {
         if (!CanEdit || string.IsNullOrEmpty(List)) return StatusCode(StatusCodes.Status403Forbidden);
-        try { TempData["CatalogueAdded"] = await CatalogueShared.AddToListAsync(Db, List, itemId, quantity) + "."; }
+        try { TempData["CatalogueAdded"] = await CatalogueShared.AddToListAsync(Db, Me, List, itemId, quantity) + "."; }
         catch (UserError ex) { TempData["CatalogueProblem"] = ex.Message; }
         return BackToItem(itemId);
     }

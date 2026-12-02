@@ -26,7 +26,18 @@ public class LoginModel(AppDb db) : PageModel
         if (name.Length == 0 || Password.Length == 0) { Error = "Enter your username and password"; return Page(); }
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Active && (u.Username.ToLower() == name || u.Email.ToLower() == name));
         // Same answer for an unknown user and a wrong password
-        if (user is null || !BCrypt.Net.BCrypt.Verify(Password, user.PasswordHash)) { Error = "Wrong username or password"; return Page(); }
+        if (user is null || !BCrypt.Net.BCrypt.Verify(Password, user.PasswordHash))
+        {
+            if (user is not null)
+            {
+                db.Activities.Add(new() { UserId = user.Id, Action = "sign_in_failed", Entity = "Account", Summary = "An incorrect password was entered for this account." });
+                await db.SaveChangesAsync();
+            }
+            Error = "Wrong username or password";
+            return Page();
+        }
+        db.Activities.Add(new() { UserId = user.Id, Action = "signed_in", Entity = "Account", Summary = "Signed in to Nordic Events." });
+        await db.SaveChangesAsync();
 
         var claims = new List<Claim>
         {

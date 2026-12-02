@@ -29,7 +29,7 @@
     }
 }
 @section HeroExtra {
-    <nav class="cat-switch" aria-label="Kind of material">
+    <nav class="cat-switch catalogue-category-nav" aria-label="Kind of material">
         @foreach (var t in CatalogueRules.Tabs)
         {
             <a class="cat@(t.Key == tab.Key ? " on" : "")" href="@Model.Link(t.Key)" aria-current="@(t.Key == tab.Key ? "page" : null)">
@@ -62,6 +62,7 @@ else
 <div class="catalogue-tools">
     <form method="get" class="catalogue-search" role="search">
         <input type="hidden" name="tab" value="@tab.Key" />
+        @if (Model.Section is not null) { <input type="hidden" name="section" value="@Model.Section" /> }
         @if (plan is not null) { <input type="hidden" name="plan" value="@plan.Id" /> }
         @if (list is not null) { <input type="hidden" name="list" value="@list.Id" /> }
         <input class="catalogue-query" type="search" name="q" value="@Model.Q" placeholder="Search @tab.Title.ToLowerInvariant()…" aria-label="Search @tab.Title.ToLowerInvariant()" />
@@ -81,6 +82,17 @@ else
                 @foreach (var v in f.Values) { <option selected="@(v == f.Current)">@v</option> }
             </select>
         }
+        <select name="group" aria-label="Group by" data-autosubmit>
+            @foreach (var (key, label) in NordicEvents.Web.Pages.Catalogue.IndexModel.GroupOptions)
+            {
+                <option value="@key" selected="@((Model.Group ?? "section") == key)">Group by @label.ToLowerInvariant()</option>
+            }
+        </select>
+        <select name="sort" aria-label="Sort materials" data-autosubmit>
+            <option value="">Default order</option>
+            <option value="name" selected="@(Model.Sort == "name")">Name A–Z</option>
+            <option value="newest" selected="@(Model.Sort == "newest")">Newest artwork</option>
+        </select>
         <button type="submit" class="btn-ghost">Search</button>
         <span class="muted small">@Model.Shown shown</span>
     </form>
@@ -111,19 +123,37 @@ else
     }
 </div>
 
+@if (Model.Sections.Count > 1)
+{
+    <section class="catalogue-collections" aria-labelledby="collections-title">
+        <div class="card-head"><h2 id="collections-title">Browse @tab.Title.ToLowerInvariant() by section</h2>
+            <a class="btn-ghost small" href="@Model.Link(section: null)" aria-current="@(Model.Section is null ? "page" : null)">All sections</a>
+        </div>
+        <div class="catalogue-section-strip">
+            @foreach (var tile in Model.Sections.OrderByDescending(t => t.Name == Model.Section))
+            {
+                <a class="catalogue-section-tile" href="@Model.Link(section: tile.Name)" aria-current="@(Model.Section == tile.Name ? "page" : null)">
+                    <partial name="_Thumb" model='(tile.Preview, "sm")' />
+                    <span><strong>@tile.Name</strong><small>@tile.Count @(tile.Count == 1 ? "item" : "items")</small></span>
+                </a>
+            }
+        </div>
+    </section>
+}
+
 @if (pickedId is not null && !Model.Groups.Any(g => g.Cards.Any(c => c.Item.Id == pickedId)))
 {
     <partial name="_PickMessage" model="(pickedMessage, pickedProblem)" />
 }
 @if (Model.Groups.Count == 0)
 {
-    <p class="muted">Nothing matches. Try another word or <a href="@Model.Link(tab.Key)">clear the filters</a>.</p>
+    <p class="muted">Nothing matches. Try another word or <a href="@Model.Link(clearFilters: true)">clear the filters</a>.</p>
 }
 @foreach (var (group, cards) in Model.Groups)
 {
     <section class="cat-group">
-        <h4>@group <span class="muted">· @cards.Count</span></h4>
-        <div class="cat-grid">
+        <header class="catalogue-group-heading"><h2>@group</h2><span>@cards.Count @(cards.Count == 1 ? "item" : "items")</span></header>
+        <div class="cat-grid catalogue-gallery @(tab.Key is "digital" or "large" ? "wide-art" : tab.Key == "banners" ? "tall-art" : "")">
             @foreach (var c in cards)
             {
                 var i = c.Item;
@@ -134,7 +164,7 @@ else
                 var shortage = plan is not null && c.Availability is not null && wanted > c.Availability.Free;
                 var warn = plan is null ? null : c.Availability?.Owned == 0 ? "No confirmed stock" : CatalogueRules.ClashText(c.Availability, wanted);
                 <article class="cat-card@(c.OnEvent > 0 || (list is not null && c.OnList > 0) ? " on-list" : "")" id="item-@i.Id">
-                    <a class="cat-card-img" href="@open" aria-label="Open @i.Name"><partial name="_Thumb" model='(i, "lg")' /></a>
+                    <a class="cat-card-img" href="@open" aria-label="Open @i.Name"><partial name="_Thumb" model='(i, "lg")' />@if (i.Image2Url is not null) { <span class="catalogue-sides">2 views</span> }</a>
                     <div class="cat-card-body">
                         <a class="link-like strong" href="@open">@i.Name</a>
                         <div class="muted small">@string.Join(" · ", new[] { i.Sku, i.Format, i.Language, CatalogueRules.ShowsCurrency(i) ? i.Currency : null }.Where(x => !string.IsNullOrEmpty(x)))</div>

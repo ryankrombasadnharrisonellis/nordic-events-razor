@@ -85,8 +85,13 @@ public class IndexModel(AppDb db) : AppPage(db)
     {
         if (!Manage || !Access.CanEdit(Me.Role)) return StatusCode(StatusCodes.Status403Forbidden);
         if (await Db.ChecklistTemplates.CountAsync() <= 1) return Back(id, "Keep at least one checklist - new events need one");
+        await using var tx = await Db.Database.BeginTransactionAsync();
+        var name = await Db.ChecklistTemplates.Where(x => x.Id == id).Select(x => x.Name).FirstOrDefaultAsync();
+        if (name is null) return Back(null, "That checklist no longer exists");
         await Db.ChecklistTemplateItems.Where(i => i.TemplateId == id).ExecuteDeleteAsync();
         var n = await Db.ChecklistTemplates.Where(x => x.Id == id).ExecuteDeleteAsync();
+        if (n > 0) { LogRemoval("ChecklistTemplate", id, name); await Db.SaveChangesAsync(); }
+        await tx.CommitAsync();
         return Back(null, n == 0 ? "That checklist no longer exists" : null, "Checklist removed. Events already created keep their tasks.");
     }
 
@@ -115,10 +120,18 @@ public class IndexModel(AppDb db) : AppPage(db)
         return Back(templateId, ok: stepId is null ? "Step added." : "Step saved.");
     }
 
+    private void LogRemoval(string entity, string id, string name) =>
+        Db.Activities.Add(new() { UserId = Me.Id, Action = "deleted", Entity = entity, EntityId = id, Summary = $"Removed {name}" });
+
     public async Task<IActionResult> OnPostDeleteStepAsync(string templateId, string stepId)
     {
         if (!Manage || !Access.CanEdit(Me.Role)) return StatusCode(StatusCodes.Status403Forbidden);
-        var n = await Db.ChecklistTemplateItems.Where(i => i.Id == stepId && i.TemplateId == templateId).ExecuteDeleteAsync();
+        await using var tx = await Db.Database.BeginTransactionAsync();
+        var step = Db.ChecklistTemplateItems.Where(i => i.Id == stepId && i.TemplateId == templateId);
+        var title = await step.Select(i => i.Title).FirstOrDefaultAsync();
+        var n = await step.ExecuteDeleteAsync();
+        if (n > 0) { LogRemoval("ChecklistTemplateItem", stepId, title ?? "Step"); await Db.SaveChangesAsync(); }
+        await tx.CommitAsync();
         return Back(templateId, n == 0 ? "That step no longer exists" : null, "Step removed. Events already created keep their tasks.");
     }
 }

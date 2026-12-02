@@ -87,6 +87,13 @@
                             }
                         </section>
                     }
+                    @if (me?.Role == Role.Admin)
+                    {
+                        <section>
+                            <h2>Administration</h2>
+                            <a href="/admin/activity" class="shell-link@(Active("/admin/activity") ? " active" : "")" aria-current="@(Active("/admin/activity") ? "page" : null)">Activity log</a>
+                        </section>
+                    }
                 </nav>
             </aside>
             <main id="main-content" class="main" tabindex="-1">
