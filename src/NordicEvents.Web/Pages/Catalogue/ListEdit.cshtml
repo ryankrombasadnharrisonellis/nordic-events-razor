@@ -5,7 +5,7 @@
     var l = Model.L;
     ViewData["Title"] = l is null ? "New list" : "List details";
     ViewData["Subtitle"] = l is null ? "Then add items from the catalogue, print it and tick everything off" : l.Name;
-    var back = l is null ? "/catalogue/lists" : $"/catalogue/lists/{l.Id}";
+    var back = l is null ? (Model.FromCatalogue ? "/catalogue" : "/catalogue/lists") : $"/catalogue/lists/{l.Id}";
 }
 @section HeroActions {
     <a class="btn-ghost" href="@back">← Back</a>

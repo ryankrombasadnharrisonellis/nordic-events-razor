@@ -21,6 +21,10 @@ public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
     [BindProperty(SupportsGet = true)] public string? Currency { get; set; }
     [BindProperty(SupportsGet = true)] public string? Plan { get; set; }
     [BindProperty(SupportsGet = true)] public string? List { get; set; }
+    // The "Plan for an event" panel: step 1 picks the event (?for=, "none" = not for one event), step 2 what to do
+    // (?use= materials | new | a checklist's id). Both arrive together and send the person to the right mode.
+    [BindProperty(SupportsGet = true)] public string? For { get; set; }
+    [BindProperty(SupportsGet = true)] public string? Use { get; set; }
 
     [BindProperty(SupportsGet = true)] public string? Section { get; set; }
     [BindProperty(SupportsGet = true)] public string? Group { get; set; }
@@ -42,16 +46,19 @@ public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
     public int PlanItemsOnList { get; private set; }
     public List<Event> Upcoming { get; private set; } = [];
     public List<(CatalogueList List, int Items)> Lists { get; private set; } = [];
+    // Planning mode: this event's packing checklists, so the next step is one click away
+    public List<CatalogueList> EventLists { get; private set; } = [];
 
     public async Task<IActionResult> OnGetAsync()
     {
         if (List == "new") return Redirect("/catalogue/lists/new");
+        if (!string.IsNullOrEmpty(Use)) return StartPicking();
         PlanEvent = await CatalogueShared.PlanEventAsync(Db, Me, Plan);
         if (Plan is not null && PlanEvent is null) return CanEdit ? NotFound() : StatusCode(StatusCodes.Status403Forbidden);
         if (List is not null)
         {
             if (!CanEdit) return StatusCode(StatusCodes.Status403Forbidden);
-            ListBeingMade = await Db.CatalogueLists.AsNoTracking().Include(l => l.Items).FirstOrDefaultAsync(l => l.Id == List);
+            ListBeingMade = await Db.CatalogueLists.AsNoTracking().Include(l => l.Items).Include(l => l.Event).FirstOrDefaultAsync(l => l.Id == List);
             if (ListBeingMade is null) return NotFound();
         }
         var all = await Db.CatalogueItems.AsNoTracking().Include(c => c.MadeForEvent).Where(c => c.Active)
@@ -102,7 +109,22 @@ public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
             Upcoming = await CatalogueShared.UpcomingAsync(Db);
             Lists = (await Db.CatalogueLists.AsNoTracking().OrderByDescending(l => l.UpdatedAt).Select(l => new { l, n = l.Items.Count }).ToListAsync()).Select(x => (x.l, x.n)).ToList();
         }
+        if (PlanEvent is not null)
+            EventLists = await Db.CatalogueLists.AsNoTracking().Where(l => l.EventId == PlanEvent.Id).OrderByDescending(l => l.UpdatedAt).ToListAsync();
         return Page();
+    }
+
+    private IActionResult StartPicking()
+    {
+        var eventId = For is null or "" or "none" ? null : For;
+        var tab = $"/catalogue?tab={Uri.EscapeDataString(Current.Key)}";
+        return Use switch
+        {
+            "materials" when eventId is not null => Redirect($"{tab}&plan={Uri.EscapeDataString(eventId)}"),
+            "materials" => Redirect(tab), // no event chosen: back to the panel
+            "new" => Redirect("/catalogue/lists/new" + (eventId is null ? "" : $"?eventId={Uri.EscapeDataString(eventId)}")),
+            _ => Redirect($"{tab}&list={Uri.EscapeDataString(Use!)}")
+        };
     }
 
     private string SectionName(CatalogueItem item) => Current.Key == "past"

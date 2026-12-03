@@ -12,6 +12,9 @@ namespace NordicEvents.Web.Pages.Catalogue;
 public class ListEditModel(AppDb db) : AppPage(db)
 {
     [BindProperty(SupportsGet = true)] public string? Id { get; set; }
+    // From the catalogue's "Plan for an event" panel: the new list starts as that event's, and Back returns there
+    [BindProperty(SupportsGet = true)] public string? EventId { get; set; }
+    public bool FromCatalogue => L is null && !string.IsNullOrEmpty(EventId);
     public CatalogueList? L { get; private set; }
     public string FormId { get; private set; } = Ids.New();
     public Dictionary<string, string[]> Values { get; private set; } = [];
@@ -45,6 +48,11 @@ public class ListEditModel(AppDb db) : AppPage(db)
     {
         if (await LoadAsync() is { } stop) return stop;
         Values = SimpleForm.Values(Fields, L);
+        if (L is null && events.FirstOrDefault(e => e.Id == EventId) is { } forEvent)
+        {
+            Values["eventId"] = [forEvent.Id];
+            Values["name"] = [$"{forEvent.Name} - packing"];
+        }
         return Page();
     }
 
