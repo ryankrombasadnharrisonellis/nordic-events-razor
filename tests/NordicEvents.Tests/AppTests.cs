@@ -32,7 +32,8 @@ public class AppTests : IClassFixture<WebApplicationFactory<Program>>
     {
         var r = await Client().GetAsync(path);
         Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
-        Assert.StartsWith("/login", r.Headers.Location!.PathAndQuery, StringComparison.OrdinalIgnoreCase);
+        // Plain /login: signing in always lands on the Dashboard, so no "return to" page is carried
+        Assert.Equal("/login", r.Headers.Location!.OriginalString);
     }
 
     [Fact] public async Task LoginPageIsOpenAndBranded()

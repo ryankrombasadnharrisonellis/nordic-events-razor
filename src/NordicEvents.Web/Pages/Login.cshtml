@@ -33,7 +33,6 @@
                 <h2><span class="thin">Sign in to </span>Nordic Events</h2>
                 <label>Username or email<input asp-for="Username" autofocus autocomplete="username" /></label>
                 <label>Password<input asp-for="Password" type="password" autocomplete="current-password" /></label>
-                <input type="hidden" asp-for="ReturnUrl" />
                 @if (Model.Error is not null)
                 {
                     <div class="error-box" role="alert">@Model.Error</div>

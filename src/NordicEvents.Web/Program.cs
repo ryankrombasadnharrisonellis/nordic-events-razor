@@ -32,6 +32,14 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     o.LogoutPath = "/logout";
     o.AccessDeniedPath = "/login";
     o.Events.OnValidatePrincipal = NordicEvents.Web.Security.SessionCheck.ValidateAsync;
+    // Signing in always lands on the Dashboard, so the login link carries no "return to" page
+    o.Events.OnRedirectToLogin = ctx =>
+    {
+        var url = ctx.Request.PathBase + "/login";
+        if (ctx.Request.Headers.XRequestedWith == "XMLHttpRequest") { ctx.Response.Headers.Location = url; ctx.Response.StatusCode = 401; }
+        else ctx.Response.Redirect(url);
+        return Task.CompletedTask;
+    };
 });
 // Login is required on every page unless the page says [AllowAnonymous]
 builder.Services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());

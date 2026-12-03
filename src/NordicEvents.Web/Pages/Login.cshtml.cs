@@ -18,10 +18,10 @@ public class LoginModel(AppDb db, Microsoft.AspNetCore.Antiforgery.IAntiforgery 
 {
     [BindProperty] public string Username { get; set; } = "";
     [BindProperty] public string Password { get; set; } = "";
-    [BindProperty(SupportsGet = true)] public string? ReturnUrl { get; set; }
     public string? Error { get; set; }
 
-    public IActionResult OnGet() => User.Identity?.IsAuthenticated == true ? LocalRedirect(SafeReturn()) : Page();
+    // Signing in always starts on the Dashboard (Ryan, 3 Dec), whichever page sent them here
+    public IActionResult OnGet() => User.Identity?.IsAuthenticated == true ? LocalRedirect("/") : Page();
 
     public async Task<IActionResult> OnPostAsync()
     {
@@ -44,8 +44,6 @@ public class LoginModel(AppDb db, Microsoft.AspNetCore.Antiforgery.IAntiforgery 
         await db.SaveChangesAsync();
 
         await NordicEvents.Web.Security.ExampleAccounts.SignInAsync(HttpContext, user);
-        return LocalRedirect(SafeReturn());
+        return LocalRedirect("/");
     }
-
-    private string SafeReturn() => !string.IsNullOrEmpty(ReturnUrl) && Url.IsLocalUrl(ReturnUrl) ? ReturnUrl : "/";
 }
