@@ -43,11 +43,11 @@ public class ProfileModel(AppDb db, AccessWriter writer) : AppPage(db)
     public bool Editing { get; private set; }
     public IReadOnlyList<(Event Event, AttendanceStatus Status, string? Role)> Events { get; private set; } = [];
 
-    // Access panel: admins change the login type and log in as the person; admins and event managers set what the
-    // person can do on each event (the same EventAccess rows as each event's Team access page).
+    // Access panel (admins only, Ryan 3 Dec): the login type, logging in as the person, and what the person can do on
+    // each event (the same EventAccess rows as each event's Team access page).
     public bool CanChangeRole => Person is not null && Me.Role == Role.Admin && Person.Id != Me.Id;
     public bool CanLogInAs => Person is not null && Person.Id != Me.Id && ExampleAccounts.MayLogInAs(User);
-    public bool CanSetAccess => Person is not null && Access.CanManageEvents(Me.Role) && Access.CanEdit(Me.Role);
+    public bool CanSetAccess => Person is not null && Me.Role == Role.Admin;
     public bool NeedsEventAccess => Person is not null && AccessPresets.NeedsAccess.Contains(Person.Role);
     public sealed record AccessRow(Event Event, bool OnTeam, bool Owner, EventAccess? Grant)
     {
