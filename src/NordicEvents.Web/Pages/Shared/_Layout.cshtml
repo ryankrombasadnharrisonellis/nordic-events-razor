@@ -20,7 +20,7 @@
     {
         ("Planning", [("/", "Dashboard", true), ("/events", "Events", true), ("/tasks", "Tasks", true), ("/staff", "Staff", true), ("/speakers", "Speakers", true)]),
         ("Materials", [("/catalogue", "Catalogue & warehouse", true), ("/boxes", "Box tracker", true), ("/shipping", "Shipping", false), ("/design", "Design requests", true)]),
-        ("Business", [("/pricing", "Pricing & checklists", true), ("/suppliers", "Suppliers & venues", true), .. (me?.Role == Role.Admin ? new[] { ("/reports", "Reports & ROI", true) } : [])]),
+        ("Business", [("/pricing", "Products & pricing", true), ("/suppliers", "Suppliers & venues", true), .. (me?.Role == Role.Admin ? new[] { ("/reports", "Reports & ROI", true) } : [])]),
     };
     var packing = Context.Request.Path.StartsWithSegments("/catalogue/lists");
     bool Active(string href) => href switch

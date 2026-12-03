@@ -5,17 +5,20 @@ using NordicEvents.Web.Data;
 
 namespace NordicEvents.Web.Services.Offers;
 
-// The two offer sheet designs the team prints for events (from the design team's sheets, Nov 2026):
+// The offer sheet designs the team prints for events:
+// - PRODUCTS: an A4 list of products picked from the Products list (standard VMS price before VAT, less the sheet's discount)
 // - PACKAGES: "Special Delegate Test Offers" A3 poster + A4 "Pricing & order form" (buy 5 / buy 10 of a test package)
 // - GENETIC:  "Genetic Test Special Offers" A4 flyer + A4 order sheet (single tests, all-3 bundle, value add-ons)
 // Each event makes its own copy from a template and edits it. Demo prices are made up (project rule: no real prices).
 public static class OfferKinds
 {
+    public const string Products = "PRODUCTS";
     public const string Packages = "PACKAGES";
     public const string Genetic = "GENETIC";
     public const string Supplements = "SUPPLEMENTS";
     public static readonly (string Kind, string Name, string What)[] All =
     [
+        (Products, "Product offers", "A4 list of products you pick from the Products list: standard price and event price after your discount, before VAT"),
         (Packages, "Test package offers", "A3 poster + A4 order form: packs of 5 or 10 of the same test package at a discount"),
         (Genetic, "Genetic test special offers", "A4 flyer + A4 order sheet: single genetic tests, an all-3 bundle and value add-ons"),
         (Supplements, "Supplement special offers", "A4 list of every supplement for sale at the event: RRP and event price, filled in from the event's stock"),
@@ -63,6 +66,10 @@ public sealed class OfferSheetContent
     public string? Footnote { get; set; }           // {vat} {pct} {country} {event} fill themselves in
     public List<string> LeadManufacturers { get; set; } = []; // listed first, in this order; the rest A-Z
 
+    // PRODUCTS: picked from the Products list. Event price = the product's standard price less Discount %, unless a price is typed
+    public int Discount { get; set; } = 15;
+    public List<OfferItem> Items { get; set; } = [];
+
     // Both: PACKAGES uses Name, Note, Price (per test); GENETIC uses Name, Single, AddOn, Regular, Mark
     public List<OfferAddOn> AddOns { get; set; } = [];
 
@@ -85,6 +92,10 @@ public sealed class OfferSheetContent
     }
 
     // The all-tests bundle saves this much against the event prices added up
+    // A picked product's event price: the typed price, else the standard price less the discount, to the cent
+    public decimal EventPrice(decimal standard, OfferItem item) =>
+        item.Price ?? Math.Round(standard * (100 - Discount) / 100m, 2, MidpointRounding.AwayFromZero);
+
     public decimal? BundleSaving => BundlePrice is { } b && Tests.Count > 0 && Tests.All(t => t.EventPrice is not null) ? Tests.Sum(t => t.EventPrice!.Value) - b : null;
     public decimal? RegularTotal => Tests.Count > 0 && Tests.All(t => t.RegularPrice is not null) ? Tests.Sum(t => t.RegularPrice!.Value) : null;
 
@@ -102,6 +113,9 @@ public sealed class OfferSheetContent
             PayText = T(PayText, 300), PaymentNote = T(PaymentNote, 200), Validity = T(Validity, 120),
             HowItWorks = Lines(HowItWorks), FormFields = Lines(FormFields), Footnotes = Lines(Footnotes),
             OrderTitle = T(OrderTitle, 120), OrderTitleBold = T(OrderTitleBold, 120), Footnote = T(Footnote, 400), LeadManufacturers = Lines(LeadManufacturers, 30),
+            Discount = Math.Clamp(Discount, 0, 90),
+            Items = Items.Where(i => T(i.ProductId, 64) is not null).DistinctBy(i => i.ProductId!.Trim()).Take(500)
+                .Select(i => new OfferItem { ProductId = i.ProductId!.Trim(), Price = M(i.Price) }).ToList(),
             Qty1 = Math.Clamp(Qty1, 1, 1000), Pct1 = Math.Clamp(Pct1, 0, 90), Qty2 = Math.Clamp(Qty2, 1, 1000), Pct2 = Math.Clamp(Pct2, 0, 90),
             Packages = Packages.Where(p => T(p.Name) is not null).Take(30).Select(p => new OfferPackage
             {
@@ -145,6 +159,7 @@ public sealed class OfferPackage
     public decimal? Price2 { get; set; }
     public bool Starred { get; set; }
 }
+public sealed class OfferItem { public string? ProductId { get; set; } public decimal? Price { get; set; } }
 public sealed class OfferTest { public string? Name { get; set; } public string? Tag { get; set; } public string? Mark { get; set; } public decimal? EventPrice { get; set; } public decimal? RegularPrice { get; set; } }
 public sealed class OfferAddOn
 {
@@ -162,8 +177,24 @@ public static class OfferTemplates
     public static OfferSheetContent Create(string kind, Event e)
     {
         var currency = OfferSheetContent.Currencies.Contains(e.Currency) ? e.Currency : "EUR";
-        return kind switch { OfferKinds.Genetic => Genetic(currency), OfferKinds.Supplements => Supplements(currency), _ => Packages(currency) };
+        return kind switch
+        {
+            OfferKinds.Products => Products(currency, e), OfferKinds.Genetic => Genetic(currency),
+            OfferKinds.Supplements => Supplements(currency), _ => Packages(currency),
+        };
     }
+
+    // Starts with no products: they are ticked on the editor's Products step. The discount starts at the event's stock discount.
+    private static OfferSheetContent Products(string currency, Event e) => new()
+    {
+        Currency = currency,
+        HeadingLight = "Event", Heading = "Special Offers!",
+        OrderTitle = "Scan to order", OrderTitleBold = "here at the event",
+        Intro = "{count} products at {pct}% off the standard price.",
+        Footnote = "*Prices exclude VAT. Event prices are valid at the {event} only.",
+        Validity = "Offers only valid during this event",
+        Discount = e.StockDiscount is { } d and > 0 and < 0.9m ? (int)Math.Round(d * 100) : 15,
+    };
 
     // "View All Supplements / Special Offers!": the wording of the design team's sheet; the products and prices are the event's own
     private static OfferSheetContent Supplements(string currency) => new()

@@ -686,3 +686,12 @@ tr.just-saved { animation: just-saved 3s ease-out; }
   .checklist-actions { width: 100%; flex-wrap: nowrap; }
   .checklist-actions > * { flex: 1 1 auto; justify-content: center; padding: 8px 10px; font-size: var(--fs-sm); }
 }
+
+/* Products & pricing: company heading rows in the Products list and the offer sheet's product picker */
+tr.table-group th { background: var(--c-primary-soft); color: var(--c-primary-deep); font-family: var(--font-head); font-weight: 600; font-size: var(--fs-sm); text-align: left; text-transform: none; letter-spacing: normal; }
+tr.table-group th .muted { font-family: var(--font-sans); font-weight: 400; margin-left: 6px; }
+tr.table-group th.right { text-align: right; }
+th.check-col, td.check-col { width: 36px; }
+.offer-picker input.offer-price { width: 110px; text-align: right; }
+.offer-picker tr[hidden], .offer-picker tbody[hidden] { display: none; }
+.products-note { margin-top: var(--space-3); }

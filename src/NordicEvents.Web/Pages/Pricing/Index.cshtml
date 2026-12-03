@@ -1,139 +1,58 @@
-@page "/pricing/{eventId?}"
+@page "/pricing"
 @model NordicEvents.Web.Pages.Pricing.IndexModel
+@using NordicEvents.Web.Services.Offers
 @{
-    var ev = Model.Event;
-    var list = Model.SelectedList;
-    var promo = Model.Rows.Select(x => x.Code).OfType<string>().Distinct().ToList();
-    ViewData["Title"] = ev is null ? "Pricing & checklists" : "Event price sheet";
-    ViewData["Subtitle"] = ev is null ? "Search and print Nordic product price lists." : ev.Name;
-    ViewData["PrintPriceSheet"] = true;
-    var showEventPrice = ev is not null || Model.Template == "supplements";
-    var accent = Model.Accent is "blue" or "green" ? Model.Accent : "teal";
-    var calculatedVat = ev is not null && Model.Rows.Count > 0 && Model.Rows.All(row => row.IncludesStockVat);
-    var includesVat = calculatedVat || ev is not null && Model.Template == "supplements" && Model.ConfirmVat;
+    ViewData["Title"] = "Products & pricing";
+    ViewData["Subtitle"] = "Every product we sell, with its standard price from Nordic VMS: before VAT, no discounts.";
 }
 @section HeroActions {
-    @if (ev is not null) { <a class="btn-ghost" href="/events/@ev.Id?tab=sales">← Event pricing & orders</a> }
-    <button type="button" class="btn" data-print disabled="@(Model.Rows.Count == 0)">Print price sheet</button>
+    @if (Model.CanMakeOffers) { <a class="btn" href="/pricing/offers">Make an offer sheet</a> }
+}
+@section HeroExtra {
+    <div class="hero-tiles">
+        <a class="hero-tile" href="/pricing"><b>@Model.All.Count</b><small>products</small></a>
+        <a class="hero-tile" href="/pricing"><b>@Model.Companies.Count</b><small>companies</small></a>
+    </div>
 }
 <partial name="_PrintNav" />
-<form method="get" class="price-controls no-print" role="search">
-    <label class="field"><span>Sheet type</span>
-        <select asp-for="Template" data-autosubmit>
-            @foreach (var (key, label) in NordicEvents.Web.Pages.Pricing.IndexModel.Templates) { <option value="@key">@label</option> }
-        </select>
-    </label>
-    @if (ev is null && list is not null)
-    {
-        <label class="field"><span>Price list</span>
-            <select name="listId">
-                @foreach (var entry in Model.Lists) { <option value="@entry.Id" selected="@(entry.Id == list.Id)">@entry.Name</option> }
-            </select>
-        </label>
-    }
-    <label class="field"><span>Search products</span><input type="search" name="q" value="@Model.Q" placeholder="Name, manufacturer or size" /></label>
-    <label class="field"><span>Manufacturer</span>
-        <select name="manufacturer">
-            <option value="">All manufacturers</option>
-            @foreach (var maker in Model.Manufacturers) { <option selected="@(maker == Model.Manufacturer)">@maker</option> }
-        </select>
-    </label>
-    <button type="submit" class="btn-ghost">Update preview</button>
-    <details class="price-design" open="@(Model.SheetTitle is not null || Model.Accent is not null || Model.ConfirmVat)">
-        <summary>Design price sheet</summary>
-        <div class="price-design-fields">
-            <label class="field"><span>Print title</span><input asp-for="SheetTitle" maxlength="100" placeholder="Use the standard title" /></label>
-            <label class="field"><span>Accent colour</span><select asp-for="Accent"><option value="">Nordic teal</option><option value="blue">dnalife blue</option><option value="green">Nordic green</option></select></label>
-            @if (ev is not null && Model.Template == "supplements" && Model.Rows.Count > 0 && !calculatedVat)
-            {
-                <label class="price-confirm-vat"><input asp-for="ConfirmVat" /> I’ve checked that RRP and event prices already include VAT</label>
-            }
-            <button type="submit" class="btn small">Preview design</button>
-        </div>
-    </details>
+<form method="get" class="toolbar wrap" role="search">
+    <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search product, company, size or code…" aria-label="Search products" />
+    <select name="company" aria-label="Company" data-autosubmit>
+        <option value="">All companies</option>
+        @foreach (var c in Model.Companies) { <option selected="@(c == Model.Company)">@c</option> }
+    </select>
+    @if (Model.Type is not null) { <input type="hidden" name="type" value="@Model.Type" /> }
+    <button type="submit" class="btn-ghost small">Search</button>
 </form>
-<article class="price-sheet price-accent-@accent">
-    <header class="price-sheet-head">
-        <div>
-            @if (ev is not null)
-            {
-                <p class="price-kicker">@ev.Name · @Fmt.Range(ev.StartDate, ev.EndDate)</p>
-                <h2>@(Model.SheetTitle ?? (Model.Template == "all" ? "Special offers" : $"{Model.TemplateTitle} · Special offers"))</h2>
-            }
-            else
-            {
-                <h2>@(Model.SheetTitle ?? (Model.Template == "all" ? list?.Name ?? "Product price list" : Model.TemplateTitle))</h2>
-                @if (list is not null)
-                {
-                    <p>@list.Currency @if (list.ValidFrom is not null) { <text> · From @Fmt.Date(list.ValidFrom)</text> } @if (list.ValidTo is not null) { <text> · Until @Fmt.Date(list.ValidTo)</text> }</p>
-                }
-            }
-        </div>
-        <img src="/brand/nordic-dnalife.png" alt="Nordic Laboratories and dnalife" />
-    </header>
-    @if (Model.Rows.Count > 0)
+<nav class="chips" aria-label="Type of product">
+    <a class="chip@(Model.Type is null ? " on" : "")" href="@Model.Link(keepType: false)">All</a>
+    @foreach (var (type, n) in Model.Types)
     {
-        <div class="price-sheet-summary">
-            @if (Model.OrderUrl is not null)
-            {
-                <a class="price-sheet-qr" href="@Model.OrderUrl" aria-label="Open the event ordering page">@Html.Raw(PrintQr.Svg(Model.OrderUrl))</a>
-            }
-            <div>
-                @if (Model.OrderUrl is not null)
-                {
-                    <p class="price-qr-title">Scan to order <strong>at the event</strong></p>
-                }
-                <p class="small">
-                    @Model.Rows.Count @(Model.Rows.Count == 1 ? "product" : "products")@(Model.Rows.Count == Model.TotalProducts ? "" : $" of {Model.TotalProducts}")
-                </p>
-                @if (promo.Count > 0)
-                {
-                    <div class="price-promo" aria-label="Offer codes">@foreach (var code in promo) { <span class="offer-pill">@code</span> }</div>
-                }
-            </div>
-        </div>
+        <a class="chip@(Model.Type == type ? " on" : "")" href="@Model.Link(type: type)">@type <span class="muted">@n</span></a>
     }
-    @if (Model.Rows.Count > 0)
-    {
-        <div class="price-table-wrap" role="region" aria-label="Price sheet" tabindex="0">
-            <table>
-                <thead>
-                    <tr>
-                        <th scope="col">Manufacturer</th>
-                        <th scope="col">@Model.ProductHeading</th>
-                        @if (Model.ShowsSize) { <th scope="col">Size</th> }
-                        <th class="price-number" scope="col">
-                            RRP
-                            @if (includesVat) { <small>(incl. VAT*)</small> }
-                        </th>
-                        @if (showEventPrice)
-                        {
-                            <th class="price-number price-highlight" scope="col">
-                                Event price
-                                @if (includesVat) { <small>(incl. VAT*)</small> }
-                            </th>
-                        }
-                    </tr>
-                </thead>
+</nav>
+<section class="card">
+    <div class="card-head"><h2>Products</h2><span class="muted small">@Model.Shown of @Model.All.Count @if (Model.Filtered) { <text>· </text><a href="/pricing">Clear filters</a> }</span></div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Product</th><th>Size</th><th>Type</th><th class="right">Standard price <span class="muted small">excl. VAT</span></th></tr></thead>
+            @foreach (var g in Model.Groups)
+            {
                 <tbody>
-                    @foreach (var row in Model.Rows)
+                    <tr class="table-group"><th colspan="4"><a href="@Model.Link(company: g.Key)">@g.Key</a><span class="muted small">@g.Count() product@(g.Count() == 1 ? "" : "s")</span></th></tr>
+                    @foreach (var p in g)
                     {
-                        <tr><td>@row.Manufacturer</td><td><strong>@row.Name</strong>@if (row.Code is not null) { <span class="price-row-code">@row.Code</span> }</td>@if (Model.ShowsSize) { <td>@(row.Size ?? "—")</td> }
-                            <td class="price-number">@Fmt.Money(row.List, row.Currency, 2)</td>
-                            @if (showEventPrice) { <td class="price-number price-highlight">@Fmt.Money(row.Offer, row.OfferCurrency ?? ev?.Currency ?? row.Currency, 2)</td> }
+                        <tr>
+                            <td><strong>@p.Name</strong> <span class="muted small">@p.Sku</span></td>
+                            <td>@(p.Size ?? "-")</td>
+                            <td>@(p.Category ?? "-")</td>
+                            <td class="right">@Fmt.Money(p.ListPrice, p.Currency, 2)</td>
                         </tr>
                     }
                 </tbody>
-            </table>
-        </div>
-    }
-    else { <p class="price-empty">No products match this price sheet.</p> }
-    <footer class="price-sheet-foot">
-        @if (calculatedVat) { <p>* Prices include @((ev!.StockVatRate ?? ev.VatRate).ToString("0.#%")) VAT.</p> }
-        else if (includesVat) { <p>* Prices include VAT.</p> }
-        @if (Model.Template == "supplements" && ev is null) { <p>Open the price sheet from an event to see its event prices and VAT.</p> }
-        @if (Model.Template == "supplements" && ev is not null && Model.Rows.Count > 0 && !includesVat)
-        { <p>VAT is not confirmed for every displayed price. Check manual offers against the event’s stock pricing before printing for attendees.</p> }
-        <p>Demo prices@(ev is null ? "" : $" · {ev.Name}")</p>
-    </footer>
-</article>
+            }
+            @if (Model.Shown == 0) { <tbody><tr><td colspan="4" class="muted center">@(Model.All.Count == 0 ? "No products yet. They come from Nordic VMS." : "No products match.") @if (Model.Filtered) { <a href="/pricing">Clear filters</a> }</td></tr></tbody> }
+        </table>
+    </div>
+</section>
+<p class="muted small products-note">Prices come from Nordic VMS and change there. To sell at an event, make an offer sheet: pick products from this list and set the discount.</p>

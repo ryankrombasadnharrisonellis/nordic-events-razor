@@ -441,30 +441,6 @@ button.warehouse-metric { cursor: pointer; }
   .people-panel .table-wrap { max-height: none; overflow: visible; }
   .people-panel tr :is(th, td), .people-panel tr :is(th, td):first-child { position: static; }
 }
-.price-controls { display: flex; align-items: end; flex-wrap: wrap; gap: var(--space-3); max-width: 1080px; margin: 0 auto var(--space-4); }
-.price-controls .field { min-width: min(100%, 175px); }
-.price-controls .btn { margin-left: auto; }
-.price-sheet { background: var(--c-surface); border-radius: var(--radius); box-shadow: var(--shadow); max-width: 1080px; margin: 0 auto; padding: clamp(16px, 4vw, 44px); }
-.price-sheet-head { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: var(--space-3); padding: 0 0 var(--space-4); border-bottom: 2px solid var(--c-primary); }
-.price-sheet-head h2 { font-size: clamp(var(--fs-xl), 3.3vw, 38px); line-height: 1.15; }
-.price-sheet-head p { margin: var(--space-2) 0 0; color: var(--c-text-2); }
-.price-sheet-head img { width: 148px; height: auto; }
-.price-promo { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
-.price-table-wrap { overflow-x: auto; margin-top: var(--space-4); }
-.price-sheet th, .price-sheet td { padding: var(--space-2); }
-.price-sheet th { color: var(--c-primary-deep); border-bottom: 1px solid var(--c-primary); }
-.price-sheet tbody tr:nth-child(even) { background: var(--c-surface-2); }
-.price-sheet .price-highlight { background: var(--c-primary-soft); color: var(--c-primary-deep); font-weight: 700; }
-.price-number { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.price-row-code { display: block; color: var(--c-primary-deep); font-size: var(--fs-xs); }
-.price-sheet-foot, .price-empty { margin-top: var(--space-4); font-size: var(--fs-xs); color: var(--c-text-2); }
-@media print {
-  .price-sheet { max-width: none; padding: 0; border-radius: 0; box-shadow: none; font-size: 10pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  .price-sheet-head h2 { font-size: 24pt; }
-  .price-table-wrap { overflow: visible; }
-  .price-sheet thead { display: table-header-group; }
-  .price-sheet tr { break-inside: avoid; }
-}
 
 .hero-tile.on { background: #fff; color: var(--c-primary-deep); }
 .hero-tile.on.neg b { color: var(--c-red); }

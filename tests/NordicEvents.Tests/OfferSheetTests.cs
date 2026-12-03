@@ -67,4 +67,43 @@ public class OfferSheetTests
         Assert.Equal("Event prices for all 70 products are listed below.", SupplementRows.Footnote(c.Intro, e, 70));
         Assert.Equal(["Nordic Health", "Functional Future"], c.LeadManufacturers);
     }
+
+    [Fact] public void ProductOffersTakeTheDiscountUnlessAPriceIsTyped()
+    {
+        var c = new OfferSheetContent { Discount = 15 };
+        Assert.Equal(28.05m, c.EventPrice(33m, new OfferItem { ProductId = "a" }));
+        Assert.Equal(25m, c.EventPrice(33m, new OfferItem { ProductId = "a", Price = 25m }));
+        Assert.Equal(0.85m, new OfferSheetContent { Discount = 15 }.EventPrice(1m, new()));
+    }
+
+    [Fact] public void ProductOffersCleanKeepsEachProductOnceAndCapsTheDiscount()
+    {
+        var c = new OfferSheetContent
+        {
+            Discount = 120,
+            Items = [new() { ProductId = "p1", Price = 10.555m }, new() { ProductId = "p1", Price = 3 }, new() { ProductId = " " }, new() { ProductId = "p2", Price = -4 }],
+        }.Clean();
+        Assert.Equal(90, c.Discount);
+        Assert.Equal(["p1", "p2"], c.Items.Select(i => i.ProductId));
+        Assert.Equal(10.56m, c.Items[0].Price);
+        Assert.Equal(0m, c.Items[1].Price);
+    }
+
+    [Fact] public void ProductOffersStartFromTheEventDiscountAndFillTheirText()
+    {
+        var e = new Event { Name = "Nordic Conference Copenhagen", Currency = "EUR", StockDiscount = 0.30m };
+        var c = OfferTemplates.Create(OfferKinds.Products, e);
+        Assert.Equal(30, c.Discount);
+        Assert.Empty(c.Items);
+        Assert.Equal("12 products at 30% off the standard price.", ProductRows.Fill(c.Intro, c, e, 12));
+        Assert.Equal("*Prices exclude VAT. Event prices are valid at the Nordic Conference Copenhagen only.", ProductRows.Fill(c.Footnote, c, e, 12));
+        Assert.Equal(15, OfferTemplates.Create(OfferKinds.Products, new Event { Name = "X" }).Discount);
+    }
+
+    [Fact] public void ProductOffersListLeadCompaniesFirstThenAToZ()
+    {
+        ProductRows.Row R(string company, string product) => new("id", company, product, null, null, 10, 9, "EUR", false);
+        var rows = ProductRows.Order([R("Arctic Pure", "B"), R("Nordic Health", "Z"), R("Arctic Pure", "A"), R("Baltic", "C")], ["Nordic Health"]);
+        Assert.Equal(["Nordic Health/Z", "Arctic Pure/A", "Arctic Pure/B", "Baltic/C"], rows.Select(r => $"{r.Company}/{r.Product}"));
+    }
 }

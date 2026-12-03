@@ -45,8 +45,8 @@ public class OffersModel(AppDb db) : AppPage(db)
         Db.OfferSheets.Add(sheet);
         Db.Activities.Add(new() { EventId = e.Id, UserId = Me.Id, Action = "created", Entity = "OfferSheet", EntityId = sheet.Id, Summary = $"Made the offer sheet {sheet.Title}" });
         await Db.SaveChangesAsync();
-        Flash("Offer sheet made from the standard design. Change the prices and text, then print.");
-        return Redirect($"/pricing/offers/{sheet.Id}/edit");
+        Flash(kind == OfferKinds.Products ? "Offer sheet made. Tick the products to put on it, then print." : "Offer sheet made from the standard design. Change the prices and text, then print.");
+        return Redirect($"/pricing/offers/{sheet.Id}/edit" + (kind == OfferKinds.Products ? "#products" : ""));
     }
 
     public async Task<IActionResult> OnPostDeleteAsync(string id)

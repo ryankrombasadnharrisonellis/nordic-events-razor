@@ -8,6 +8,7 @@
 (() => {
   const form = document.querySelector('form[data-guide-form]');
   if (!form) return;
+  const noun = form.dataset.liveNoun || 'guide'; // the offer sheet editor uses this preview too
   const steps = [...form.querySelectorAll('[data-step]')].filter((s) => !s.parentElement.closest('[data-step]'));
   const currentStep = () => form.querySelector('.form-step.is-current') || steps[0];
   const STEP_TAB = { overview: 'overview', setup: 'setup', days: 'programme', roles: 'roles', travel: 'travel', practical: 'practical', downloads: 'resources', contacts: 'contacts' };
@@ -100,7 +101,7 @@
   let timer = null;
   let drawn = false;
 
-  const KEY = 'guide-live-hidden';
+  const KEY = `${noun === 'guide' ? 'guide' : 'offer'}-live-hidden`;
   const wide = matchMedia('(min-width: 1180px)'); // narrower: no room beside the form (Save and preview opens the full page)
   const showing = () => !!split && wide.matches && !split.classList.contains('live-off');
   function setHidden(off) {
@@ -154,18 +155,20 @@
       for (const f of frames) if (f !== frame) f.hidden = true;
       front = frame;
       drawn = true;
-      setStatus(dirty ? 'Not saved yet: press Save to put these changes on the guide.' : 'Shows your changes as you type. Click a box to change it.');
+      setStatus(dirty ? `Not saved yet: press Save to put these changes on the ${noun}.` : `Shows your changes as you type.${noun === 'guide' ? ' Click a box to change it.' : ''}`);
     });
   }
 
   function changed() {
     dirty = true;
-    setStatus('Not saved yet: press Save to put these changes on the guide.');
+    setStatus(`Not saved yet: press Save to put these changes on the ${noun}.`);
     clearTimeout(timer);
     timer = setTimeout(draw, 500);
   }
-  form.addEventListener('input', changed);
-  form.addEventListener('change', changed);
+  // Fields marked data-no-draft (a search box) change nothing on the page
+  const onEdit = (event) => { if (!event.target.closest?.('[data-no-draft]')) changed(); };
+  form.addEventListener('input', onEdit);
+  form.addEventListener('change', onEdit);
 
   boxes?.addEventListener('change', () => {
     for (const f of frames) {

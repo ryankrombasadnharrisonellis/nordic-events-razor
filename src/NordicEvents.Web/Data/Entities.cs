@@ -893,7 +893,7 @@ public class EventGuide
     public string? UpdatedById { get; set; }
 }
 
-// A printable offer sheet for one event (own schema, see db/2026-12-02-offer-sheets.sql). Kind = PACKAGES | GENETIC.
+// A printable offer sheet for one event (own schema, see db/2026-12-02-offer-sheets.sql). Kind = PRODUCTS | PACKAGES | GENETIC | SUPPLEMENTS.
 public class OfferSheet
 {
     public string Id { get; set; } = Ids.New();

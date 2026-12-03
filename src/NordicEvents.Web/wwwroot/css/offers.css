@@ -160,6 +160,15 @@ body { margin: 0; background: var(--grey-10); color: var(--ink); font-family: va
 .s-note { margin: 2cqw 5cqw 0 !important; color: var(--headline); font-size: 1.5cqw; }
 .s-copy { margin: 1.4cqw 5cqw 0 !important; color: var(--muted); font-size: 1.1cqw; }
 .s-empty { margin: 4cqw 5cqw 0 !important; padding: 2cqw; background: var(--tint-10); color: var(--headline); font-size: 1.6cqw; }
+/* Product offers: the supplement list's look; the discount as a round badge in the order band */
+.s-order .s-save { margin-left: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 13cqw; height: 13cqw; border-radius: 50%;
+  background: var(--accent); color: var(--on-brand); font-family: var(--font-display); font-weight: 600; font-size: 1.6cqw; text-transform: uppercase; }
+.s-order .s-save b { font-size: 4.2cqw; line-height: 1; }
+.s-notes { align-items: flex-start; padding: 2cqw 5cqw 0; }
+
+/* The editor's live preview: the sheet fills the frame, no bar */
+body.embedded .sheet { margin: 12px auto; width: calc(100% - 24px); }
+
 @page a4flow { size: A4 portrait; margin: 12mm 0; }
 @media print {
   .sheet.flow { page: a4flow; width: 210mm; height: auto; break-after: auto; padding-bottom: 0; }

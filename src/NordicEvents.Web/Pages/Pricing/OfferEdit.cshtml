@@ -15,16 +15,28 @@
     <a class="btn-ghost" href="/pricing/offers/@Model.Sheet.Id">Open & print</a>
 }
 @if (Model.Problem is not null) { <div class="error-box" role="alert">@Model.Problem</div> }
-<form method="post">
+<section class="card guide-help">
+    <p><strong>Change the words and prices on the left. The live preview beside them shows the sheet as it will print.</strong> Nothing changes on the sheet until you press <strong>Save</strong>.</p>
+    @if (Model.Products) { <p class="muted small">Standard prices come from the <a href="/pricing">Products list</a> (Nordic VMS, before VAT). The event price is the standard price less your discount, unless you type a price for a product.</p> }
+</section>
+<div class="guide-split" data-guide-split>
+<form method="post" data-steps="edit" data-guide-form data-draft-url="?handler=Draft" data-live-noun="offer sheet">
     <input type="hidden" asp-for="Stamp" />
-    <section class="card">
+    <section class="card" id="sheet" data-step data-step-title="Sheet">
         <div class="card-head"><h2>Sheet</h2></div>
         <div class="form-grid">
             <label class="field"><span class="field-label">Name in the list</span><input asp-for="Title" maxlength="120" /></label>
-            <label class="field"><span class="field-label">Currency</span><select name="Input.Currency">@foreach (var cur in OfferSheetContent.Currencies) { <option selected="@(cur == c.Currency)">@cur</option> }</select></label>
-            <label class="field"><span class="field-label">Heading (bold)</span><input name="Input.Heading" value="@c.Heading" maxlength="80" /></label>
+            @if (Model.Products)
+            {
+                <label class="field"><span class="field-label">Discount off the standard price (%)</span><input type="number" name="Input.Discount" value="@c.Discount" min="0" max="90" required data-offer-discount /></label>
+            }
+            else if (!Model.Supplements)
+            {
+                <label class="field"><span class="field-label">Currency</span><select name="Input.Currency">@foreach (var cur in OfferSheetContent.Currencies) { <option selected="@(cur == c.Currency)">@cur</option> }</select></label>
+            }
             <label class="field"><span class="field-label">Heading (light)</span><input name="Input.HeadingLight" value="@c.HeadingLight" maxlength="80" /></label>
-            @if (Model.Supplements) { }
+            <label class="field"><span class="field-label">Heading (bold)</span><input name="Input.Heading" value="@c.Heading" maxlength="80" /></label>
+            @if (Model.Supplements || Model.Products) { }
             else if (!Model.Genetic)
             {
                 <label class="field wide"><span class="field-label">Intro</span><textarea name="Input.Intro" rows="2" maxlength="600">@c.Intro</textarea>
@@ -34,7 +46,7 @@
             {
                 <label class="field wide"><span class="field-label">Condition (pill at the top)</span><input name="Input.Condition" value="@c.Condition" maxlength="300" /></label>
             }
-            @if (!Model.Supplements)
+            @if (!Model.Supplements && !Model.Products)
             {
             <label class="field"><span class="field-label">Offers available until</span><input name="Input.OffersUntil" value="@c.OffersUntil" maxlength="120" placeholder="Offers available until @Fmt.Date(Tz.Local(e.EndDate, e.Timezone), "dddd d MMMM")" /></label>
             <label class="field"><span class="field-label">Call to action</span><input name="Input.CallToAction" value="@c.CallToAction" maxlength="200" /></label>
@@ -42,9 +54,61 @@
         </div>
     </section>
 
-    @if (Model.Supplements)
+    @if (Model.Products)
     {
-        <section class="card">
+        var picked = c.Items.Where(i => i.ProductId is not null).ToDictionary(i => i.ProductId!);
+        <section class="card" id="products" data-step data-step-title="Products">
+            <div class="card-head"><h2>Products</h2><span class="muted small" data-offer-count>@picked.Count ticked</span></div>
+            <p class="muted small">Tick the products to put on the sheet. Leave "Event price" empty to take the sheet's discount off the standard price (the grey number shows what will print); type a price to set one yourself.</p>
+            <div class="toolbar wrap">
+                <input class="search grow" type="search" placeholder="Search product or company…" aria-label="Search products" data-offer-search data-no-draft />
+            </div>
+            @if (Model.AllProducts.Count == 0) { <p class="muted">No products yet. They come from Nordic VMS.</p> }
+            else
+            {
+                <div class="table-wrap dense">
+                    <table class="offer-picker">
+                        <thead><tr><th class="check-col"><span class="sr-only">On the sheet</span></th><th>Product</th><th>Size</th><th class="right">Standard price</th><th class="right">Event price</th></tr></thead>
+                        @foreach (var g in Model.AllProducts.GroupBy(ProductRows.Company))
+                        {
+                            <tbody data-offer-group>
+                                <tr class="table-group"><th colspan="4">@g.Key <span class="muted small">@g.Count() product@(g.Count() == 1 ? "" : "s")</span></th>
+                                    <th class="right"><button type="button" class="btn-ghost small" data-offer-all>Tick all</button></th></tr>
+                                @foreach (var p in g)
+                                {
+                                    var item = picked.GetValueOrDefault(p.Id);
+                                    <tr data-offer-row data-search="@($"{g.Key} {p.Name} {p.Size} {p.Sku}".ToLowerInvariant())">
+                                        <td class="check-col"><input type="checkbox" name="Picked" value="@p.Id" checked="@(item is not null)" aria-label="Put @p.Name on the sheet" /></td>
+                                        <td>@p.Name</td>
+                                        <td class="small">@(p.Size ?? "")</td>
+                                        <td class="right">@Fmt.Money(p.ListPrice, p.Currency, 2)</td>
+                                        <td class="right"><input type="number" class="offer-price" step="0.01" min="0" name="Prices[@p.Id]" value="@Num(item?.Price)"
+                                            placeholder="@Num(c.EventPrice(p.ListPrice, new()))" data-standard="@Num(p.ListPrice)" aria-label="Event price of @p.Name (@p.Currency)" /></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        }
+                    </table>
+                </div>
+            }
+        </section>
+        <section class="card" id="order" data-step data-step-title="Order & notes">
+            <div class="card-head"><h2>Order & notes</h2></div>
+            <div class="form-grid">
+                <label class="field"><span class="field-label">QR text</span><input name="Input.OrderTitle" value="@c.OrderTitle" maxlength="120" /></label>
+                <label class="field"><span class="field-label">QR text (bold)</span><input name="Input.OrderTitleBold" value="@c.OrderTitleBold" maxlength="120" /></label>
+                <label class="field wide"><span class="field-label">Order link (printed as the QR code, https only)</span><input name="Input.PayLink" value="@c.PayLink" maxlength="1024" placeholder="https://…" />
+                    @if (Model.HasConfiguredOrderLink) { <span class="field-hint">Leave empty to use the event's ordering page.</span> } else { <span class="field-hint">Leave empty for no QR code.</span> }</label>
+                <label class="field wide"><span class="field-label">Line under it</span><input name="Input.Intro" value="@c.Intro" maxlength="600" /><span class="field-hint">{count} = the number of products, {pct} = the discount</span></label>
+                <label class="field wide"><span class="field-label">Footnote</span><input name="Input.Footnote" value="@c.Footnote" maxlength="400" /><span class="field-hint">{pct} and {event} fill themselves in</span></label>
+                <label class="field"><span class="field-label">Orange flash</span><input name="Input.Validity" value="@c.Validity" maxlength="120" /></label>
+                <label class="field"><span class="field-label">Companies to list first (one per line, the rest A–Z)</span><textarea asp-for="LeadText" rows="3"></textarea></label>
+            </div>
+        </section>
+    }
+    else if (Model.Supplements)
+    {
+        <section class="card" id="supplements" data-step data-step-title="Supplements">
             <div class="card-head"><h2>Supplements</h2><a class="btn-ghost small" href="/events/@e.Id?tab=kit&view=stock">Change products and prices</a></div>
             <p class="muted small">The list fills itself from this event's <strong>Supplements at the event</strong> (Event materials tab): manufacturer, product, size, RRP including VAT and the event price. The VAT rate and the event discount come from the event's settings, so a change there updates the sheet.</p>
             <p><strong>@Model.SupplementPreview.Count products</strong> on the sheet now@(Model.SupplementPreview.Count > 0 ? $", starting with {string.Join(", ", Model.SupplementPreview.Select(r => r.Manufacturer).Distinct().Take(4))}" : ". Add them on the event first")</p>
@@ -61,7 +125,7 @@
     }
     else if (!Model.Genetic)
     {
-        <section class="card">
+        <section class="card" id="packs" data-step data-step-title="Packs and discounts">
             <div class="card-head"><h2>Packs and discounts</h2></div>
             <div class="offer-tiers">
                 <label class="field"><span class="field-label">Pack 1: tests</span><input type="number" name="Input.Qty1" value="@c.Qty1" min="1" max="1000" /></label>
@@ -103,7 +167,7 @@
     }
     else
     {
-        <section class="card">
+        <section class="card" id="tests" data-step data-step-title="Tests and bundle">
             <div class="card-head"><h2>Tests and bundle</h2></div>
             @{ var tests = Pad(c.Tests, 1); }
             <div class="guide-rows">
@@ -144,9 +208,9 @@
         </section>
     }
 
-    @if (!Model.Supplements)
+    @if (!Model.Supplements && !Model.Products)
     {
-    <section class="card">
+    <section class="card" id="order" data-step data-step-title="Order form">
         <div class="card-head"><h2>Order form</h2></div>
         <div class="form-grid">
             <label class="field"><span class="field-label">Order form heading</span><input name="Input.FormHeading" value="@c.FormHeading" maxlength="80" /></label>
@@ -166,3 +230,22 @@
         <a class="btn-ghost" href="/pricing/offers?eventId=@e.Id">Cancel</a>
     </div>
 </form>
+<aside class="guide-live card" aria-label="Live preview">
+    <div class="guide-live-head">
+        <div>
+            <h2>Live preview</h2>
+            <p class="small muted" data-live-status aria-live="polite">Shows your changes as you type.</p>
+        </div>
+        <button type="button" class="btn-ghost small" data-live-hide>Hide</button>
+    </div>
+    <div class="guide-live-frames">
+        <iframe name="offer-live-a" title="Live preview of the offer sheet" data-live-frame></iframe>
+        <iframe name="offer-live-b" title="Live preview of the offer sheet" data-live-frame hidden></iframe>
+    </div>
+</aside>
+<button type="button" class="btn-ghost guide-live-show" data-live-show hidden>Show the live preview</button>
+</div>
+@section Scripts {
+    <script src="~/js/guide-editor.js" asp-append-version="true"></script>
+    @if (Model.Products) { <script src="~/js/offer-editor.js" asp-append-version="true"></script> }
+}

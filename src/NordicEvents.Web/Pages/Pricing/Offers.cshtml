@@ -2,8 +2,8 @@
 @model NordicEvents.Web.Pages.Pricing.OffersModel
 @using NordicEvents.Web.Services.Offers
 @{
-    ViewData["Title"] = "Pricing & checklists";
-    ViewData["Subtitle"] = "Offer sheets for events: start from a standard design, set the prices, print.";
+    ViewData["Title"] = "Products & pricing";
+    ViewData["Subtitle"] = "Offer sheets for events: pick a design, set the products and discount, check the live preview, print.";
 }
 <partial name="_PrintNav" />
 @if (Model.CanCreateFor.Count > 0)
@@ -17,7 +17,7 @@
                 <legend class="field-label">Design</legend>
                 @foreach (var (kind, name, what) in OfferKinds.All)
                 {
-                    <label class="offer-kind"><input type="radio" name="kind" value="@kind" checked="@(kind == OfferKinds.Packages)" required /><span><strong>@name</strong><span class="muted small">@what</span></span></label>
+                    <label class="offer-kind"><input type="radio" name="kind" value="@kind" checked="@(kind == OfferKinds.Products)" required /><span><strong>@name</strong><span class="muted small">@what</span></span></label>
                 }
             </fieldset>
             <label class="field"><span class="field-label">Name (optional)</span><input name="title" maxlength="120" placeholder="e.g. Test offers · EUR" /></label>

@@ -7,8 +7,9 @@ using NordicEvents.Web.Services.Offers;
 
 namespace NordicEvents.Web.Pages.Pricing;
 
-// Edit an offer sheet's prices and text. Saves only if nobody else saved since it was opened.
-public class OfferEditModel(AppDb db, IConfiguration config) : AppPage(db)
+// Edit an offer sheet's prices and text, with a live preview beside the form (as the guide editor).
+// Saves only if nobody else saved since it was opened.
+public class OfferEditModel(AppDb db, IConfiguration config, IWebHostEnvironment env) : AppPage(db)
 {
     [BindProperty(SupportsGet = true)] public string Id { get; set; } = "";
     [BindProperty] public OfferSheetContent Input { get; set; } = new();
@@ -16,15 +17,21 @@ public class OfferEditModel(AppDb db, IConfiguration config) : AppPage(db)
     [BindProperty] public string? HowItWorksText { get; set; }
     [BindProperty] public string? FormFieldsText { get; set; }
     [BindProperty] public string? FootnotesText { get; set; }
+    [BindProperty] public string? LeadText { get; set; }
+    // Product offers: the ticked products, and any typed event price per product
+    [BindProperty] public List<string> Picked { get; set; } = [];
+    [BindProperty] public Dictionary<string, decimal?> Prices { get; set; } = [];
     [BindProperty] public long Stamp { get; set; }
     public OfferSheet Sheet { get; private set; } = null!;
     public Event Event { get; private set; } = null!;
     public string? Problem { get; private set; }
     public bool Genetic => Sheet.Kind == OfferKinds.Genetic;
     public bool Supplements => Sheet.Kind == OfferKinds.Supplements;
-    [BindProperty] public string? LeadText { get; set; }
+    public bool Products => Sheet.Kind == OfferKinds.Products;
     public List<SupplementRows.Row> SupplementPreview { get; private set; } = [];
+    public List<Product> AllProducts { get; private set; } = [];
     public bool HasConfiguredOrderLink => !string.IsNullOrEmpty(config[$"Pricing:OrderUrls:{Event.Slug}"]);
+    private EventRights _rights = null!;
 
     private async Task<IActionResult?> LoadAsync()
     {
@@ -32,9 +39,11 @@ public class OfferEditModel(AppDb db, IConfiguration config) : AppPage(db)
         if (s is null) return NotFound();
         var e = await Db.Events.AsNoTracking().Include(x => x.Brands).ThenInclude(b => b.Brand).FirstOrDefaultAsync(x => x.Id == s.EventId);
         if (e is null) return NotFound();
-        if (!OfferAccess.Edits(Me, await Access.ForEventAsync(Db, Me, e.Id))) return StatusCode(StatusCodes.Status403Forbidden);
+        _rights = await Access.ForEventAsync(Db, Me, e.Id);
+        if (!OfferAccess.Edits(Me, _rights)) return StatusCode(StatusCodes.Status403Forbidden);
         Sheet = s; Event = e;
         if (s.Kind == OfferKinds.Supplements) SupplementPreview = await SupplementRows.LoadAsync(Db, e, OfferSheetContent.Parse(s.Content).LeadManufacturers);
+        if (s.Kind == OfferKinds.Products) AllProducts = await ProductRows.AllAsync(Db);
         return null;
     }
 
@@ -51,14 +60,35 @@ public class OfferEditModel(AppDb db, IConfiguration config) : AppPage(db)
         return Page();
     }
 
-    public async Task<IActionResult> OnPostAsync(string? then)
+    // The form as posted → the sheet's content (product offers keep only products that are for sale)
+    private OfferSheetContent TakeForm()
     {
-        if (await LoadAsync() is { } stop) return stop;
         Input.HowItWorks = [HowItWorksText ?? ""];
         Input.FormFields = [FormFieldsText ?? ""];
         Input.Footnotes = [FootnotesText ?? ""];
         Input.LeadManufacturers = [LeadText ?? ""];
-        var json = Input.Clean().ToJson();
+        if (Products)
+        {
+            var forSale = AllProducts.Select(p => p.Id).ToHashSet();
+            Input.Items = Picked.Where(forSale.Contains).Distinct().Select(id => new OfferItem { ProductId = id, Price = Prices.GetValueOrDefault(id) }).ToList();
+        }
+        return Input.Clean();
+    }
+
+    // The live preview beside the editor: the sheet as it would print with the text on screen, saved or not.
+    // Nothing is written. Shown in a frame on this page only.
+    public async Task<IActionResult> OnPostDraftAsync()
+    {
+        if (await LoadAsync() is { } stop) return stop;
+        var view = await OfferSheetView.BuildAsync(Db, config, env, Sheet, Event, TakeForm(), _rights, canEdit: true, embedded: true);
+        Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+        return Partial("_OfferSheetDocument", view);
+    }
+
+    public async Task<IActionResult> OnPostAsync(string? then)
+    {
+        if (await LoadAsync() is { } stop) return stop;
+        var json = TakeForm().ToJson();
         var title = string.IsNullOrWhiteSpace(Title) ? Sheet.Title : Title.Trim()[..Math.Min(120, Title.Trim().Length)];
         var seen = new DateTime(Stamp, DateTimeKind.Utc);
         await using var tx = await Db.Database.BeginTransactionAsync();
