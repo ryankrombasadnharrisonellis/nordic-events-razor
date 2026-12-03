@@ -123,3 +123,48 @@ document.addEventListener('click', async (e) => {
     setTimeout(() => { btn.textContent = label; }, 1500);
   } catch { /* the link is selectable too */ }
 });
+
+// Photo uploads (<input type="file" data-photo>): a big photo from a phone or camera is made smaller in the browser
+// before it's sent (longest side 800px, JPEG), so it fits the 512 KB the server keeps per photo. If the browser
+// can't, the photo is sent as it is and the form comes back with a message.
+const PHOTO_MAX = 480 * 1024;
+for (const input of document.querySelectorAll('input[type="file"][data-photo]')) {
+  const note = document.createElement('small');
+  note.className = 'muted';
+  note.setAttribute('aria-live', 'polite');
+  input.closest('.field')?.append(note);
+  input.addEventListener('change', async () => {
+    note.textContent = '';
+    const file = input.files?.[0];
+    if (!file || file.size <= PHOTO_MAX || !/^image\/(jpeg|png|webp)$/.test(file.type)) return;
+    const form = input.form;
+    const submits = form ? [...form.querySelectorAll('button[type="submit"], button:not([type])')] : [];
+    note.textContent = 'Making the photo smaller…';
+    submits.forEach((b) => { b.disabled = true; });
+    try {
+      const image = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const scale = Math.min(1, 800 / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(image.width * scale);
+      canvas.height = Math.round(image.height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; // a see-through PNG gets a white background as a JPEG
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      let blob = null;
+      for (const quality of [0.85, 0.7, 0.55]) {
+        blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+        if (blob && blob.size <= PHOTO_MAX) break;
+      }
+      if (!blob || blob.size > PHOTO_MAX) throw new Error('still too big');
+      const files = new DataTransfer();
+      files.items.add(new File([blob], `${file.name.replace(/\.[^.]+$/, '') || 'photo'}.jpg`, { type: 'image/jpeg' }));
+      input.files = files.files;
+      note.textContent = `Photo made smaller to fit (${Math.max(1, Math.round(blob.size / 1024))} KB).`;
+    } catch {
+      note.textContent = 'This photo is too big to send. Choose one under 512 KB, or paste a photo link instead.';
+    } finally {
+      submits.forEach((b) => { b.disabled = false; });
+    }
+  });
+}

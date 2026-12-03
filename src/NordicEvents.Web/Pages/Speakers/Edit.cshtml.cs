@@ -10,7 +10,10 @@ namespace NordicEvents.Web.Pages.Speakers;
 
 // Add, change or remove one speaker in the directory (Node: /speakers routes in api.js). A speaker who is on an event
 // stays until they're taken off that event - removing them would also take them out of its plan.
-[RequestFormLimits(MultipartBodyLengthLimit = 1024 * 1024)]
+// A photo straight from a phone or camera (often 3-10 MB) must reach the page, so a too-big photo gets a message on the
+// form instead of a bare 400 error page. The browser normally shrinks it first (site.js, input[data-photo]).
+[RequestFormLimits(MultipartBodyLengthLimit = 25 * 1024 * 1024)]
+[RequestSizeLimit(26 * 1024 * 1024)]
 public class EditModel(AppDb db) : AppPage(db)
 {
     [BindProperty(SupportsGet = true)] public string? Id { get; set; }

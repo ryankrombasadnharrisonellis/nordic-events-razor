@@ -11,7 +11,10 @@ using Npgsql;
 
 namespace NordicEvents.Web.Pages.Staff;
 
-[RequestFormLimits(MultipartBodyLengthLimit = 1024 * 1024)]
+// A photo straight from a phone or camera (often 3-10 MB) must reach the page, so a too-big photo gets a message on the
+// form instead of a bare 400 error page. The browser normally shrinks it first (site.js, input[data-photo]).
+[RequestFormLimits(MultipartBodyLengthLimit = 25 * 1024 * 1024)]
+[RequestSizeLimit(26 * 1024 * 1024)]
 public class ProfileModel(AppDb db) : AppPage(db)
 {
     public sealed class Input

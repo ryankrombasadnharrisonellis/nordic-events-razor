@@ -14,7 +14,7 @@
         <input type="hidden" name="formId" value="@Model.FormId" />
         <partial name="~/Pages/Shared/_FieldGrid.cshtml" model="new NordicEvents.Web.Records.FieldGrid(Model.Fields, Model.Names, Model.Values, Model.Errors)" />
         <div class="profile-upload row gap wrap">
-            <label class="field grow"><span>Or upload a photo</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" /><small class="muted">JPG, PNG or WebP up to 512 KB.</small></label>
+            <label class="field grow"><span>Or upload a photo</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" data-photo /><small class="muted">JPG, PNG or WebP. Big photos are made smaller for you.</small></label>
             @if (s?.PhotoUrl is not null) { <label class="check"><input type="checkbox" name="removePhoto" value="true" /> Remove current photo</label> }
         </div>
         <div class="form-bar">

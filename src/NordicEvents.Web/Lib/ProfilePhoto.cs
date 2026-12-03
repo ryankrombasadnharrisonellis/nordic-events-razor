@@ -17,7 +17,8 @@ public static class ProfilePhoto
     public static async Task<string?> UploadAsync(IFormFile? file, CancellationToken token)
     {
         if (file is null || file.Length == 0) return null;
-        if (file.Length > MaxBytes) throw new UserError("Choose a photo under 512 KB.");
+        if (file.Length > MaxBytes)
+            throw new UserError($"That photo is {(file.Length >= 1_000_000 ? $"{file.Length / 1_000_000.0:0.0} MB" : $"{file.Length / 1000} KB")}. Choose one under 512 KB, or paste a photo link instead.");
         await using var stream = file.OpenReadStream();
         using var buffer = new MemoryStream((int)file.Length);
         await stream.CopyToAsync(buffer, token);
