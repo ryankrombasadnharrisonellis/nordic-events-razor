@@ -7,8 +7,9 @@ using NordicEvents.Web.Security;
 
 namespace NordicEvents.Web.Pages.Account;
 
-// Switch to an example account (View as), or back to the admin who switched. Logged in the activity log.
-public class SwitchModel(AppDb db, IConfiguration config) : AppPage(db)
+// Log in as someone else (admins: any active login, including the example accounts), or back to the admin who
+// switched. Logged in the activity log; while switched, every change is logged as done by the admin (AppDb).
+public class SwitchModel(AppDb db) : AppPage(db)
 {
     public IActionResult OnGet() => Redirect("/");
 
@@ -16,17 +17,17 @@ public class SwitchModel(AppDb db, IConfiguration config) : AppPage(db)
 
     public async Task<IActionResult> OnPostAsync(string userId, string? back)
     {
-        if (!ExampleAccounts.MaySwitch(User, config)) return StatusCode(StatusCodes.Status403Forbidden);
-        var target = await Db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-        if (target is null || !ExampleAccounts.IsExample(target)) return StatusCode(StatusCodes.Status403Forbidden);
+        if (!ExampleAccounts.MayLogInAs(User)) return StatusCode(StatusCodes.Status403Forbidden);
+        var target = await Db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId && u.Active);
+        if (target is null) return StatusCode(StatusCodes.Status403Forbidden);
         // The person who started it stays the same however many times they switch
         var fromId = ExampleAccounts.SwitchedFrom(User) ?? Me.Id;
         var fromName = ExampleAccounts.SwitchedFromName(User) ?? Me.Name;
         if (target.Id == fromId) return await OnPostBackAsync(back);
-        Db.Activities.Add(new() { UserId = fromId, Action = "switched_account", Entity = "Account", EntityId = target.Id, Summary = $"Viewing Nordic Events as {target.Name} ({Fmt.Label(target.Role)})" });
+        Db.Activities.Add(new() { UserId = fromId, Action = "switched_account", Entity = "Account", EntityId = target.Id, Summary = $"Logged in as {target.Name} ({Fmt.Label(target.Role)})" });
         await Db.SaveChangesAsync();
         await ExampleAccounts.SignInAsync(HttpContext, target, fromId, fromName);
-        TempData["Flash"] = $"You're now seeing Nordic Events as {target.Name} ({Fmt.Label(target.Role)}).";
+        TempData["Flash"] = $"You're now logged in as {target.Name}. You see exactly what they see and can change things for them.";
         return Home(back);
     }
 
@@ -39,7 +40,7 @@ public class SwitchModel(AppDb db, IConfiguration config) : AppPage(db)
             await HttpContext.SignOutAsync(Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme);
             return Redirect("/login");
         }
-        Db.Activities.Add(new() { UserId = original.Id, Action = "switched_account", Entity = "Account", EntityId = original.Id, Summary = $"Back to their own account (was viewing as {Me.Name})" });
+        Db.Activities.Add(new() { UserId = original.Id, Action = "switched_account", Entity = "Account", EntityId = original.Id, Summary = $"Back to their own account (was logged in as {Me.Name})" });
         await Db.SaveChangesAsync();
         await ExampleAccounts.SignInAsync(HttpContext, original);
         TempData["Flash"] = $"Back to your own account, {original.Name}.";

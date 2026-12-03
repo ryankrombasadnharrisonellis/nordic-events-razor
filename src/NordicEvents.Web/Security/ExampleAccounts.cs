@@ -25,9 +25,12 @@ public static class ExampleAccounts
     public static string? SwitchedFrom(ClaimsPrincipal p) => p.FindFirstValue(SwitchedFromClaim);
     public static string? SwitchedFromName(ClaimsPrincipal p) => p.FindFirstValue(SwitchedFromNameClaim);
 
-    // May this person use "View as"? Admins, or anyone an admin switched to (so they can switch on or back)
-    public static bool MaySwitch(ClaimsPrincipal p, IConfiguration config) =>
-        Enabled(config) && (CurrentUser.From(p).Role == Role.Admin || SwitchedFrom(p) is not null);
+    // May this person see the example accounts menu? Admins, or anyone an admin switched to (so they can switch on or back)
+    public static bool MaySwitch(ClaimsPrincipal p, IConfiguration config) => Enabled(config) && MayLogInAs(p);
+
+    // Admins can log in as anyone (to see what they see and fix things for them); the session remembers the admin,
+    // shows a "Back to …" bar, and every change made is logged as done by the admin. Not affected by the examples switch.
+    public static bool MayLogInAs(ClaimsPrincipal p) => CurrentUser.From(p).Role == Role.Admin || SwitchedFrom(p) is not null;
 
     // What each role can do by default, in one line (custom access on an event is listed under it)
     public static string RoleSummary(Role role) => role switch
@@ -59,7 +62,11 @@ public static class ExampleAccounts
         }).ToList();
     }
 
-    public static async Task SignInAsync(HttpContext http, User user, string? switchedFromId = null, string? switchedFromName = null)
+    public static Task SignInAsync(HttpContext http, User user, string? switchedFromId = null, string? switchedFromName = null) =>
+        http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, Principal(user, switchedFromId, switchedFromName),
+            new AuthenticationProperties { IsPersistent = true });
+
+    public static ClaimsPrincipal Principal(User user, string? switchedFromId = null, string? switchedFromName = null)
     {
         var claims = new List<Claim>
         {
@@ -69,8 +76,6 @@ public static class ExampleAccounts
         };
         if (user.AvatarColor is not null) claims.Add(new("avatarColor", user.AvatarColor));
         if (switchedFromId is not null) { claims.Add(new(SwitchedFromClaim, switchedFromId)); claims.Add(new(SwitchedFromNameClaim, switchedFromName ?? "")); }
-        await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
-            new AuthenticationProperties { IsPersistent = true });
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
     }
 }

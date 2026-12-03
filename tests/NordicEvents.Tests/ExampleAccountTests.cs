@@ -27,6 +27,25 @@ public class ExampleAccountTests
         Assert.False(ExampleAccounts.MaySwitch(As(Role.Admin), Config("off")));
     }
 
+    // Logging in as a real account: admins (or a session an admin started) only, whatever the examples setting
+    [Fact] public void OnlyAdminsMayLogInAsSomeoneElse()
+    {
+        Assert.True(ExampleAccounts.MayLogInAs(As(Role.Admin)));
+        Assert.False(ExampleAccounts.MayLogInAs(As(Role.EventManager)));
+        Assert.False(ExampleAccounts.MayLogInAs(As(Role.Staff)));
+        Assert.False(ExampleAccounts.MayLogInAs(As(Role.Finance)));
+        Assert.True(ExampleAccounts.MayLogInAs(As(Role.Staff, switchedFrom: "admin1")));
+    }
+
+    [Fact] public void PrincipalKeepsWhoSwitched()
+    {
+        var p = ExampleAccounts.Principal(new User { Id = "u2", Name = "Tom", Role = Role.Staff }, "admin1", "Ryan");
+        Assert.Equal("u2", CurrentUser.From(p).Id);
+        Assert.Equal(Role.Staff, CurrentUser.From(p).Role);
+        Assert.Equal("admin1", ExampleAccounts.SwitchedFrom(p));
+        Assert.Equal("Ryan", ExampleAccounts.SwitchedFromName(p));
+    }
+
     [Fact] public void OnlyActiveDemoAccountsAreExamples()
     {
         Assert.True(ExampleAccounts.IsExample(new User { Email = "tom@nordic.demo", Active = true }));

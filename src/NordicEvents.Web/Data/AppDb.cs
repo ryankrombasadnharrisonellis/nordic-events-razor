@@ -158,7 +158,20 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
         foreach (var e in ChangeTracker.Entries().Where(e => e.State is EntityState.Modified or EntityState.Added))
             if (e.Metadata.FindProperty("UpdatedAt") is not null) e.Property("UpdatedAt").CurrentValue = DateTime.UtcNow;
         AddActivityForUnloggedChanges();
+        NoteAdminLoggedInAs();
         return base.SaveChangesAsync(ct);
+    }
+
+    // An admin logged in as someone else: what they change is saved as that person, so the log says who really did it
+    private void NoteAdminLoggedInAs()
+    {
+        var user = request?.HttpContext?.User;
+        var admin = user?.FindFirstValue(NordicEvents.Web.Security.ExampleAccounts.SwitchedFromNameClaim);
+        var actor = user?.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(admin) || string.IsNullOrEmpty(actor)) return;
+        var note = $" · done by {admin} while logged in as {user!.FindFirstValue(ClaimTypes.Name)}";
+        foreach (var e in ChangeTracker.Entries<Activity>().Where(e => e.State == EntityState.Added && e.Entity.UserId == actor && !e.Entity.Summary.EndsWith(note)))
+            e.Entity.Summary += note;
     }
 
     // Existing workflow entries describe the operation as a whole. For ordinary saves without one,

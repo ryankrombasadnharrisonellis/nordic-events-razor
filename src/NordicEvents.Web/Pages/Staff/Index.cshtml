@@ -14,10 +14,10 @@
         <select name="upcoming" aria-label="Event assignment"><option value="false" selected="@(!Model.Upcoming)">Any event assignment</option><option value="true" selected="@Model.Upcoming">Has an upcoming event</option></select>
         <button type="submit" class="btn-ghost small">Filter</button>
     </form>
-    <p class="muted small">@Model.Shown.Count of @Model.All.Count people · "In Nordic Events" shows what each person can do when they log in.</p>
+    <p class="muted small">@Model.Shown.Count of @Model.All.Count people · "In Nordic Events" shows what each person can do when they log in.@(Model.Manages ? " Use Access to change it." : "")</p>
     <div class="table-wrap">
         <table>
-            <thead><tr><th>Name</th><th>Based in</th><th>Upcoming events</th><th>Dietary</th><th>In Nordic Events</th></tr></thead>
+            <thead><tr><th>Name</th><th>Based in</th><th>Upcoming events</th><th>Dietary</th><th>In Nordic Events</th>@if (Model.Manages) { <th><span class="sr-only">Actions</span></th> }</tr></thead>
             <tbody>
                 @foreach (var p in Model.Shown)
                 {
@@ -42,9 +42,22 @@
                         </td>
                         <td class="small">@(u.Dietary ?? "None recorded")</td>
                         <td title="@login.Hint"><span class="badge @login.Tone">@login.Text</span><div class="muted small">@login.Hint</div></td>
+                        @if (Model.Manages)
+                        {
+                            <td class="right nowrap">
+                                <a class="btn-ghost small" href="/staff/@u.Id#access">Access</a>
+                                @if (Model.CanLogInAs && u.Id != Model.Me.Id)
+                                {
+                                    <form method="post" asp-page="/Account/Switch" class="inline-form">
+                                        <input type="hidden" name="userId" value="@u.Id" /><input type="hidden" name="back" value="/" />
+                                        <button type="submit" class="btn-ghost small" title="See and change Nordic Events as @u.Name">Log in as</button>
+                                    </form>
+                                }
+                            </td>
+                        }
                     </tr>
                 }
-                @if (Model.Shown.Count == 0) { <tr><td colspan="5" class="muted center">No staff match these filters.</td></tr> }
+                @if (Model.Shown.Count == 0) { <tr><td colspan="@(Model.Manages ? 6 : 5)" class="muted center">No staff match these filters.</td></tr> }
             </tbody>
         </table>
     </div>

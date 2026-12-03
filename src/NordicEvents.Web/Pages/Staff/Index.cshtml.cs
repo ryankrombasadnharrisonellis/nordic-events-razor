@@ -16,6 +16,8 @@ public class IndexModel(AppDb db) : AppPage(db)
     public sealed record Person(User User, List<Event> Upcoming);
     public List<Person> All { get; private set; } = [];
     public List<Person> Shown { get; private set; } = [];
+    public bool Manages => Access.CanManageEvents(Me.Role) && Access.CanEdit(Me.Role);
+    public bool CanLogInAs => ExampleAccounts.MayLogInAs(User);
 
     // What each login can do, in plain words
     public static readonly Dictionary<Role, (string Text, string Hint, string Tone)> Logins = new()

@@ -26,6 +26,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     o.LoginPath = "/login";
     o.LogoutPath = "/logout";
     o.AccessDeniedPath = "/login";
+    o.Events.OnValidatePrincipal = NordicEvents.Web.Security.SessionCheck.ValidateAsync;
 });
 // Login is required on every page unless the page says [AllowAnonymous]
 builder.Services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());

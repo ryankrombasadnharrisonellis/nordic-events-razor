@@ -67,10 +67,14 @@
                             <partial name="_Avatar" model="(me.Name, me.AvatarColor, 32)" />
                         </button>
                         <div class="menu right@(examples.Count > 0 ? " switcher" : "")" hidden data-menu-panel>
-                            <div class="menu-head"><div class="strong">@me.Name</div><div class="muted small">@Fmt.Label(me.Role)@(switchedFromName is not null ? $" · example account" : "")</div></div>
+                            <div class="menu-head"><div class="strong">@me.Name</div><div class="muted small">@Fmt.Label(me.Role)@(switchedFromName is not null ? $" · logged in by {switchedFromName}" : "")</div></div>
                             @if (switchedFromName is not null)
                             {
                                 <form method="post" asp-page="/Account/Switch" asp-page-handler="Back"><input type="hidden" name="back" value="@here" /><button type="submit" class="menu-item strong">← Back to @switchedFromName</button></form>
+                            }
+                            @if (me.Role == Role.Admin && switchedFromName is null)
+                            {
+                                <a class="menu-item" href="/staff">Log in as a team member…</a>
                             }
                             @if (examples.Count > 0)
                             {
@@ -100,7 +104,7 @@
         @if (switchedFromName is not null && me is not null)
         {
             <div class="viewing-as" role="status">
-                <span>You're viewing Nordic Events as <strong>@me.Name</strong> (@Fmt.Label(me.Role)), an example account.</span>
+                <span>You're logged in as <strong>@me.Name</strong> (@NordicEvents.Web.Pages.Staff.IndexModel.Logins[me.Role].Text). You see what they see; anything you change is logged as done by @switchedFromName.</span>
                 <form method="post" asp-page="/Account/Switch" asp-page-handler="Back"><input type="hidden" name="back" value="@here" /><button type="submit" class="btn small">Back to @switchedFromName</button></form>
             </div>
         }
