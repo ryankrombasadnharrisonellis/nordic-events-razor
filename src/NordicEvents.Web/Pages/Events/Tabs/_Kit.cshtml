@@ -51,16 +51,6 @@
     var number = e.Kit.OrderBy(k => order.IndexOf(SectionOf(k))).ThenBy(k => k.SortOrder).Select((k, i) => (k.Id, i + 1)).ToDictionary(x => x.Id, x => x.Item2);
     var shortCount = live.Count(k => Model.Clashes.GetValueOrDefault(k.Id)?.Short == true);
     string Link(string s) => $"?tab=kit&view=list&show={s}{(zone.Length > 0 ? "&zone=" + Uri.EscapeDataString(zone) : "")}";
-    <section class="card materials-head">
-        <div class="card-head"><h3>Shipping & delivery</h3>@if (Model.CanEditDetails) { <a class="btn-ghost small" href="@Model.SettingsLink">Edit</a> }</div>
-        <dl class="dl">
-            <dt>Deliver to</dt><dd>@if (e.DeliveryAddress is null) { <span class="muted">Not set</span> } else { @e.DeliveryAddress }</dd>
-            <dt>Contact</dt><dd>@(e.DeliveryContact ?? "-")</dd>
-            <dt>When</dt><dd>@(e.DeliveryInstructions ?? "-")</dd>
-            <dt>Courier</dt><dd>@(e.Courier ?? "-")</dd>
-            <dt>Who packs</dt><dd>@(e.PackedBy ?? "-")</dd>
-        </dl>
-    </section>
     <section class="card">
         <div class="card-head"><h3>Event materials · @e.Kit.Count items</h3>
             <span class="row gap wrap">
@@ -135,7 +125,7 @@ else if (view == "boxes")
     boxes.AddRange(Enumerable.Range(1, days).Select(i => (i.ToString(), $"Day {i}")));
     var used = e.Kit.Select(k => k.DayBox ?? "").ToHashSet();
     var checkIn = Context.Request.Query["checkin"].FirstOrDefault() == "1" && stage == MaterialsService.Stage.Out;
-    var stages = new[] { (MaterialsService.Stage.Planning, "Plan the list"), (MaterialsService.Stage.Out, "Dispatched"), (MaterialsService.Stage.CheckedIn, "Returned") };
+    var stages = new[] { (MaterialsService.Stage.Planning, "1 · Plan the list"), (MaterialsService.Stage.Out, "2 · Sent to the event"), (MaterialsService.Stage.CheckedIn, "3 · Back in the warehouse") };
     var outRows = e.Kit.Where(k => MaterialBookings.Out.Contains(k.Status)).ToList();
     <section class="card">
         <div class="card-head"><h3>Materials by day box</h3>
@@ -147,6 +137,12 @@ else if (view == "boxes")
         <ol class="stages">
             @foreach (var (st, label) in stages) { <li class="@(st == stage || (st == MaterialsService.Stage.Planning && stage == MaterialsService.Stage.Empty) ? "on" : "")">@label</li> }
         </ol>
+        <p class="muted small">@(stage switch
+        {
+            MaterialsService.Stage.Out => "Everything is out at the event. When the boxes come home, count what came back into the warehouse - stock updates straight away.",
+            MaterialsService.Stage.CheckedIn => "Everything has been counted back into the warehouse stock. Damaged and missing items came off the stock count.",
+            _ => "Put each item in the box for the day it's needed. Sending it takes the stock out of the warehouse until it comes back.",
+        })</p>
         @foreach (var (key, title) in boxes.Where(b => planning || used.Contains(b.Key)))
         {
             var list = e.Kit.Where(k => (k.DayBox ?? "") == key).ToList();
@@ -172,18 +168,18 @@ else if (view == "boxes")
         }
         @if (Model.CanChangeMaterials && stage == MaterialsService.Stage.Out && !checkIn)
         {
-            <p><a class="btn" href="?tab=kit&view=boxes&checkin=1">Book returns in after the event</a></p>
+            <p><a class="btn" href="?tab=kit&view=boxes&checkin=1">Count what came back to the warehouse</a></p>
         }
     </section>
     @if (checkIn)
     {
         <section class="card" id="checkin">
-            <div class="card-head"><h3>Returns</h3></div>
-            <p class="muted small">Count every box that went out: returned, damaged or missing. Printed and consumable items: how many came back unused.</p>
+            <div class="card-head"><h3>Back to the warehouse</h3></div>
+            <p class="muted small">Count what came back to the warehouse. Boxes and kit: how many are back, damaged or missing. Printed and consumable items: how many came back unused. Saving puts them back in the warehouse stock.</p>
             <form method="post" asp-page-handler="MaterialsCheckIn">
                 <div class="table-wrap dense">
                     <table>
-                        <thead><tr><th>Item</th><th class="num">Sent</th><th class="num">Returned</th><th class="num">Damaged</th><th class="num">Missing</th><th class="num">Unused, back</th><th>Note</th></tr></thead>
+                        <thead><tr><th>Item</th><th class="num">Sent</th><th class="num">Back</th><th class="num">Damaged</th><th class="num">Missing</th><th class="num">Unused, back</th><th>Note</th></tr></thead>
                         <tbody>
                             @foreach (var k in outRows)
                             {
@@ -193,7 +189,7 @@ else if (view == "boxes")
                                     <td class="num">@k.Quantity</td>
                                     @if (stockLike)
                                     {
-                                        <td class="num"><input type="number" min="0" name="returned_@k.Id" value="@k.Quantity" aria-label="Returned: @NameOf(k)" /></td>
+                                        <td class="num"><input type="number" min="0" name="returned_@k.Id" value="@k.Quantity" aria-label="Back in the warehouse: @NameOf(k)" /></td>
                                         <td class="num"><input type="number" min="0" name="damaged_@k.Id" value="0" aria-label="Damaged: @NameOf(k)" /></td>
                                         <td class="num"><input type="number" min="0" name="missing_@k.Id" value="0" aria-label="Missing: @NameOf(k)" /></td>
                                         <td></td>
@@ -209,7 +205,7 @@ else if (view == "boxes")
                         </tbody>
                     </table>
                 </div>
-                <div class="form-bar"><button type="submit" class="btn">Save returns</button><a class="btn-ghost" href="?tab=kit&view=boxes">Cancel</a></div>
+                <div class="form-bar"><button type="submit" class="btn">Put back in the warehouse</button><a class="btn-ghost" href="?tab=kit&view=boxes">Cancel</a></div>
             </form>
         </section>
     }
@@ -297,5 +293,15 @@ else
                 </tbody>
             </table>
         </div>
+    </section>
+    <section class="card">
+        <div class="card-head"><h3>Shipping & delivery</h3>@if (Model.CanEditDetails) { <a class="btn-ghost small" href="@Model.SettingsLink">Edit</a> }</div>
+        <dl class="dl">
+            <dt>Deliver to</dt><dd>@if (e.DeliveryAddress is null) { <span class="muted">Not set</span> } else { @e.DeliveryAddress }</dd>
+            <dt>Contact</dt><dd>@(e.DeliveryContact ?? "-")</dd>
+            <dt>When</dt><dd>@(e.DeliveryInstructions ?? "-")</dd>
+            <dt>Courier</dt><dd>@(e.Courier ?? "-")</dd>
+            <dt>Who packs</dt><dd>@(e.PackedBy ?? "-")</dd>
+        </dl>
     </section>
 }
