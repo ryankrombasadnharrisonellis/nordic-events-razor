@@ -1,22 +1,35 @@
 @model (string TemplateId, NordicEvents.Web.Data.ChecklistTemplateItem? Step)
-@* Add or change one step: what needs doing, when (before / during / after, how many days), area and priority *@
+@* The step panel: add or change one step - what needs doing, when (before / during / after, how many days), area and
+   priority. One panel serves every step: js/checklists.js fills it in from the step's Edit button, so the page never
+   reloads or jumps. Without JavaScript the Edit link opens the page with ?step=<id> and the panel shows that step. *@
 @{
     var s = Model.Step;
-    var key = s?.Id ?? "new";
 }
-<form method="post" asp-page-handler="Step" class="form-grid" data-record-form>
-    <input type="hidden" name="templateId" value="@Model.TemplateId" />
-    @if (s is not null) { <input type="hidden" name="stepId" value="@s.Id" /> } else { <input type="hidden" name="formId" value="@NordicEvents.Web.Data.Ids.New()" /> }
-    <label class="field wide"><span class="field-label">What needs doing<span class="req" aria-hidden="true"> *</span></span><input name="title" value="@s?.Title" required maxlength="200" placeholder="e.g. Book shipping for the boxes" /></label>
-    <label class="field"><span class="field-label">When</span>
-        <select name="phase">@foreach (var (phase, title) in NordicEvents.Web.Pages.Checklists.IndexModel.Phases) { <option value="@phase" selected="@((s?.Phase ?? EventPhase.PreEvent) == phase)">@title</option> }</select></label>
-    <div class="field" data-show-field="phase" data-show-values="OnSite" data-show-not="1">
-        <label class="field-label" for="days-@key">Days</label>
-        <input id="days-@key" name="days" type="number" min="0" max="730" value="@(s is null ? 14 : Math.Abs(s.DaysFromStart))" />
-        <span class="field-hint">Before the event: days before it starts. After: days after it ends.</span>
-    </div>
-    <label class="field"><span class="field-label">Area</span><input name="category" value="@s?.Category" list="areas-@key" /><datalist id="areas-@key">@foreach (var a in NordicEvents.Web.Records.Kinds.TaskAreas) { <option value="@a"></option> }</datalist></label>
-    <label class="field"><span class="field-label">Priority</span>
-        <select name="priority">@foreach (var p in Enum.GetValues<Priority>()) { <option value="@p" selected="@((s?.Priority ?? Priority.Medium) == p)">@Fmt.Label(p)</option> }</select></label>
-    <div class="wide"><button type="submit" class="btn small">@(s is null ? "Add step" : "Save step")</button></div>
-</form>
+<dialog class="side-panel" id="step-panel" aria-labelledby="step-panel-title" data-open-now="@(s is not null ? "1" : null)">
+    <form method="post" asp-page-handler="Step" data-record-form data-keep-scroll>
+        <input type="hidden" name="templateId" value="@Model.TemplateId" />
+        <input type="hidden" name="stepId" value="@s?.Id" disabled="@(s is null)" data-step-id />
+        <input type="hidden" name="formId" value="@NordicEvents.Web.Data.Ids.New()" disabled="@(s is not null)" data-form-id />
+        <div class="drawer-head">
+            <h2 id="step-panel-title" data-step-heading>@(s is null ? "Add a step" : "Change this step")</h2>
+            <button type="button" class="btn-ghost small" data-close-dialog aria-label="Close">✕</button>
+        </div>
+        <div class="drawer-body form-grid">
+            <label class="field wide"><span class="field-label">What needs doing<span class="req" aria-hidden="true"> *</span></span><input name="title" value="@s?.Title" required maxlength="200" placeholder="e.g. Book shipping for the boxes" /></label>
+            <label class="field"><span class="field-label">When</span>
+                <select name="phase">@foreach (var (phase, title) in NordicEvents.Web.Pages.Checklists.IndexModel.Phases) { <option value="@phase" selected="@((s?.Phase ?? EventPhase.PreEvent) == phase)">@title</option> }</select></label>
+            <div class="field" data-show-field="phase" data-show-values="OnSite" data-show-not="1">
+                <label class="field-label" for="step-days">How many days</label>
+                <input id="step-days" name="days" type="number" min="0" max="730" value="@(s is null ? 14 : Math.Abs(s.DaysFromStart))" />
+            </div>
+            <label class="field"><span class="field-label">Area</span><input name="category" value="@s?.Category" list="step-areas" placeholder="e.g. Travel" /><datalist id="step-areas">@foreach (var a in NordicEvents.Web.Records.Kinds.TaskAreas) { <option value="@a"></option> }</datalist></label>
+            <label class="field"><span class="field-label">Priority</span>
+                <select name="priority">@foreach (var p in Enum.GetValues<Priority>()) { <option value="@p" selected="@((s?.Priority ?? Priority.Medium) == p)">@Fmt.Label(p)</option> }</select></label>
+            <p class="field-hint wide">Before the event counts back from the day it starts; after the event counts on from the day it ends. Each event works out its own due dates.</p>
+        </div>
+        <div class="drawer-foot">
+            <button type="submit" class="btn" data-step-submit>@(s is null ? "Add step" : "Save step")</button>
+            <button type="button" class="btn-ghost" data-close-dialog>Cancel</button>
+        </div>
+    </form>
+</dialog>

@@ -2,104 +2,136 @@
 @model NordicEvents.Web.Pages.Checklists.IndexModel
 @{
     ViewData["Title"] = "Checklists - starting tasks";
-    ViewData["Subtitle"] = "Every new event starts with these tasks. Change, add or remove steps here - new events always get the latest list. Events already created keep their tasks.";
+    ViewData["Subtitle"] = "Every new event starts with the tasks on its checklist. Change them here - new events get the latest list, events already created keep their tasks.";
     var t = Model.Current;
-    var typed = Model.All.Where(x => x.EventType is not null).Select(x => Fmt.Label(x.EventType).ToLowerInvariant()).ToList();
+    var typed = Model.All.Where(x => x.EventType is not null).Select(x => Fmt.Label(x.EventType).ToLowerInvariant() + " events").ToList();
+    var editing = Model.Manage && t is not null ? t.Items.FirstOrDefault(i => i.Id == Model.Step) : null;
+    string UsedFor(ChecklistTemplate x) => x.EventType is null ? "Every event type without its own checklist" : $"{Fmt.Label(x.EventType)} events";
 }
 @section HeroActions {
     <a class="btn-ghost" href="/tasks">← Tasks</a>
+    @if (Model.Manage) { <button type="button" class="btn" data-open-dialog="new-checklist">+ New checklist</button> }
 }
 @section HeroExtra {
     <div class="hero-tiles">
         @foreach (var x in Model.All)
         {
-            <a class="hero-tile@(x.Id == t?.Id ? " on" : "")" href="/checklists?pick=@x.Id" aria-current="@(x.Id == t?.Id ? "page" : null)"><b>@x.Name</b><small>@x.Items.Count steps · @(x.EventType is null ? "default for every event" : $"used for {Fmt.Label(x.EventType).ToLowerInvariant()}s")</small></a>
+            <a class="hero-tile@(x.Id == t?.Id ? " on" : "")" href="/checklists?pick=@x.Id" aria-current="@(x.Id == t?.Id ? "page" : null)"><b>@x.Name</b><small>@x.Items.Count steps · @(x.EventType is null ? "default for every event" : $"for {Fmt.Label(x.EventType).ToLowerInvariant()} events")</small></a>
         }
     </div>
 }
 
-@if (Model.Manage)
-{
-    <details class="tab-extra">
-        <summary>+ New checklist</summary>
-        <form method="post" asp-page-handler="Checklist" class="form-grid">
-            <input type="hidden" name="formId" value="@NordicEvents.Web.Data.Ids.New()" />
-            <label class="field wide"><span class="field-label">Name<span class="req" aria-hidden="true"> *</span></span><input name="name" required maxlength="120" /></label>
-            <label class="field"><span class="field-label">Used for</span>
-                <select name="eventType"><option value="">Any event type without its own checklist</option>@foreach (var et in Enum.GetValues<EventType>()) { <option value="@et">@Fmt.Label(et)</option> }</select>
-                <span class="field-hint">New events of this type start with it</span></label>
-            <label class="field"><span class="field-label">Start from</span>
-                <select name="copyFromId"><option value="">Empty - add the steps yourself</option>@foreach (var x in Model.All) { <option value="@x.Id" selected="@(x.Id == t?.Id)">A copy of "@x.Name"</option> }</select></label>
-            <label class="field wide"><span class="field-label">Description</span><textarea name="description" rows="2"></textarea></label>
-            <div class="wide"><button type="submit" class="btn small">Create checklist</button></div>
-        </form>
-    </details>
-}
-
 @if (t is not null)
 {
-    <section class="card">
-        <div class="card-head"><h3>@t.Name</h3></div>
-        @if (t.Description is not null) { <p class="muted">@t.Description</p> }
-        <div class="notice">@if (t.EventType is not null) { <text>New </text><strong>@Fmt.Label(t.EventType).ToLowerInvariant()</strong><text> events start with these @t.Items.Count tasks.</text> } else { <text>The </text><strong>default list</strong><text>: new events start with these @t.Items.Count tasks unless their type has its own checklist@(typed.Count > 0 ? $" ({string.Join(", ", typed)})" : "").</text> }
-            Due dates are counted from each event's dates and the tasks go to the event owner.</div>
-
-        @if (Model.Manage)
-        {
-            <details class="tab-extra">
-                <summary>Edit this checklist</summary>
-                <form method="post" asp-page-handler="Checklist" class="form-grid">
-                    <input type="hidden" name="id" value="@t.Id" />
-                    <label class="field wide"><span class="field-label">Name</span><input name="name" value="@t.Name" required maxlength="120" /></label>
-                    <label class="field"><span class="field-label">Used for</span>
-                        <select name="eventType"><option value="">Any event type without its own checklist</option>@foreach (var et in Enum.GetValues<EventType>()) { <option value="@et" selected="@(t.EventType == et)">@Fmt.Label(et)</option> }</select></label>
-                    <label class="field wide"><span class="field-label">Description</span><textarea name="description" rows="2">@t.Description</textarea></label>
-                    <div class="wide row gap"><button type="submit" class="btn small">Save checklist</button></div>
-                </form>
-                <form method="post" asp-page-handler="DeleteChecklist" class="delete-bar">
-                    <input type="hidden" name="id" value="@t.Id" />
-                    <button type="submit" class="btn-ghost danger-text" data-confirm="Delete this checklist? Events already created keep their tasks.">Delete checklist</button>
-                </form>
-            </details>
-            <details class="tab-extra" open="@(t.Items.Count == 0)">
-                <summary>+ Add step</summary>
-                <partial name="_StepForm" model="(t.Id, (ChecklistTemplateItem?)null)" />
-            </details>
-        }
+    <section class="card checklist">
+        <div class="checklist-head">
+            <div>
+                <h3>@t.Name</h3>
+                <p class="muted small">Used for: @UsedFor(t)@(t.EventType is null && typed.Count > 0 ? $" ({string.Join(", ", typed)} have their own)" : "") · @t.Items.Count steps</p>
+                @if (t.Description is not null) { <p class="checklist-desc">@t.Description</p> }
+            </div>
+            @if (Model.Manage)
+            {
+                <div class="checklist-actions">
+                    <button type="button" class="btn" data-step-new>+ Add step</button>
+                    <button type="button" class="btn-ghost" data-open-dialog="checklist-details">Rename or change type</button>
+                </div>
+            }
+        </div>
+        <p class="notice">Each step becomes a task on the new event, given to the event owner, with its due date worked out from the event's dates.@(Model.Manage ? " Click a step to change it." : "")</p>
 
         @foreach (var (phase, title) in NordicEvents.Web.Pages.Checklists.IndexModel.Phases)
         {
             var steps = t.Items.Where(i => i.Phase == phase).ToList();
             <h4>@title · @steps.Count</h4>
             <div class="table-wrap dense">
-                <table>
-                    <thead><tr><th>When</th><th>Step</th><th>Area</th><th>Priority</th></tr></thead>
+                <table class="steps-table">
+                    <thead><tr><th class="col-when">When</th><th>Step</th><th class="col-area">Area</th><th class="col-prio">Priority</th>@if (Model.Manage) { <th class="col-actions"><span class="sr-only">Change or delete</span></th> }</tr></thead>
                     <tbody>
                         @foreach (var i in steps)
                         {
-                            <tr id="step-@i.Id">
+                            <tr id="step-@i.Id" class="@(Model.Manage ? "step-row" : null)@(i.Id == Model.Saved ? " just-saved" : null)"
+                                data-step="@i.Id" data-title="@i.Title" data-phase="@i.Phase" data-days="@Math.Abs(i.DaysFromStart)" data-category="@i.Category" data-priority="@i.Priority">
                                 <td class="small strong">@NordicEvents.Web.Pages.Checklists.IndexModel.Timing(i)</td>
-                                <td>@if (Model.Manage) { <a href="/checklists?pick=@t.Id&step=@i.Id#step-@i.Id">@i.Title</a> } else { @i.Title }</td>
+                                <td>@i.Title</td>
                                 <td class="small">@(i.Category ?? "-")</td>
                                 <td>@if (i.Priority is Priority.High or Priority.Urgent) { <span class="badge @Fmt.Tone(i.Priority)">@Fmt.Label(i.Priority)</span> } else { <span class="muted small">@Fmt.Label(i.Priority)</span> }</td>
+                                @if (Model.Manage)
+                                {
+                                    <td class="right">
+                                        <div class="row-actions">
+                                            <a class="btn-ghost small" href="/checklists?pick=@t.Id&step=@i.Id" data-step-edit>Edit</a>
+                                            <form method="post" asp-page-handler="DeleteStep" class="inline-form" data-keep-scroll>
+                                                <input type="hidden" name="templateId" value="@t.Id" /><input type="hidden" name="stepId" value="@i.Id" />
+                                                <button type="submit" class="btn-ghost small danger-text" data-confirm="Delete the step “@i.Title”? Events already created keep their tasks.">Delete</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                }
                             </tr>
-                            @if (Model.Manage && Model.Step == i.Id)
-                            {
-                                <tr><td colspan="4">
-                                    <partial name="_StepForm" model="(t.Id, (ChecklistTemplateItem?)i)" />
-                                    <form method="post" asp-page-handler="DeleteStep" class="delete-bar">
-                                        <input type="hidden" name="templateId" value="@t.Id" /><input type="hidden" name="stepId" value="@i.Id" />
-                                        <button type="submit" class="btn-ghost danger-text small" data-confirm="Delete this step? Events already created keep their tasks.">Delete step</button>
-                                        <a class="btn-ghost small" href="/checklists?pick=@t.Id">Cancel</a>
-                                    </form>
-                                </td></tr>
-                            }
                         }
-                        @if (steps.Count == 0) { <tr><td colspan="4" class="muted center">@(phase == EventPhase.OnSite ? "No steps during the event - the day itself is run from the event page" : "No steps")</td></tr> }
+                        @if (steps.Count == 0) { <tr><td colspan="@(Model.Manage ? 5 : 4)" class="muted center">@(phase == EventPhase.OnSite ? "No steps during the event - the day itself is run from the event page" : "No steps yet")</td></tr> }
                     </tbody>
                 </table>
             </div>
         }
-        <p class="muted small">A step only belongs here if someone has to do it. Things the system already tracks (unbooked hotels, missing slides, pending payments) show up on each event's "Needs attention" list instead.</p>
+        <p class="muted small">Only add steps someone has to do. Things the system already tracks (unbooked hotels, missing slides, pending payments) show on each event's "Needs attention" list instead.</p>
     </section>
+
+    @if (Model.Manage)
+    {
+        <partial name="_StepForm" model="(t.Id, editing)" />
+
+        <dialog class="side-panel" id="checklist-details" aria-labelledby="checklist-details-title">
+            <form method="post" asp-page-handler="Checklist">
+                <input type="hidden" name="id" value="@t.Id" />
+                <div class="drawer-head">
+                    <h2 id="checklist-details-title">Rename or change type</h2>
+                    <button type="button" class="btn-ghost small" data-close-dialog aria-label="Close">✕</button>
+                </div>
+                <div class="drawer-body form-grid">
+                    <label class="field wide"><span class="field-label">Name<span class="req" aria-hidden="true"> *</span></span><input name="name" value="@t.Name" required maxlength="120" /></label>
+                    <label class="field wide"><span class="field-label">Used for</span>
+                        <select name="eventType"><option value="">Every event type without its own checklist</option>@foreach (var et in Enum.GetValues<EventType>()) { <option value="@et" selected="@(t.EventType == et)">@Fmt.Label(et) events</option> }</select></label>
+                    <label class="field wide"><span class="field-label">Description</span><textarea name="description" rows="3">@t.Description</textarea></label>
+                </div>
+                <div class="drawer-foot">
+                    <button type="submit" class="btn">Save</button>
+                    <button type="button" class="btn-ghost" data-close-dialog>Cancel</button>
+                    <button type="submit" class="btn-ghost danger-text push-right" formaction="@Url.Page("/Checklists/Index", "DeleteChecklist")" formnovalidate data-confirm="Delete the checklist “@t.Name”? Events already created keep their tasks.">Delete checklist</button>
+                </div>
+            </form>
+        </dialog>
+    }
+}
+
+@if (Model.Manage)
+{
+    <dialog class="side-panel" id="new-checklist" aria-labelledby="new-checklist-title">
+        <form method="post" asp-page-handler="Checklist">
+            <input type="hidden" name="formId" value="@NordicEvents.Web.Data.Ids.New()" />
+            <div class="drawer-head">
+                <h2 id="new-checklist-title">New checklist</h2>
+                <button type="button" class="btn-ghost small" data-close-dialog aria-label="Close">✕</button>
+            </div>
+            <div class="drawer-body form-grid">
+                <label class="field wide"><span class="field-label">Name<span class="req" aria-hidden="true"> *</span></span><input name="name" required maxlength="120" placeholder="e.g. Practitioner workshop" /></label>
+                <label class="field wide"><span class="field-label">Used for</span>
+                    <select name="eventType"><option value="">Every event type without its own checklist</option>@foreach (var et in Enum.GetValues<EventType>()) { <option value="@et">@Fmt.Label(et) events</option> }</select>
+                    <span class="field-hint">New events of this type start with it</span></label>
+                <label class="field wide"><span class="field-label">Start from</span>
+                    <select name="copyFromId"><option value="">Empty - add the steps yourself</option>@foreach (var x in Model.All) { <option value="@x.Id" selected="@(x.Id == t?.Id)">A copy of "@x.Name"</option> }</select></label>
+                <label class="field wide"><span class="field-label">Description</span><textarea name="description" rows="3"></textarea></label>
+            </div>
+            <div class="drawer-foot">
+                <button type="submit" class="btn">Create checklist</button>
+                <button type="button" class="btn-ghost" data-close-dialog>Cancel</button>
+            </div>
+        </form>
+    </dialog>
+}
+
+@section Scripts {
+    <script src="~/js/record-form.js" asp-append-version="true"></script>
+    <script src="~/js/checklists.js" asp-append-version="true"></script>
 }

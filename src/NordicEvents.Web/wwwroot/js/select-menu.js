@@ -95,7 +95,7 @@
   function open(select) {
     close(false);
     const { el, entries } = build(select);
-    document.body.append(el);
+    (select.closest('dialog[open]') ?? document.body).append(el); // inside an open panel, or the page can't reach it
     menu = { select, el, entries, active: -1 };
     select.setAttribute('aria-expanded', 'true');
     place();

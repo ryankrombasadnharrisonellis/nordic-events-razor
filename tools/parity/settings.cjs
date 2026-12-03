@@ -119,18 +119,18 @@ async function razor(browser, username) {
     const base = await db.checklistTemplate.findFirst({ where: { eventType: null }, include: { items: true } });
     await p.goto(`${R}/tasks`);
     await p.getByRole('link', { name: 'Checklists' }).click();
-    await p.locator('details.tab-extra summary', { hasText: '+ New checklist' }).click();
-    await p.fill('input[name="name"]', `Check list ${stamp}`);
-    await p.selectOption('select[name="copyFromId"]', base.id);
+    await p.getByRole('button', { name: '+ New checklist' }).click();
+    await p.fill('#new-checklist input[name="name"]', `Check list ${stamp}`);
+    await p.selectOption('#new-checklist select[name="copyFromId"]', base.id);
     await p.getByRole('button', { name: 'Create checklist' }).click();
     const made = await db.checklistTemplate.findFirst({ where: { name: `Check list ${stamp}` }, include: { items: true } });
     assert.equal(made.items.length, base.items.length, 'copied every step');
-    await p.locator('details.tab-extra summary', { hasText: '+ Add step' }).click();
-    const stepForm = p.locator('details[open] form:has(input[name="formId"])').last();
+    await p.getByRole('button', { name: '+ Add step' }).click();
+    const stepForm = p.locator('#step-panel form');
     await stepForm.locator('input[name="title"]').fill(`Check step ${stamp}`);
     await stepForm.locator('input[name="days"]').fill('-30');
     const sent = await p.evaluate(async () => {
-      const f = [...document.querySelectorAll('details[open] form')].find((x) => x.querySelector('input[name="title"]')?.value.startsWith('Check step'));
+      const f = document.querySelector('#step-panel form');
       const send = () => fetch(f.action, { method: 'POST', body: new FormData(f), redirect: 'manual' }).then((r) => (r.type === 'opaqueredirect' ? 302 : r.status));
       return [await send(), await send()];
     });
@@ -139,9 +139,9 @@ async function razor(browser, username) {
     assert.equal(steps.length, 1, 'sent twice, added once'); assert.equal(steps[0].daysFromStart, -30, 'before the event = days before the start');
     const st = await razor(browser, 'tom');
     await st.page.goto(`${R}/checklists?pick=${made.id}`);
-    assert.equal(await st.page.locator('summary', { hasText: '+ Add step' }).count(), 0, 'staff: read only');
+    assert.equal(await st.page.locator('[data-step-new], [data-step-edit], #step-panel').count(), 0, 'staff: read only');
     await p.goto(`${R}/checklists?pick=${made.id}`);
-    await p.locator('details.tab-extra summary', { hasText: 'Edit this checklist' }).click();
+    await p.getByRole('button', { name: 'Rename or change type' }).click();
     await p.getByRole('button', { name: 'Delete checklist' }).click({ noWaitAfter: false }).catch(() => {});
     log(`checklists: copy of "${base.name}" (${base.items.length} steps), a step 30 days before added once, staff read-only`);
     for (const x of [a, l, t, st]) assert.deepEqual(x.errors, [], 'browser console clean');

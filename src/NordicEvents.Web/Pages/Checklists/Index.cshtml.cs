@@ -14,7 +14,8 @@ public class IndexModel(AppDb db) : AppPage(db)
     public static readonly (EventPhase Phase, string Title)[] Phases = [(EventPhase.PreEvent, "Before the event"), (EventPhase.OnSite, "During the event"), (EventPhase.PostEvent, "After the event")];
 
     [BindProperty(SupportsGet = true)] public string? Pick { get; set; }
-    [BindProperty(SupportsGet = true)] public string? Step { get; set; } // the step being edited
+    [BindProperty(SupportsGet = true)] public string? Step { get; set; } // the step being edited (opens its panel; without JavaScript too)
+    [BindProperty(SupportsGet = true)] public string? Saved { get; set; } // the step just added or saved, shown highlighted
 
     public List<ChecklistTemplate> All { get; private set; } = [];
     public ChecklistTemplate? Current { get; private set; }
@@ -36,10 +37,12 @@ public class IndexModel(AppDb db) : AppPage(db)
 
     public async Task<IActionResult> OnGetAsync() { await LoadAsync(); return Page(); }
 
-    private IActionResult Back(string? templateId, string? problem = null, string? ok = null)
+    private IActionResult Back(string? templateId, string? problem = null, string? ok = null, string? saved = null)
     {
         if (problem is not null) TempData["Problem"] = problem; else if (ok is not null) Flash(ok);
-        return Redirect("/checklists" + (templateId is null ? "" : "?pick=" + Uri.EscapeDataString(templateId)));
+        var url = "/checklists" + (templateId is null ? "" : "?pick=" + Uri.EscapeDataString(templateId));
+        if (problem is null && saved is not null && templateId is not null) url += "&saved=" + Uri.EscapeDataString(saved);
+        return Redirect(url);
     }
 
     private static string? Text(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
@@ -102,22 +105,25 @@ public class IndexModel(AppDb db) : AppPage(db)
         if (Text(title) is not { } t) return Back(templateId, "Say what needs doing");
         if (Math.Abs(days) > 730) return Back(templateId, "Timing must be a whole number of days");
         await using var tx = await Db.Database.BeginTransactionAsync();
+        string savedId;
         if (stepId is null)
         {
             var newId = formId is not null && System.Text.RegularExpressions.Regex.IsMatch(formId, "^c[0-9a-z]{24}$") ? formId : Ids.New();
             if (await Db.ChecklistTemplateItems.AnyAsync(i => i.Id == newId)) return Back(templateId);
+            savedId = newId;
             Db.ChecklistTemplateItems.Add(new ChecklistTemplateItem { Id = newId, TemplateId = templateId, Title = t, Phase = phase, DaysFromStart = DaysFor(phase, days), Category = Text(category), Priority = priority, SortOrder = 999 });
         }
         else
         {
             var it = await Db.ChecklistTemplateItems.FirstOrDefaultAsync(i => i.Id == stepId && i.TemplateId == templateId);
             if (it is null) return Back(templateId, "That step no longer exists");
+            savedId = it.Id;
             it.Title = t; it.Phase = phase; it.DaysFromStart = DaysFor(phase, days); it.Category = Text(category); it.Priority = priority;
         }
         await Db.SaveChangesAsync();
         await RenumberAsync(templateId);
         await tx.CommitAsync();
-        return Back(templateId, ok: stepId is null ? "Step added." : "Step saved.");
+        return Back(templateId, ok: stepId is null ? "Step added." : "Step saved.", saved: savedId);
     }
 
     private void LogRemoval(string entity, string id, string name) =>
