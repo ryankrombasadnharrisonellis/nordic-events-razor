@@ -57,7 +57,7 @@ public static class GuideBuilder
     public sealed record SpeakerCard(string Id, string Name, string? Role, string? Bio, string? Photo, List<(string When, string Title)> Sessions);
     // Staff attending: names and days only - nobody is called out with a personal role or duties (Ryan, 2 Dec)
     public sealed record TeamMember(string Name, string? Days, bool Lead);
-    public sealed record HotelCard(string? Who, string Name, string? Address, string? Note, List<string> People, string MapUrl);
+    public sealed record HotelCard(string? Who, string Name, string? Address, string? Note, List<string> People, string MapUrl, bool FromEvent = false);
     public sealed record Resource(string Name, string Ext, string? Size, string Url, bool Download);
 
     private static readonly CultureInfo GB = CultureInfo.GetCultureInfo("en-GB");
@@ -167,7 +167,7 @@ public static class GuideBuilder
                 var times = string.Join(" · ", new[] { e.HotelCheckInTime is { } i ? $"Check-in from {i}" : null, e.HotelCheckOutTime is { } o ? $"check-out by {o}" : null }.OfType<string>());
                 hotels.Add(new(h.Role ?? "Hotel", h.Name, h.Address, times.Length > 0 ? times : null,
                     e.Staff.Where(p => p.HotelId == h.Id && p.Status != AttendanceStatus.Declined).Select(p => p.Name).Order().ToList(),
-                    GoogleMaps(string.Join(", ", new[] { h.Name, h.Address }.OfType<string>()))));
+                    GoogleMaps(string.Join(", ", new[] { h.Name, h.Address }.OfType<string>())), FromEvent: true));
             }
         foreach (var h in content.Hotels)
         {

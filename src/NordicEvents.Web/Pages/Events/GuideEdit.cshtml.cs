@@ -17,6 +17,19 @@ public class GuideEditModel(AppDb db, GuideService guides) : AppPage(db)
     [BindProperty] public string? FromAirportText { get; set; }
     [BindProperty] public string? GoingHomeText { get; set; }
     [BindProperty] public long Stamp { get; set; }
+    // Where the person came from on the preview (its tab), and the editor step they were on when they saved
+    [BindProperty(SupportsGet = true)] public string? Back { get; set; }
+    [BindProperty] public string? At { get; set; }
+
+    // Editor step → the preview tab that shows it
+    private static readonly Dictionary<string, string> StepTab = new()
+    {
+        ["overview"] = "overview", ["setup"] = "setup", ["days"] = "programme", ["roles"] = "roles",
+        ["travel"] = "travel", ["practical"] = "practical", ["downloads"] = "resources", ["contacts"] = "contacts",
+    };
+    private static readonly HashSet<string> PreviewTabs = [.. StepTab.Values, "speakers"];
+    public string? BackTab => Back is not null && PreviewTabs.Contains(Back) ? Back : null;
+    public string PreviewUrl(string? tab = null) => $"/events/{Id}/guides/{GuideKinds.Slug(GuideKind)}/preview" + ((tab ?? BackTab) is { } t ? $"#{t}" : "");
 
     public Event Event { get; private set; } = null!;
     public string GuideKind { get; private set; } = GuideKinds.Delegate;
@@ -78,6 +91,8 @@ public class GuideEditModel(AppDb db, GuideService guides) : AppPage(db)
         }
         Flash(_guide.Enabled ? "Saved. Everyone with the link sees the changes." : "Saved. The link is off, so only the team can see it for now.");
         var slug = GuideKinds.Slug(GuideKind);
-        return Redirect(then == "preview" ? $"/events/{Id}/guides/{slug}/preview" : $"/events/{Id}/guides/{slug}/edit");
+        var at = At is not null && StepTab.ContainsKey(At) ? At : null;
+        if (then == "preview") return Redirect(PreviewUrl(BackTab ?? (at is null ? null : StepTab[at])));
+        return Redirect($"/events/{Id}/guides/{slug}/edit" + (BackTab is { } b ? $"?back={b}" : "") + (at is null ? "" : $"#{at}"));
     }
 }

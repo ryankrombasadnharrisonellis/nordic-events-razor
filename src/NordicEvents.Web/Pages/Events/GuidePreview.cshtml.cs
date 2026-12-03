@@ -26,7 +26,7 @@ public class GuidePreviewModel(AppDb db, GuideService guides) : AppPage(db)
         var view = await guides.ViewAsync(g, d => $"/events/{e.Id}?handler=DownloadDocument&documentId={Uri.EscapeDataString(d.Id)}");
         if (view is null) return NotFound();
         var canEdit = rights.Full && Access.CanEdit(Me.Role);
-        Guide = new(view, e.City, view.Version(), null, $"/events/{e.Id}/guides", canEdit ? $"/events/{e.Id}/guides/{GuideKinds.Slug(kind)}/edit" : null, g.Enabled);
+        Guide = new(view, e.City, view.Version(), null, $"/events/{e.Id}/guides", canEdit ? $"/events/{e.Id}/guides/{GuideKinds.Slug(kind)}/edit" : null, g.Enabled, canEdit ? $"/events/{e.Id}" : null);
         return Page();
     }
 }

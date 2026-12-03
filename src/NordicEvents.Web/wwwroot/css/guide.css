@@ -30,6 +30,27 @@ p{margin:0;max-width:65ch}
 .updated-bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;border-radius:999px;background:var(--headline);color:var(--on-brand);box-shadow:0 6px 24px rgba(0,0,0,.18)}
 .updated-bar button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:4px 14px;background:var(--paper);color:var(--headline);cursor:pointer}
 
+/* "Edit on the page" (team preview, editors only - guide-edit.js). Written boxes: dashed blue outline + "Edit" tag;
+   parts from the event: grey tag saying where to change them. Hidden unless body.editing. */
+.edit-toggle{font:inherit;font-weight:700;border:0;border-radius:999px;padding:5px 16px;background:var(--paper);color:var(--ink);cursor:pointer}
+.edit-toggle[aria-pressed="true"]{background:var(--accent);color:var(--ink)}
+.edit-help{display:flex;gap:6px 22px;justify-content:center;flex-wrap:wrap;padding:8px 16px;background:var(--tint-10);color:var(--ink);font-size:14px;text-align:center}
+.edit-help b{color:var(--headline)}
+.edit-help .from-key{color:var(--muted)}
+.edit-pill,.edit-note,.from-pill,.edit-strip{display:none}
+body.editing .editable{position:relative;outline:2px dashed var(--tint-60);outline-offset:4px;border-radius:6px;cursor:pointer;transition:outline-color .15s,background-color .15s}
+body.editing .editable:hover,body.editing .editable:focus-within{outline:2px solid var(--headline);background-color:var(--tint-10)}
+body.editing .edit-pill{display:inline-block;position:absolute;top:-14px;right:-6px;z-index:3;font-family:var(--font-display);font-size:13px;font-weight:700;line-height:1;padding:5px 10px;border-radius:999px;background:var(--headline);color:var(--on-brand);text-decoration:none;box-shadow:0 2px 6px rgba(0,0,0,.15);white-space:nowrap}
+body.editing .edit-note{display:block;flex-basis:100%;grid-column:1/-1;margin-top:6px;font-size:13px;font-style:italic;color:var(--muted)}
+body.editing .from-event{position:relative;outline:1px dotted var(--grey-10);outline-offset:4px;border-radius:6px}
+body.editing .from-pill{display:inline-block;position:absolute;top:-14px;right:-6px;z-index:3;font-family:var(--font-display);font-size:13px;font-weight:500;line-height:1;padding:5px 10px;border-radius:999px;background:var(--grey-10);color:var(--ink);text-decoration:none;white-space:nowrap}
+body.editing .from-pill:hover,body.editing .edit-pill:hover{text-decoration:underline}
+body.editing .band .from-pill{position:static;align-self:center;margin-left:auto;background:var(--paper)}
+body.editing .band .editable{outline-color:var(--tint-40)}
+body.editing .band .editable:hover{background-color:transparent;outline-color:var(--paper)}
+body.editing .edit-strip{display:flex;gap:4px 8px;flex-wrap:wrap;align-items:baseline;padding:10px 14px;border-radius:10px;background:var(--tint-10);font-size:14px}
+body.editing .edit-strip a{font-weight:700}
+
 /* Header: the event card */
 .band{background:var(--headline);color:var(--on-brand);position:relative;overflow:hidden}
 .band-top{padding-block:20px 0}
@@ -201,7 +222,7 @@ footer.foot .sites{color:var(--headline);font-weight:700}
 }
 @media (prefers-reduced-motion:no-preference){ .view.on{animation:fade .18s ease-out} @keyframes fade{from{opacity:.4} to{opacity:1}} }
 @media print{
-  nav.tabs,.days,.copy,.updated-bar,.preview-bar{display:none!important}
+  nav.tabs,.days,.copy,.updated-bar,.preview-bar,.edit-help,.edit-strip,.edit-pill,.edit-note,.from-pill{display:none!important}
   .js .view:not(.on),.js .day:not(.on){display:flex!important}
   .band{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

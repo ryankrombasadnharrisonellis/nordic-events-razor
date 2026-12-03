@@ -9,6 +9,16 @@
     var (main, accent) = v.TitleLines(Model.City);
     Microsoft.AspNetCore.Html.HtmlString R(string? text) => GuideBuilder.Rich(text);
     string Initial(string name) => (name.StartsWith("Dr ", StringComparison.Ordinal) ? name[3..] : name).Trim() is { Length: > 0 } n ? n[..1].ToUpperInvariant() : "?";
+    // "Edit on the page" (team preview, editors only): each written part says which step and box of the editor it comes
+    // from (data-edit="step field"); each part filled in from the event says where to change it (data-from="link|tab name").
+    // guide-edit.js turns these into click-to-edit boxes. On the public link none of this is written.
+    var ed = Model.EditUrl is not null && Model.EventUrl is not null;
+    string? E(string step, string field) => ed ? $"{step} {field}" : null;
+    string? From(string where, string label) => ed ? $"{Model.EventUrl}{where}|{label}" : null;
+    string? Note(string? text) => ed ? text : null;
+    string? Step(string step) => ed ? step : null;
+    var agenda = From("?tab=agenda", "Agenda & speakers");
+    var hotelIndex = 0;
 }
 <!doctype html>
 <html lang="en" class="no-js">
@@ -25,13 +35,13 @@
     <link rel="stylesheet" href="~/css/guide.css" asp-append-version="true" />
     <script>document.documentElement.className = 'js';</script>
 </head>
-<body data-tz="@v.Timezone" data-version="@Model.Version" data-version-url="@Model.VersionUrl" style="@(v.Accent is null ? null : $"--accent: {v.Accent}")">
+<body data-tz="@v.Timezone" data-version="@Model.Version" data-version-url="@Model.VersionUrl" data-edit-url="@(ed ? Model.EditUrl : null)" style="@(v.Accent is null ? null : $"--accent: {v.Accent}")">
     @if (Model.PreviewBack is not null)
     {
         <div class="preview-bar" role="note">
             <span>Preview · @(Model.LinkOn ? "this is what people with the link see" : "the link is off, so only the team can see this")</span>
             <a href="@Model.PreviewBack">Back to the guides</a>
-            @if (Model.EditUrl is not null) { <a href="@Model.EditUrl">Edit the text</a> }
+            @if (Model.EditUrl is not null) { <a href="@Model.EditUrl" class="edit-all">Edit the text</a> }
         </div>
     }
     <header class="band">
@@ -43,8 +53,8 @@
             <h1><span>@main</span>@if (accent is not null) { <span class="accent">@accent</span> }</h1>
         </div>
         <div class="wrap band-meta">
-            @if (v.Theme is not null) { <p class="theme">@v.Theme</p> }
-            <div class="meta"><b>@v.DatesLine</b>@if (v.VenueLine.Length > 0) { <span>@v.VenueLine</span> }</div>
+            @if (v.Theme is not null) { <p class="theme" data-edit="@E("overview", "Input.Theme")">@v.Theme</p> }
+            <div class="meta" data-from="@From("/settings", "Event settings")"><b>@v.DatesLine</b>@if (v.VenueLine.Length > 0) { <span>@v.VenueLine</span> }</div>
         </div>
     </header>
     <nav class="tabs" aria-label="Sections"><div class="wrap rail">
@@ -53,19 +63,19 @@
 
     <main><div class="wrap">
         @* Overview *@
-        <div class="view" data-view="overview" id="tab-overview">
+        <div class="view" data-view="overview" id="tab-overview" data-step="@Step("overview")">
             <section>
                 <div class="eyebrow">@v.WelcomeEyebrow</div>
-                @if (v.Welcome is not null) { <p class="lede">@R(v.Welcome)</p> }
-                @if (v.WelcomeContact is not null) { <p class="muted">@R(v.WelcomeContact)</p> }
+                @if (v.Welcome is not null) { <p class="lede" data-edit="@E("overview", "Input.Welcome")">@R(v.Welcome)</p> }
+                @if (v.WelcomeContact is not null) { <p class="muted" data-edit="@E("overview", "Input.WelcomeContact")">@R(v.WelcomeContact)</p> }
             </section>
             @if (v.Countdown is { } cd)
             {
-                <div class="countdown"><b>@cd.Big</b>@if (cd.Live) { <span>See the <a href="#programme">programme</a> for what's on now</span> } else { <span>@cd.Text</span> }</div>
+                <div class="countdown" data-edit="@E("overview", "Input.CountdownLabel")" data-edit-note="@Note("The number counts down by itself")"><b>@cd.Big</b>@if (cd.Live) { <span>See the <a href="#programme">programme</a> for what's on now</span> } else { <span>@cd.Text</span> }</div>
             }
             <section>
                 <h2>At a glance</h2>
-                <div class="grid">
+                <div class="grid" data-edit="@E("overview", "Input.Glance[0].K")" data-edit-note="@Note(v.IsStaff ? "When, Where, delegates and staff hotel come from the event" : "When and Where come from the event")">
                     @foreach (var g in v.Glance)
                     {
                         <div class="panel fact"><span class="k">@g.K</span><span class="v">@R(g.V)</span>@if (g.S is not null) { <span class="s">@R(g.S)</span> }</div>
@@ -77,9 +87,10 @@
                 <section>
                     <h2>Times to remember</h2>
                     <div class="times">
-                        @foreach (var k in v.KeyTimes)
+                        @for (var i = 0; i < v.KeyTimes.Count; i++)
                         {
-                            <div class="@(k.Hot ? "hot" : null)"><span class="d">@k.D</span><span class="t">@R(k.T)</span><span>@R(k.S)</span></div>
+                            var k = v.KeyTimes[i];
+                            <div class="@(k.Hot ? "hot" : null)" data-edit="@E("overview", $"Input.KeyTimes[{i}].D")"><span class="d">@k.D</span><span class="t">@R(k.T)</span><span>@R(k.S)</span></div>
                         }
                     </div>
                 </section>
@@ -89,22 +100,22 @@
         @* Set-up (staff) *@
         @if (v.Tabs.Any(t => t.Id == "setup"))
         {
-            <div class="view" data-view="setup" id="tab-setup">
+            <div class="view" data-view="setup" id="tab-setup" data-step="@Step("setup")">
                 <section>
                     <div class="eyebrow">Arrivals and set-up</div>
                     <h2>@v.SetupTitle</h2>
-                    @if (v.SetupIntro is not null) { <div class="panel note"><p>@R(v.SetupIntro)</p></div> }
+                    @if (v.SetupIntro is not null) { <div class="panel note" data-edit="@E("setup", "Input.SetupIntro")"><p>@R(v.SetupIntro)</p></div> }
                 </section>
                 @{ var setupDay = v.Days.FirstOrDefault(d => d.SetupDay); }
                 @if (setupDay is not null && setupDay.Sessions.Count > 0)
                 {
                     <section><h3>On the day</h3>
-                        <ol class="tt">@foreach (var s in setupDay.Sessions) { <li class="@s.Kind"><span class="time">@s.Time</span><span class="what"><span class="title">@s.Title</span>@if (s.Who is not null || s.Room is not null) { <span class="who">@string.Join(" · ", new[] { s.Who, s.Room }.OfType<string>())</span> }</span></li> }</ol>
+                        <ol class="tt" data-from="@agenda">@foreach (var s in setupDay.Sessions) { <li class="@s.Kind"><span class="time">@s.Time</span><span class="what"><span class="title">@s.Title</span>@if (s.Who is not null || s.Room is not null) { <span class="who">@string.Join(" · ", new[] { s.Who, s.Room }.OfType<string>())</span> }</span></li> }</ol>
                     </section>
                 }
                 @if (v.SetupNotes.Count > 0)
                 {
-                    <section><div class="notes">@foreach (var n in v.SetupNotes) { <div class="panel note@(n.Hot ? " hot" : "")">@if (n.H is not null) { <h3>@n.H</h3> }<p>@R(n.B)</p></div> }</div></section>
+                    <section><div class="notes">@for (var i = 0; i < v.SetupNotes.Count; i++) { var n = v.SetupNotes[i]; <div class="panel note@(n.Hot ? " hot" : "")" data-edit="@E("setup", $"Input.SetupNotes[{i}].H")">@if (n.H is not null) { <h3>@n.H</h3> }<p>@R(n.B)</p></div> }</div></section>
                 }
             </div>
         }
@@ -112,7 +123,7 @@
         @* Programme *@
         @if (v.Days.Count > 0)
         {
-            <div class="view" data-view="programme" id="tab-programme">
+            <div class="view" data-view="programme" id="tab-programme" data-step="@Step("days")">
                 @if (v.Days.Count > 1)
                 {
                     <section><div class="days" role="group" aria-label="Choose a day">
@@ -123,14 +134,14 @@
                 {
                     <div class="day" data-day="@d.Date">
                         <section>
-                            <div class="dayhead">
+                            <div class="dayhead" data-edit="@E("days", $"day:{d.Date}:Eyebrow")" data-edit-note="@Note("Small heading and highlight for this day")">
                                 <div><div class="eyebrow">@d.Eyebrow</div><h2>@d.Name @d.DateLabel</h2></div>
                                 @if (d.Headline is not null) { <span class="pill@(d.Hot ? " hot" : "")">@d.Headline @if (d.HeadlineTime is not null) { <span class="t">@d.HeadlineTime</span> }</span> }
                             </div>
                             @if (d.Sessions.Count == 0) { <p class="muted">Times for this day will follow.</p> }
                             else
                             {
-                                <ol class="tt">
+                                <ol class="tt" data-from="@agenda">
                                     @foreach (var s in d.Sessions)
                                     {
                                         <li class="@s.Kind" data-start="@s.StartMs" data-end="@s.EndMs">
@@ -145,7 +156,7 @@
                         </section>
                         @if (d.Notes.Count > 0)
                         {
-                            <section><div class="notes">@foreach (var n in d.Notes) { <div class="panel note@(n.Hot ? " hot" : "")">@if (n.H is not null) { <h3>@n.H</h3> }<p>@R(n.B)</p></div> }</div></section>
+                            <section><div class="notes">@for (var i = 0; i < d.Notes.Count; i++) { var n = d.Notes[i]; <div class="panel note@(n.Hot ? " hot" : "")" data-edit="@E("days", $"day:{d.Date}:Notes[{i}].H")">@if (n.H is not null) { <h3>@n.H</h3> }<p>@R(n.B)</p></div> }</div></section>
                         }
                     </div>
                 }
@@ -155,11 +166,11 @@
         @* Speakers *@
         @if (v.Speakers.Count > 0)
         {
-            <div class="view" data-view="speakers" id="tab-speakers">
+            <div class="view" data-view="speakers" id="tab-speakers" data-step-from="@agenda">
                 <section>
                     <h2>Our speakers</h2>
                     <p>@v.Speakers.Count speaker@(v.Speakers.Count == 1 ? "" : "s") across the programme. Each card shows when they are on stage.</p>
-                    <div class="speakers">
+                    <div class="speakers" data-from="@agenda">
                         @foreach (var sp in v.Speakers)
                         {
                             <article class="panel speaker">
@@ -179,22 +190,22 @@
         @* Roles (staff) *@
         @if (v.IsStaff)
         {
-            <div class="view" data-view="roles" id="tab-roles">
+            <div class="view" data-view="roles" id="tab-roles" data-step="@Step("roles")">
                 <section>
                     <h2>Your role, every day</h2>
-                    @if (v.RolesIntro is not null) { <p>@R(v.RolesIntro)</p> }
+                    @if (v.RolesIntro is not null) { <p data-edit="@E("roles", "Input.RolesIntro")">@R(v.RolesIntro)</p> }
                     @if (v.Duties.Count > 0)
                     {
-                        <div class="tablebox"><table>
+                        <div data-edit="@E("roles", "Input.Duties[0].What")"><div class="tablebox"><table>
                             <thead><tr><th>What</th><th>Where</th></tr></thead>
                             <tbody>@foreach (var d in v.Duties) { <tr><td>@d.What</td><td>@d.Where</td></tr> }</tbody>
-                        </table></div>
+                        </table></div></div>
                     }
                 </section>
                 @if (v.Expect.Count > 0)
                 {
                     <section><h3>What we expect from everyone</h3>
-                        <div class="notes">@foreach (var n in v.Expect) { <div class="panel note@(n.Hot ? " hot" : "")">@if (n.H is not null) { <h3>@n.H</h3> }<p>@R(n.B)</p></div> }</div>
+                        <div class="notes">@for (var i = 0; i < v.Expect.Count; i++) { var n = v.Expect[i]; <div class="panel note@(n.Hot ? " hot" : "")" data-edit="@E("roles", $"Input.Expect[{i}].H")">@if (n.H is not null) { <h3>@n.H</h3> }<p>@R(n.B)</p></div> }</div>
                     </section>
                 }
                 @if (v.Team.Count > 0)
@@ -202,7 +213,7 @@
                     <section>
                         <h2>Staff attending</h2>
                         <p>Everyone on the team and the days they're here.</p>
-                        <div class="people">
+                        <div class="people" data-from="@From("?tab=staff", "Staff & travel")">
                             @foreach (var p in v.Team)
                             {
                                 <div class="panel person">
@@ -216,19 +227,19 @@
         }
 
         @* Travel *@
-        <div class="view" data-view="travel" id="tab-travel">
+        <div class="view" data-view="travel" id="tab-travel" data-step="@Step("travel")">
             <section>
                 <h2>Getting there</h2>
-                @if (v.TravelIntro is not null) { <p>@R(v.TravelIntro)</p> }
+                @if (v.TravelIntro is not null) { <p data-edit="@E("travel", "Input.TravelIntro")">@R(v.TravelIntro)</p> }
                 @if (v.Journey.Count > 0)
                 {
-                    <div class="journey">
+                    <div data-edit="@E("travel", "Input.Journey[0].Label")"><div class="journey">
                         @foreach (var j in v.Journey)
                         {
                             if (j.Leg) { <div class="leg"><i aria-hidden="true">→</i>@j.Label<br /><span>@R(j.Detail)</span></div> }
                             else { <div class="stop"><b>@j.Label</b>@if (j.Detail is not null) { <span>@R(j.Detail)</span> }</div> }
                         }
-                    </div>
+                    </div></div>
                 }
                 @if (v.MapLinks.Count > 0)
                 {
@@ -238,8 +249,8 @@
             @if (v.FromAirport.Count > 0 || v.GoingHome.Count > 0)
             {
                 <section><div class="grid">
-                    @if (v.FromAirport.Count > 0) { <div class="panel"><h3>From the airport</h3><ol class="steps">@foreach (var x in v.FromAirport) { <li><span>@R(x)</span></li> }</ol></div> }
-                    @if (v.GoingHome.Count > 0) { <div class="panel"><h3>Going home</h3><ol class="steps">@foreach (var x in v.GoingHome) { <li><span>@R(x)</span></li> }</ol></div> }
+                    @if (v.FromAirport.Count > 0) { <div class="panel" data-edit="@E("travel", "FromAirportText")"><h3>From the airport</h3><ol class="steps">@foreach (var x in v.FromAirport) { <li><span>@R(x)</span></li> }</ol></div> }
+                    @if (v.GoingHome.Count > 0) { <div class="panel" data-edit="@E("travel", "GoingHomeText")"><h3>Going home</h3><ol class="steps">@foreach (var x in v.GoingHome) { <li><span>@R(x)</span></li> }</ol></div> }
                 </div></section>
             }
             @if (v.Hotels.Count > 0 || v.HotelNote is not null)
@@ -249,7 +260,7 @@
                     <div class="grid">
                         @foreach (var h in v.Hotels)
                         {
-                            <div class="panel hotel">
+                            <div class="panel hotel" data-edit="@(h.FromEvent ? null : E("travel", $"Input.Hotels[{hotelIndex++}].Who"))" data-from="@(h.FromEvent ? From("?tab=staff", "Staff & travel") : null)">
                                 @if (h.Who is not null) { <span class="who">@h.Who</span> }
                                 <h3>@h.Name</h3>
                                 @if (h.Address is not null) { <p>@h.Address</p> }
@@ -259,7 +270,7 @@
                             </div>
                         }
                     </div>
-                    @if (v.HotelNote is not null) { <p>@R(v.HotelNote)</p> }
+                    @if (v.HotelNote is not null) { <p data-edit="@E("travel", "Input.HotelNote")">@R(v.HotelNote)</p> }
                 </section>
             }
         </div>
@@ -267,11 +278,11 @@
         @* Practical *@
         @if (v.Tabs.Any(t => t.Id == "practical"))
         {
-            <div class="view" data-view="practical" id="tab-practical">
+            <div class="view" data-view="practical" id="tab-practical" data-step="@Step("practical")">
                 <section>
                     <h2>Practical information</h2>
-                    @if (v.PracticalIntro is not null) { <p>@R(v.PracticalIntro)</p> }
-                    <div class="notes">@foreach (var n in v.Practical) { <div class="panel note@(n.Hot ? " hot" : "")">@if (n.H is not null) { <h3>@n.H</h3> }<p>@R(n.B)</p></div> }</div>
+                    @if (v.PracticalIntro is not null) { <p data-edit="@E("practical", "Input.PracticalIntro")">@R(v.PracticalIntro)</p> }
+                    <div class="notes">@for (var i = 0; i < v.Practical.Count; i++) { var n = v.Practical[i]; <div class="panel note@(n.Hot ? " hot" : "")" data-edit="@E("practical", $"Input.Practical[{i}].H")">@if (n.H is not null) { <h3>@n.H</h3> }<p>@R(n.B)</p></div> }</div>
                 </section>
             </div>
         }
@@ -279,11 +290,11 @@
         @* Resources *@
         @if (v.Resources.Count > 0)
         {
-            <div class="view" data-view="resources" id="tab-resources">
+            <div class="view" data-view="resources" id="tab-resources" data-step="@Step("downloads")">
                 <section>
                     <h2>Resources to download</h2>
-                    @if (v.ResourcesIntro is not null) { <p>@R(v.ResourcesIntro)</p> }
-                    <ul class="res">
+                    @if (v.ResourcesIntro is not null) { <p data-edit="@E("downloads", "Input.ResourcesIntro")">@R(v.ResourcesIntro)</p> }
+                    <ul class="res" data-edit="@E("downloads", "Input.DocumentIds")" data-edit-note="@Note("Pick which of the event's files show here")">
                         @foreach (var r in v.Resources)
                         {
                             <li><a href="@r.Url" target="_blank" rel="noopener" download="@(r.Download ? "" : null)">
@@ -298,15 +309,15 @@
         }
 
         @* Contacts *@
-        <div class="view" data-view="contacts" id="tab-contacts">
+        <div class="view" data-view="contacts" id="tab-contacts" data-step="@Step("contacts")">
             <section>
-                <div class="sos"><b>@v.EmergencyNumber</b><div><h3>Emergency: police, fire, ambulance</h3>@if (v.EmergencyNote is not null) { <p>@R(v.EmergencyNote)</p> }</div></div>
+                <div class="sos" data-edit="@E("contacts", "Input.EmergencyNumber")"><b>@v.EmergencyNumber</b><div><h3>Emergency: police, fire, ambulance</h3>@if (v.EmergencyNote is not null) { <p>@R(v.EmergencyNote)</p> }</div></div>
             </section>
             @if (v.Contacts.Count > 0)
             {
                 <section>
                     <h2>Contacts</h2>
-                    <div class="grid">
+                    <div class="grid" data-edit="@E("contacts", "Input.Contacts[0].Name")" data-edit-note="@Note(v.IsStaff ? "Event leads and the venue contact come from the event" : null)">
                         @foreach (var c in v.Contacts)
                         {
                             <div class="panel contact">
@@ -331,10 +342,11 @@
 
         <footer class="foot">
             <span class="sites">www.nordic-labs.com | www.nordicvms.com | education.nordicvms.com</span>
-            <span>@v.Footer</span>
+            <span data-edit="@E("contacts", "Input.Footer")">@v.Footer</span>
         </footer>
     </div></main>
     <div class="updated-bar" role="status" hidden><span>This guide has been updated</span><button type="button">Show the latest</button></div>
     <script src="~/js/guide.js" asp-append-version="true"></script>
+    @if (ed) { <script src="~/js/guide-edit.js" asp-append-version="true"></script> }
 </body>
 </html>

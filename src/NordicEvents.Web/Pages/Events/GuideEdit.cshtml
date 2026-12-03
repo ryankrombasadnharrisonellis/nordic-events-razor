@@ -13,7 +13,7 @@
 }
 @section HeroActions {
     <a class="btn-ghost" href="/events/@e.Id/guides">← Guides</a>
-    <a class="btn-ghost" href="/events/@e.Id/guides/@slug/preview">Preview</a>
+    <a class="btn-ghost" href="@Model.PreviewUrl()">Preview</a>
 }
 @{
     void Notes(string prefix, List<GuideNote> notes, string add = "Add a note")
@@ -36,11 +36,14 @@
 <section class="card guide-help">
     <p><strong>The programme, speakers, dates, venue@(Model.Staff ? ", hotels, team and event leads" : "") fill themselves in from the event.</strong>
         Change them on the event's tabs (Agenda & speakers, Staff & travel, Settings). On this page you write everything else.</p>
+    <p class="small">Easier to find what to change on the guide itself? Open <a href="@Model.PreviewUrl()">Preview</a> and click any box marked <strong>✎ Edit</strong>: it brings you straight to that box here.</p>
     <p class="muted small">Write <code>{event}</code>, <code>{city}</code> or <code>{venue}</code> and they fill themselves in. Put anything not confirmed yet in [square brackets]: it shows as a grey "To confirm" chip. Emails and web addresses become links. Empty rows are left out.</p>
 </section>
 
 <form method="post" data-steps="edit">
     <input type="hidden" asp-for="Stamp" />
+    <input type="hidden" asp-for="Back" />
+    <input type="hidden" asp-for="At" data-current-step />
 
     <section class="card" id="overview" data-step data-step-title="Overview">
         <div class="card-head"><h2>Overview</h2></div>
@@ -219,6 +222,9 @@
     <div class="form-bar sticky-save">
         <button type="submit" class="btn">Save</button>
         <button type="submit" class="btn-ghost" name="then" value="preview">Save and preview</button>
-        <a class="btn-ghost" href="/events/@e.Id/guides">Cancel</a>
+        <a class="btn-ghost" href="@(Model.BackTab is null ? $"/events/{e.Id}/guides" : Model.PreviewUrl())">Cancel</a>
     </div>
 </form>
+@section Scripts {
+    <script src="~/js/guide-editor.js" asp-append-version="true"></script>
+}
