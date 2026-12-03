@@ -18,7 +18,7 @@
     // Only pages that work are links; the rest are marked "coming next"
     var sections = new (string Heading, (string Href, string Text, bool Ready)[] Links)[]
     {
-        ("Planning", [("/", "Dashboard", true), ("/events", "Events", true), ("/tasks", "Tasks", true), ("/staff", "Staff & travel", true), ("/speakers", "Speakers", true)]),
+        ("Planning", [("/", "Dashboard", true), ("/events", "Events", true), ("/tasks", "Tasks", true), ("/staff", "Staff", true), ("/speakers", "Speakers", true)]),
         ("Materials", [("/catalogue", "Catalogue & warehouse", true), ("/boxes", "Box tracker", true), ("/shipping", "Shipping", false), ("/design", "Design requests", true)]),
         ("Business", [("/pricing", "Pricing & checklists", true), ("/suppliers", "Suppliers & venues", true), .. (me?.Role == Role.Admin ? new[] { ("/reports", "Reports & ROI", true) } : [])]),
     };

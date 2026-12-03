@@ -10,7 +10,7 @@ using TaskStatus = NordicEvents.Web.Data.TaskStatus;
 
 namespace NordicEvents.Web.Pages.Events;
 
-// One event with every tab (the Node app's EventDetail): Overview, Tasks, Staff & travel, Agenda & speakers, Food,
+// One event with every tab (the Node app's EventDetail): Overview, Tasks, Staff, Agenda & speakers, Food,
 // Event materials, Budget, Attendees, Pricing & orders, Post-event, Files & notes. The plan numbers come from
 // PlanCalculator. What someone may see is decided here: hidden tabs are emptied before the page is built and money is
 // blanked when it's hidden. Records are added / edited on /events/{id}/records/...; small changes (a Yes / No cell,
@@ -28,7 +28,7 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
 {
     public static readonly (string Key, string Label, string? Area)[] AllTabs =
     [
-        ("overview", "Overview", null), ("tasks", "Tasks", "tasks"), ("staff", "Staff & travel", "staff"), ("agenda", "Agenda & speakers", "agenda"),
+        ("overview", "Overview", null), ("tasks", "Tasks", "tasks"), ("staff", "Staff", "staff"), ("agenda", "Agenda & speakers", "agenda"),
         ("food", "Food", "food"), ("kit", "Event materials", "kit"), ("budget", "Budget", "budget"), ("attendees", "Attendees", "attendees"),
         ("sales", "Pricing & orders", "sales"), ("post", "Post-event", "post"), ("files", "Files & notes", "files"),
     ];

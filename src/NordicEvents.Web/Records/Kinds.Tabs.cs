@@ -6,7 +6,7 @@ using NordicEvents.Web.Security;
 
 namespace NordicEvents.Web.Records;
 
-// Kinds for the other event tabs: Staff & travel (people, hotel stays, hotels, travel bookings), Agenda (sessions),
+// Kinds for the other event tabs: Staff (people, hotel stays, hotels, travel bookings), Agenda (sessions),
 // Food (catering), Event materials (materials list, stock for sale), Pricing & orders (offers, stands) and
 // Post-event (leads). Same fields, rules and wording as the Node app.
 public static partial class Kinds

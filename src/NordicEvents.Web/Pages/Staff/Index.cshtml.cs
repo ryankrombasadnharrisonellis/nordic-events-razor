@@ -7,7 +7,7 @@ using NordicEvents.Web.Security;
 namespace NordicEvents.Web.Pages.Staff;
 
 // Staff directory (the Node app's Staff page): find team members and open their event plans for attendance,
-// hotels and travel. Each event's Staff & travel tab is where they're planned.
+// hotels and travel. Each event's Staff tab is where they're planned.
 public class IndexModel(AppDb db) : AppPage(db)
 {
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }

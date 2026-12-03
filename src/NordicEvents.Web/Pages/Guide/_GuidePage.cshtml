@@ -213,7 +213,7 @@
                     <section>
                         <h2>Staff attending</h2>
                         <p>Everyone on the team and the days they're here.</p>
-                        <div class="people" data-from="@From("?tab=staff", "Staff & travel")">
+                        <div class="people" data-from="@From("?tab=staff", "Staff")">
                             @foreach (var p in v.Team)
                             {
                                 <div class="panel person">
@@ -260,7 +260,7 @@
                     <div class="grid">
                         @foreach (var h in v.Hotels)
                         {
-                            <div class="panel hotel" data-edit="@(h.FromEvent ? null : E("travel", $"Input.Hotels[{hotelIndex++}].Who"))" data-from="@(h.FromEvent ? From("?tab=staff", "Staff & travel") : null)">
+                            <div class="panel hotel" data-edit="@(h.FromEvent ? null : E("travel", $"Input.Hotels[{hotelIndex++}].Who"))" data-from="@(h.FromEvent ? From("?tab=staff", "Staff") : null)">
                                 @if (h.Who is not null) { <span class="who">@h.Who</span> }
                                 <h3>@h.Name</h3>
                                 @if (h.Address is not null) { <p>@h.Address</p> }

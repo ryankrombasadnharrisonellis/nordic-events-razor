@@ -7,7 +7,7 @@ using NordicEvents.Web.Security;
 namespace NordicEvents.Web.Pages.Speakers;
 
 // Speaker directory across all events (the Node app's Speakers page). Adding a speaker to an event happens on the
-// event's Agenda & speakers tab (or Staff & travel).
+// event's Agenda & speakers tab (or Staff).
 public class IndexModel(AppDb db) : AppPage(db)
 {
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }

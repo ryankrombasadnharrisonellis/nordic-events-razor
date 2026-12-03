@@ -57,7 +57,7 @@
 @if (Model.Problem is not null) { <div class="error-box" role="alert">@Model.Problem</div> }
 <section class="card guide-help">
     <p><strong>The programme, speakers, dates, venue@(Model.Staff ? ", hotels, team and event leads" : "") fill themselves in from the event.</strong>
-        Change them on the event's tabs (Agenda & speakers, Staff & travel, Settings). On this page you write everything else.</p>
+        Change them on the event's tabs (Agenda & speakers, Staff, Settings). On this page you write everything else.</p>
     <p class="small">The <strong>live preview</strong> beside the form shows your changes as you type. Click any box marked <strong>✎ Edit</strong> in it to jump to that box here. Nothing goes on the guide until you press <strong>Save</strong>. Each step has a <strong>colour</strong> for its section.</p>
     <p class="muted small">Write <code>{event}</code>, <code>{city}</code> or <code>{venue}</code> and they fill themselves in. Put anything not confirmed yet in [square brackets]: it shows as a grey "To confirm" chip. Emails and web addresses become links. Empty rows are left out.</p>
 </section>
@@ -187,7 +187,7 @@
             <label class="field"><span class="field-label">Going home (one step per line)</span><textarea asp-for="GoingHomeText" rows="5"></textarea></label>
         </div>
         <h3>@(Model.Staff ? "Other hotels" : "Hotels")</h3>
-        @if (Model.Staff) { <p class="muted small">The event's hotels (Staff & travel) are listed with who stays there. Add any others here, e.g. the speakers' hotel.</p> }
+        @if (Model.Staff) { <p class="muted small">The event's hotels (from the Staff tab) are listed with who stays there. Add any others here, e.g. the speakers' hotel.</p> }
         @{ var hotels = Pad(c.Hotels, 1); }
         <div class="guide-rows">
             @for (var i = 0; i < hotels.Count; i++)

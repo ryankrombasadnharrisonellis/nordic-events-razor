@@ -26,7 +26,7 @@ public static class Access
     // One area per event tab (Overview is always visible). "budget" also covers every cost and revenue figure.
     public static readonly (string Key, string Label)[] Areas =
     [
-        ("tasks", "Tasks"), ("staff", "Staff & travel"), ("agenda", "Agenda & speakers"), ("food", "Food"),
+        ("tasks", "Tasks"), ("staff", "Staff"), ("agenda", "Agenda & speakers"), ("food", "Food"),
         ("kit", "Event materials"), ("budget", "Budget & revenue"), ("attendees", "Attendees"),
         ("sales", "Pricing & orders"), ("post", "Post-event"), ("files", "Files & notes"),
     ];

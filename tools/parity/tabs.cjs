@@ -1,4 +1,4 @@
-// The event tabs ported after Tasks / Attendees / Budget: Staff & travel, Agenda, Food, Event materials,
+// The event tabs ported after Tasks / Attendees / Budget: Staff, Agenda, Food, Event materials,
 // Pricing & orders, Post-event, Files & notes. Adds and edits through the forms and the one-click cells, checks
 // the rules (who may change what) and one Activity row per change. Reads the database through the Node repo's Prisma client.
 // Run with the Razor app on :5080:  cd tools/parity && node tabs.cjs
@@ -48,7 +48,7 @@ async function twice(page, selector) {
   const a = await razor(browser, 'demo');
   const p = a.page;
 
-  // ── Staff & travel ──
+  // ── Staff ──
   await p.goto(`${R}/events/${ev.id}?tab=staff`);
   await p.getByRole('link', { name: '+ Add person' }).click();
   await p.selectOption('#f-personType', 'name');
