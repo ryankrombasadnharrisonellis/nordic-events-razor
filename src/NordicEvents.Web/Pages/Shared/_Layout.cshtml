@@ -22,12 +22,11 @@
         ("Materials", [("/catalogue", "Catalogue & warehouse", true), ("/boxes", "Box tracker", true), ("/shipping", "Shipping", false), ("/design", "Design requests", true)]),
         ("Business", [("/pricing", "Products & pricing", true), ("/suppliers", "Suppliers & venues", true), .. (me?.Role == Role.Admin ? new[] { ("/reports", "Reports & ROI", true) } : [])]),
     };
-    var packing = Context.Request.Path.StartsWithSegments("/catalogue/lists");
     bool Active(string href) => href switch
     {
         "/" => path == "/",
-        "/catalogue" => !packing && (Context.Request.Path.StartsWithSegments("/catalogue") || Context.Request.Path.StartsWithSegments("/warehouse")),
-        "/pricing" => packing || Context.Request.Path.StartsWithSegments("/pricing"),
+        "/catalogue" => Context.Request.Path.StartsWithSegments("/catalogue") || Context.Request.Path.StartsWithSegments("/warehouse"),
+        "/pricing" => Context.Request.Path.StartsWithSegments("/pricing"),
         _ => path.StartsWith(href, StringComparison.OrdinalIgnoreCase)
     };
 }

@@ -5,9 +5,9 @@
     ViewData["Subtitle"] = "Build a checklist from catalogue items, then tick off what you pack on screen or on paper.";
 }
 @section HeroActions {
+    <a class="btn-ghost" href="/catalogue">← Catalogue</a>
     @if (Model.CanEdit) { <a class="btn" href="/catalogue/lists/new">+ New checklist</a> }
 }
-<partial name="_PrintNav" />
 <form method="get" class="toolbar" role="search">
     <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search events or checklists" aria-label="Search lists" />
     <button type="submit" class="btn-ghost small">Search</button>
