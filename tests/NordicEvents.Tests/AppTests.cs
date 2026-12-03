@@ -57,7 +57,10 @@ public class AppTests : IClassFixture<WebApplicationFactory<Program>>
 
     [Fact] public async Task PostsWithoutTheFormTokenAreRefused()
     {
+        // Not signed in: the login page comes back with a fresh form and says why, instead of a bare 400
         var r = await Client().PostAsync("/login", new FormUrlEncodedContent(new Dictionary<string, string> { ["Username"] = "demo", ["Password"] = "demo1234" }));
-        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.False(r.Headers.Contains("Set-Cookie") && r.Headers.GetValues("Set-Cookie").Any(c => c.StartsWith("nge_razor_session")));
+        Assert.Contains("This login page had expired", await r.Content.ReadAsStringAsync());
     }
 }
