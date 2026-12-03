@@ -58,8 +58,19 @@ a.hero-tile { text-decoration: none; }
 .tab-extra[open] > summary { margin-bottom: var(--space-3); }
 .check-chip { position: relative; }
 @media (max-width: 760px) { .record-form .form-grid, .tab-extra .form-grid { grid-template-columns: 1fr; } }
-.yn-btn { border: 0; cursor: pointer; font: inherit; font-size: var(--fs-xs); font-weight: 600; }
-.yn-btn:hover { filter: brightness(.95); outline: 1px solid currentColor; }
+/* Yes / No / TBC dropdowns on tabs: a coloured pill (same colours as the badges) with a small chevron */
+select.yn-select:not([multiple]):not([size]) {
+  font-family: var(--font-head); font-size: var(--fs-xs); font-weight: 600; line-height: 1.4;
+  padding: 2px 22px 2px 10px; border: 1px solid transparent; border-radius: var(--radius-pill); min-width: 62px;
+  --select-chevron: currentColor; background-position: calc(100% - 13px) calc(50% + 1px), calc(100% - 9px) calc(50% + 1px); background-size: 4px 4px;
+}
+select.yn-select.green { background-color: var(--c-green-soft); color: var(--c-green); }
+select.yn-select.grey { background-color: var(--c-grey-soft); color: var(--c-grey); }
+select.yn-select.amber { background-color: var(--c-amber-soft); color: var(--c-amber); }
+select.yn-select:hover:not(:disabled), select.yn-select[aria-expanded="true"] { border-color: currentColor; outline: none; }
+select.yn-select:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 1px; }
+form[data-live][aria-busy="true"] select, form[data-live][aria-busy="true"] input { opacity: .6; }
+.suggest-menu { max-height: 320px; }
 .sub-views { margin-bottom: var(--space-4); }
 .tiles-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
 .tiles-row a, .tiles-row div { background: var(--c-surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--space-3); text-decoration: none; color: var(--c-text); display: flex; flex-direction: column; gap: 2px; }

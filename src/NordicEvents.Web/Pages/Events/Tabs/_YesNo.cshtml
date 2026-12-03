@@ -1,18 +1,33 @@
 @model NordicEvents.Web.Pages.Events.YnCell
+@*
+  A Yes / No / TBC cell on a tab (days, dinner, hotel / travel booked, invoiced…). A small coloured dropdown that saves
+  as soon as it changes, without leaving the page (js/site.js: form[data-live]). Yes / No only for true / false fields.
+*@
 @{
     var tone = Model.Value switch { "YES" => "green", "NO" => "grey", _ => "amber" };
     var text = Model.Value switch { "YES" => "Yes", "NO" => "No", _ => "TBC" };
+    var label = Model.Field switch
+    {
+        "days" => "Coming on this day", "nights" => "Staying this night", "dinner" => "Dinner", "hotelBooked" => "Hotel booked",
+        "travelBooked" => "Travel booked", "invoiced" => "Invoiced", "paid" => "Paid", "slidesReceived" => "Slides received", "recorded" => "Recorded",
+        _ => Model.Field,
+    } + (Model.Day is null ? "" : $" ({Model.Day})");
+    var options = Model.IsBool
+        ? new[] { ("true", "YES", "Yes"), ("", "NO", "No") }
+        : new[] { ("YES", "YES", "Yes"), ("NO", "NO", "No"), ("TBC", "TBC", "TBC") };
 }
 @if (Model.Editable)
 {
-    <form method="post" asp-page-handler="Set" class="inline-form">
+    <form method="post" asp-page-handler="Set" class="inline-form yn-form" data-live data-live-key="@Model.Kind|@Model.RowId|@Model.Field|@Model.Day">
         <input type="hidden" name="kind" value="@Model.Kind" />
         <input type="hidden" name="rowId" value="@Model.RowId" />
         <input type="hidden" name="field" value="@Model.Field" />
         @if (Model.Day is not null) { <input type="hidden" name="day" value="@Model.Day" /> }
-        <input type="hidden" name="value" value="@Model.Next" />
         <input type="hidden" name="back" value="@Model.Back" />
-        <button type="submit" class="badge @tone yn-btn" title="Click to change">@text</button>
+        <select name="value" class="yn-select @tone" aria-label="@label" data-autosubmit data-yn>
+            @foreach (var (value, code, name) in options) { <option value="@value" data-tone="@(code switch { "YES" => "green", "NO" => "grey", _ => "amber" })" selected="@(code == Model.Value)">@name</option> }
+        </select>
+        <noscript><button type="submit" class="btn-ghost small">Save</button></noscript>
     </form>
 }
 else

@@ -1,7 +1,7 @@
 @model NordicEvents.Web.Pages.Events.SetCell
 @if (Model.Editable)
 {
-    <form method="post" asp-page-handler="Set" class="inline-select">
+    <form method="post" asp-page-handler="Set" class="inline-select" data-live data-live-key="@Model.Kind|@Model.RowId|@Model.Field">
         <input type="hidden" name="kind" value="@Model.Kind" />
         <input type="hidden" name="rowId" value="@Model.RowId" />
         <input type="hidden" name="field" value="@Model.Field" />

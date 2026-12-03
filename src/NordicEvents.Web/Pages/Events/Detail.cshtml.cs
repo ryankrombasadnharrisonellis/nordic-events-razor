@@ -16,10 +16,7 @@ namespace NordicEvents.Web.Pages.Events;
 // blanked when it's hidden. Records are added / edited on /events/{id}/records/...; small changes (a Yes / No cell,
 // a status) go through OnPostSet with the same rules.
 // A Yes / No / TBC cell on a tab: a button that moves it on (Yes → No → TBC), or a badge when it can't be changed here
-public sealed record YnCell(string Kind, string RowId, string Field, string? Day, string Value, bool Editable, string Back, bool IsBool = false)
-{
-    public string Next => IsBool ? (Value == "YES" ? "" : "true") : Value switch { "YES" => "NO", "NO" => "TBC", _ => "YES" };
-}
+public sealed record YnCell(string Kind, string RowId, string Field, string? Day, string Value, bool Editable, string Back, bool IsBool = false);
 
 // One field changed straight on a tab (a status dropdown, a quantity box); a plain value when it can't be changed here
 public sealed record SetCell(string Kind, string RowId, string Field, string? Value, IReadOnlyList<NordicEvents.Web.Records.Opt>? Options, string Back, string Label, bool Editable, string Display, int Min = 0);
@@ -268,10 +265,18 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
             if (f.Required && parsed is null) throw new UserError($"{f.Label} is needed");
             await records.UpdateAsync(k, ctx, row, new Dictionary<string, object?> { [field] = parsed });
         }
-        catch (UserError ex) { TempData["Problem"] = ex.Message; }
+        catch (UserError ex)
+        {
+            if (Quiet) return new ContentResult { StatusCode = 400, Content = ex.Message, ContentType = "text/plain; charset=utf-8" };
+            TempData["Problem"] = ex.Message;
+        }
         catch (NotAllowed) { return StatusCode(StatusCodes.Status403Forbidden); }
+        // Saved from a dropdown on the tab (js/site.js form[data-live]): the page refreshes itself in place
+        if (Quiet) return new NoContentResult();
         return Redirect(LocalBack(back) + $"#{k.Anchor}-{rowId}");
     }
+
+    private bool Quiet => Request.Headers["X-Quiet"] == "1";
 
     private string LocalBack(string? back) =>
         back is { Length: > 0 } b && b.StartsWith('/') && !b.StartsWith("//") && !b.StartsWith("/\\") ? b : $"/events/{Event.Id}?tab={Tab ?? "overview"}";

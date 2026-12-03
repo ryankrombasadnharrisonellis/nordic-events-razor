@@ -66,6 +66,9 @@ public static class ExampleAccounts
         http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, Principal(user, switchedFromId, switchedFromName),
             new AuthenticationProperties { IsPersistent = true });
 
+    // The login name: stays the same when the demo data is reloaded (ids change), so the session can find the person again
+    public const string UsernameClaim = "username";
+
     public static ClaimsPrincipal Principal(User user, string? switchedFromId = null, string? switchedFromName = null)
     {
         var claims = new List<Claim>
@@ -73,6 +76,7 @@ public static class ExampleAccounts
             new(ClaimTypes.NameIdentifier, user.Id),
             new(ClaimTypes.Name, user.Name),
             new(ClaimTypes.Role, user.Role.ToString()),
+            new(UsernameClaim, user.Username),
         };
         if (user.AvatarColor is not null) claims.Add(new("avatarColor", user.AvatarColor));
         if (switchedFromId is not null) { claims.Add(new(SwitchedFromClaim, switchedFromId)); claims.Add(new(SwitchedFromNameClaim, switchedFromName ?? "")); }

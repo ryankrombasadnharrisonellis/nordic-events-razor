@@ -25,6 +25,77 @@ document.addEventListener('change', (e) => {
   if (el && el.form) el.form.requestSubmit();
 });
 
+// Dropdowns on a tab that save straight away (Yes / No / TBC cells, a status, a quantity): <form data-live>.
+// The change is saved in the background, then the page's content is refreshed in place - totals and warnings update,
+// the page stays where it was (scroll, wide tables) and the same dropdown keeps the focus. Several quick changes are
+// saved one after another. If the server refuses, the reason is shown and the page reloads to show what was saved.
+(() => {
+  let chain = Promise.resolve();
+  let waiting = 0;
+  let changes = 0; // a refresh that started before a newer change is thrown away: that change brings its own
+  const busy = (on) => { if (on) document.documentElement.dataset.saving = '1'; else delete document.documentElement.dataset.saving; };
+  const keyOf = (el) => el?.closest?.('form[data-live]')?.dataset.liveKey;
+
+  async function refresh() {
+    const body = document.querySelector('.page-body');
+    if (!body) { window.location.reload(); return; }
+    const asked = changes;
+    const r = await fetch(window.location.href, { headers: { 'X-Refresh': '1' } });
+    if (!r.ok || r.redirected) { window.location.reload(); return; }
+    const html = await r.text();
+    if (asked !== changes) return;
+    const fresh = new DOMParser().parseFromString(html, 'text/html').querySelector('.page-body');
+    if (!fresh) { window.location.reload(); return; }
+    const main = document.querySelector('main');
+    const at = { x: window.scrollX, y: window.scrollY, main: main?.scrollTop ?? 0 };
+    const wraps = [...body.querySelectorAll('.table-wrap')].map((w) => [w.scrollLeft, w.scrollTop]);
+    const focusKey = keyOf(document.activeElement);
+    body.replaceChildren(...fresh.childNodes);
+    body.querySelectorAll('.table-wrap').forEach((w, i) => { if (wraps[i]) [w.scrollLeft, w.scrollTop] = wraps[i]; });
+    if (main) main.scrollTop = at.main;
+    window.scrollTo(at.x, at.y);
+    window.nordicSuggest?.upgrade(body);
+    if (focusKey) body.querySelector(`form[data-live][data-live-key="${CSS.escape(focusKey)}"] select, form[data-live][data-live-key="${CSS.escape(focusKey)}"] input:not([type=hidden])`)?.focus({ preventScroll: true });
+  }
+
+  async function save(form, data) {
+    const r = await fetch(form.action, { method: 'POST', body: data, headers: { 'X-Quiet': '1' } });
+    if (r.redirected) { window.location.reload(); throw new Error(''); } // signed out: the reload shows the login page
+    if (!r.ok) {
+      const plain = (r.headers.get('content-type') || '').startsWith('text/plain');
+      throw new Error(plain ? await r.text() : r.status === 403 ? 'You can’t change this.' : 'That change could not be saved. The page will reload.');
+    }
+  }
+
+  document.addEventListener('submit', (e) => {
+    const form = e.target.closest('form[data-live]');
+    if (!form || !window.fetch) return;
+    e.preventDefault();
+    const data = new FormData(form);
+    form.setAttribute('aria-busy', 'true');
+    waiting++;
+    changes++;
+    busy(true);
+    chain = chain
+      .then(() => save(form, data))
+      .then(async () => {
+        form.removeAttribute('aria-busy');
+        if (--waiting > 0) return;
+        await refresh();
+        if (waiting === 0) busy(false);
+      })
+      .catch((err) => { waiting = 0; busy(false); if (err.message) window.alert(err.message); window.location.reload(); });
+  });
+
+  // Yes / No / TBC dropdowns take the colour of their choice at once
+  document.addEventListener('change', (e) => {
+    const s = e.target.closest?.('select[data-yn]');
+    if (!s) return;
+    s.classList.remove('green', 'grey', 'amber');
+    s.classList.add(s.selectedOptions[0]?.dataset.tone || 'amber');
+  });
+})();
+
 // Print buttons: <button data-print>
 document.addEventListener('click', (e) => { if (e.target.closest('[data-print]')) window.print(); });
 
