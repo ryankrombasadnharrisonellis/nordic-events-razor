@@ -45,7 +45,7 @@
                 <h3>@e.Name</h3>
                 <p class="muted small">@string.Join(", ", new[] { e.City, e.Country }.Where(x => !string.IsNullOrEmpty(x))) · @Fmt.Range(e.StartDate, e.EndDate)</p>
                 <div class="row gap warehouse-job-details"><strong>@j.Lines lines · @j.Pieces pieces</strong>@if (outbound && j.OpenDesignJobs > 0) { <span class="badge amber">@j.OpenDesignJobs design request@(j.OpenDesignJobs == 1 ? "" : "s")</span> }</div>
-                <a class="btn-ghost small" href="/events/@e.Id?tab=kit&view=boxes@(outbound ? "" : "&checkin=1")">@(outbound ? "Pick & dispatch" : "Check in returns") →</a>
+                <a class="btn-ghost small" href="/events/@e.Id?tab=kit&view=boxes@(outbound ? "" : "&checkin=1")">@(outbound ? "Pick & dispatch" : "Book returns in") →</a>
             </article>
         }
     </div>

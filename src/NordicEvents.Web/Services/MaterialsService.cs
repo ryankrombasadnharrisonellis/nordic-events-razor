@@ -105,7 +105,7 @@ public class MaterialsService(AppDb db)
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(148415, 813)");
         var rows = await db.Kit.Include(k => k.CatalogueItem).Where(k => k.EventId == eventId && MaterialBookings.Out.Contains(k.Status)).ToListAsync();
-        if (rows.Count == 0) throw new UserError("Nothing from this event is waiting to be checked in");
+        if (rows.Count == 0) throw new UserError("Nothing from this event is waiting to come back");
         var stockDown = new Dictionary<string, int>();
         var lost = 0;
         void Move(CatalogueItem? item, StockMovementType type, int qty, string? note)
@@ -141,7 +141,7 @@ public class MaterialsService(AppDb db)
                 if (item.Kind == MaterialKind.Consumable && k.Quantity - c.Leftover > 0) stockDown[item.Id] = stockDown.GetValueOrDefault(item.Id) + k.Quantity - c.Leftover;
             }
         }
-        db.Activities.Add(new Activity { EventId = eventId, UserId = me.Id, Action = "returned", Entity = "EventKitItem", Summary = $"Checked in materials{(lost > 0 ? $" - {lost} damaged or missing" : "")}" });
+        db.Activities.Add(new Activity { EventId = eventId, UserId = me.Id, Action = "returned", Entity = "EventKitItem", Summary = $"Materials returned{(lost > 0 ? $" - {lost} damaged or missing" : "")}" });
         await db.SaveChangesAsync();
         // Stock can't go below zero
         foreach (var (itemId, by) in stockDown)

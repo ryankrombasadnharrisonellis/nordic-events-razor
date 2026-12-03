@@ -108,7 +108,7 @@ public static partial class Kinds
         Title = "Add a delegate", EditTitle = r => $"{((Attendee)r).FirstName} {((Attendee)r).LastName}", SubmitLabel = "Add delegate",
         Subtitle = c => c.Row is Attendee a ? string.Join(" · ", new[] { a.OrderNo, a.Country }.Where(s => !string.IsNullOrEmpty(s))) : "Most delegates come from VMS orders",
         DeleteQuestion = "Remove this delegate completely? To keep them on the list but out of the counts, set Payment to Cancelled instead.",
-        // Finance: payment fields. Staff: walk-ins (check-in itself is its own action)
+        // Finance: payment fields. Staff: walk-ins
         Perms = { [Role.Finance] = new(Fields: ["payment", "paymentNote"]), [Role.Staff] = new(Create: (b, _) => b.GetValueOrDefault("isWalkIn") is true) },
         Fields = c =>
         {
@@ -145,7 +145,6 @@ public static partial class Kinds
                 Field.H("On site"),
                 new() { Name = "joiningInfoSent", Label = "Joining info sent", Type = FieldType.Enum, EnumType = typeof(YesNoTbc), Options = Field.YesNoTbc, NoEmpty = true },
                 new() { Name = "badgePrinted", Label = "Badge printed", Type = FieldType.Enum, EnumType = typeof(YesNoTbc), Options = Field.YesNoTbc, NoEmpty = true },
-                Field.Of<RegistrationStatus>("status", "Check-in"),
                 new() { Name = "marketingConsent", Label = "Marketing", Type = FieldType.Bool, CheckLabel = "Happy to hear from us" },
             ];
         },
@@ -177,22 +176,14 @@ public static partial class Kinds
         if (s.Creating)
         {
             d["vmsMatchStatus"] = "NOT_SYNCED"; // matched against VMS in the background (see docs/VMS-INTEGRATION.md in the Node repo)
-            if (d.GetValueOrDefault("isWalkIn") is true && d.GetValueOrDefault("status") is null) d["status"] = RegistrationStatus.CheckedIn;
         }
-        // Keep the check-in time in step with the status
-        if (d.GetValueOrDefault("status") is RegistrationStatus.CheckedIn && s.Existing?.GetValueOrDefault("checkedInAt") is null)
-        {
-            d["checkedInAt"] = DateTime.UtcNow;
-            d["checkedInBy"] = s.Me.Name;
-        }
-        if (d.GetValueOrDefault("status") is RegistrationStatus st && st != RegistrationStatus.CheckedIn) { d["checkedInAt"] = null; d["checkedInBy"] = null; }
     }
 
-    // A walk-in on the day: registered and checked in straight away
+    // A walk-in: someone who turns up and pays on the day. Nobody is checked in: paid = coming (Ryan, 3 Dec)
     public static readonly RecordKind WalkIn = new()
     {
         Key = "walk-in", Path = "attendees", Noun = "delegate", Entity = typeof(Attendee), EntityName = "Attendee", Tab = "attendees", Anchor = "a",
-        Title = "Walk-in", Subtitle = _ => "Registers them and checks them in straight away", SubmitLabel = "Check in", NoDelete = true,
+        Title = "Add a walk-in", Subtitle = _ => "Someone who turns up and pays on the day", SubmitLabel = "Add walk-in", NoDelete = true,
         Note = "The delegate is saved to this event. Live customer matching is awaiting the VMS integration.",
         Perms = Attendees.Perms,
         CreateMarks = new Dictionary<string, object?> { ["isWalkIn"] = true },
@@ -212,7 +203,7 @@ public static partial class Kinds
         Defaults = _ => new() { ["payment"] = PaymentStatus.Paid },
         Fixed = c => c.Row is null ? new()
         {
-            ["isWalkIn"] = true, ["status"] = RegistrationStatus.CheckedIn, ["ticketType"] = "Walk-in", ["country"] = c.Event.Country, ["currency"] = c.Event.Currency,
+            ["isWalkIn"] = true, ["status"] = RegistrationStatus.Registered, ["ticketType"] = "Walk-in", ["country"] = c.Event.Country, ["currency"] = c.Event.Currency,
         } : [],
         Prepare = PrepareAttendee,
         Describe = Attendees.Describe,

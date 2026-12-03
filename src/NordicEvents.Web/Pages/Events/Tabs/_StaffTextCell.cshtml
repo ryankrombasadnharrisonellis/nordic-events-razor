@@ -7,27 +7,28 @@
 }
 @if (Model.Editable)
 {
-    <form method="post" asp-page-handler="Set" class="quick-text">
+    <form method="post" asp-page-handler="Set" class="quick-text@(timing ? " travel-date" : "")">
         <input type="hidden" name="kind" value="@Model.Kind" />
         <input type="hidden" name="rowId" value="@Model.RowId" />
         <input type="hidden" name="field" value="@Model.Field" />
         <input type="hidden" name="back" value="@Model.Back" />
         @if (timing)
         {
-            <label class="travel-date-label">
-                <span>@title</span>
+            <span class="travel-date-title">@title</span>
+            <span class="travel-date-row">
                 <input type="date" name="value" aria-label="@Model.Label" value="@(isDate ? Model.Value : null)" required />
-                @if (!isDate && !string.IsNullOrWhiteSpace(Model.Value))
-                {
-                    <small class="muted">Previously recorded · @Model.Value</small>
-                }
-            </label>
+                <button type="submit" class="btn-ghost small" aria-label="Save @Model.Label">Save</button>
+            </span>
+            @if (!isDate && !string.IsNullOrWhiteSpace(Model.Value))
+            {
+                <small class="muted">Noted before: @Model.Value</small>
+            }
         }
         else
         {
             <input name="value" aria-label="@Model.Label" value="@Model.Value" maxlength="160" placeholder="@Model.Label" />
+            <button type="submit" class="btn-ghost small" aria-label="Save @Model.Label">Save</button>
         }
-        <button type="submit" class="btn-ghost small" aria-label="Save @Model.Label">Save</button>
     </form>
 }
 else

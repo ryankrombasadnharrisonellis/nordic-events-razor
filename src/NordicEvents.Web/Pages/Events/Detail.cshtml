@@ -414,44 +414,25 @@ else if (Model.Tab == "attendees")
                 <a href="@Here("attendees", key)" class="@(view == key ? "active" : "")" aria-current="@(view == key ? "page" : null)">@text</a>
             }
         </nav>
-        <p class="muted small">Check-in times in @Tz.City(tz) time. <a href="/events/@e.Id/badges">Print name badges</a></p>
+        <p class="muted small">Everyone who has paid is coming unless they tell us. Set Payment to Cancelled or Recordings only for anyone who can't come. <a href="/events/@e.Id/badges">Print name badges</a></p>
         <div class="table-wrap">
             <table>
-                <thead><tr><th>Delegate</th><th>Ticket</th><th>Order</th><th>Payment</th>@if (Model.Rights.Money) { <th class="right">Paid</th> }<th>Dietary</th><th>Check-in</th></tr></thead>
+                <thead><tr><th>Delegate</th><th>Ticket</th><th>Order</th><th>Payment</th>@if (Model.Rights.Money) { <th class="right">Paid</th> }<th>Dietary</th></tr></thead>
                 <tbody>
                     @foreach (var a in shown)
                     {
-                        <tr id="a-@a.Id">
+                        <tr id="a-@a.Id" class="@(NordicEvents.Web.Pages.Events.DetailModel.NotComing(a) ? "row-off" : null)">
                             <td>@if (Model.CanOpen("attendees", a)) { <a class="strong" href="/events/@e.Id/records/attendees/@a.Id">@a.FirstName @a.LastName</a> } else { <span class="strong">@a.FirstName @a.LastName</span> }@if (a.IsWalkIn) { <span class="badge amber">Walk-in</span> }<div class="muted small">@string.Join(" · ", new[] { a.Organisation, a.PractitionerType }.Where(s => !string.IsNullOrEmpty(s)))</div></td>
                             <td class="small">@a.TicketType</td>
                             <td class="small"><code>@(a.OrderNo ?? "-")</code></td>
                             <td><span class="badge @Fmt.Tone(a.Payment)">@Fmt.Label(a.Payment)</span></td>
                             @if (Model.Rights.Money) { <td class="right">@(a.Total is null ? "-" : Fmt.Money(a.Total, a.Currency ?? e.Currency))</td> }
                             <td class="small">@a.Dietary</td>
-                            <td>
-                                @if (a.Status == RegistrationStatus.CheckedIn)
-                                {
-                                    <span class="text-green small">✓ @Tz.Time(a.CheckedInAt, tz)@(a.CheckedInBy is null ? "" : $" · {a.CheckedInBy}")</span>
-                                }
-                                else if (Model.CanCheckIn && Access.CanEdit(Model.Me.Role) && NordicEvents.Web.Pages.Events.DetailModel.Checkable(a))
-                                {
-                                    <form method="post" asp-page-handler="CheckIn" class="inline-form">
-                                        <input type="hidden" name="attendeeId" value="@a.Id" />
-                                        <input type="hidden" name="view" value="@view" />
-                                        <input type="hidden" name="q" value="@Model.Q" />
-                                        <button type="submit" class="btn small" aria-label="Check in @a.FirstName @a.LastName">Check in</button>
-                                    </form>
-                                }
-                                else
-                                {
-                                    <span class="badge @Fmt.Tone(a.Status)">@Fmt.Label(a.Status)</span>
-                                }
-                            </td>
                         </tr>
                     }
                     @if (shown.Count == 0)
                     {
-                        <tr><td colspan="8" class="muted center">No delegates match.</td></tr>
+                        <tr><td colspan="@(Model.Rights.Money ? 6 : 5)" class="muted center">No delegates match.</td></tr>
                     }
                 </tbody>
             </table>

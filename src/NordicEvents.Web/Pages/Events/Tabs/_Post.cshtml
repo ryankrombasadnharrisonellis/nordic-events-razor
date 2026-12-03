@@ -20,10 +20,10 @@
     var extra = Context.Request.Query["rate"].FirstOrDefault();
     if (extra is not null && others.FirstOrDefault(s => s.Id == extra) is { } x) { targets.Add(($"s:{x.Id}", x.Id, null, x.Name, x.Category)); }
 }
-@if (Access.CanSeeReports(Model.Me.Role)) { <div class="toolbar"><a class="btn-ghost" href="/reports/@e.Id">Open event scorecard</a></div> }
 <div class="post-tiles">
     <div class="post-tile"><b>@leads.Count</b><span>follow-up contacts</span><small>@leads.Count(l => (l.Rating ?? 0) >= 4) hot</small></div>
     <div class="post-tile"><b>@firstOrders</b><span>first orders</span><small>@Pct(firstOrders, leads.Count) of leads</small></div>
+    @if (Access.CanSeeReports(Model.Me.Role)) { <a class="post-tile link" href="/reports/@e.Id"><b>Scorecard</b><span>costs, revenue and ROI</span><small>Open the event scorecard →</small></a> }
 </div>
 
 <section class="card" id="leads">

@@ -97,15 +97,15 @@ public static class Access
         return rows.Where(r => CleanAreas(r.Areas)["tasks"] == Level.Hidden).Select(r => r.EventId).ToList();
     }
 
-    // Day-to-day edits (tick tasks, check in attendees): everyone but viewers
+    // Day-to-day edits (tick tasks, add walk-ins): everyone but viewers
     public static bool CanEdit(Role role) => role != Role.Viewer;
     public static bool CanManageEvents(Role role) => FullRoles.Contains(role);
     public static bool CanManageSpeakerFees(Role role) => CanManageEvents(role) || role == Role.Finance;
     // Reports & ROI (every event's figures side by side): admins only (Ryan, 2 Dec)
     public static bool CanSeeReports(Role role) => role == Role.Admin;
 
-    // Who may check in delegates and mark badges printed: event team, or finance with full access; a custom grant needs attendees: edit
-    public static bool CanCheckIn(CurrentUser me, EventRights r) =>
+    // Who may mark name badges printed: event team, or finance with full access; a custom grant needs attendees: edit
+    public static bool CanMarkBadges(CurrentUser me, EventRights r) =>
         (me.Role is Role.Admin or Role.EventManager or Role.Staff || (me.Role == Role.Finance && r.Full)) && (!r.Custom || r.Edits("attendees"));
 }
 

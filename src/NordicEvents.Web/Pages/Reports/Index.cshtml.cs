@@ -21,7 +21,7 @@ public class IndexModel(AppDb db) : AppPage(db)
         public double? Roi => Cost == 0 ? null : Result / Cost;
     }
     public sealed record Row(Event Event, EventRights Rights, PlanCalculator.Plan Plan, Money? Financials,
-        int? Registered, int? CheckedIn, bool ShowsPostEvent, int? PaidOrders, double? OrderRevenue, int OrdersWithoutRate);
+        int? Registered, bool ShowsPostEvent, int? PaidOrders, double? OrderRevenue, int OrdersWithoutRate);
     public List<Row> Rows { get; private set; } = [];
     public List<Brand> Brands { get; private set; } = [];
     public Row? Scorecard { get; private set; }
@@ -70,7 +70,7 @@ public class IndexModel(AppDb db) : AppPage(db)
         Rows = (Sort switch
         {
             "roi" when CanSeeMoney => rows.OrderByDescending(r => r.Financials?.Roi),
-            "attendance" => rows.OrderByDescending(r => r.CheckedIn),
+            "attendance" => rows.OrderByDescending(r => r.Registered),
             _ => rows
         }).ToList();
         return Page();
@@ -87,9 +87,7 @@ public class IndexModel(AppDb db) : AppPage(db)
         var orders = orderRates.Sum(o => (double)o.Total * (o.Rate ?? 0));
         var revenue = plan.Budget.RevenueExcl + (sales ? orders : 0);
         Money? money = CanSeeMoney && rights.Money ? new(plan.Budget.TotalCost, revenue) : null;
-        return new(e, rights, plan, money, attendance ? plan.Overview.Registered : null,
-            attendance ? e.Attendees.Count(a => a.Status == RegistrationStatus.CheckedIn || a.CheckedInAt.HasValue) : null,
-            post,
+        return new(e, rights, plan, money, attendance ? plan.Overview.Registered : null, post,
             sales ? paid.Count : null, money is not null && sales ? orders : null,
             money is not null && sales ? orderRates.Count(o => !o.Rate.HasValue) : 0);
     }

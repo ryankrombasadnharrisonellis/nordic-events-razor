@@ -23,7 +23,7 @@ else
         <select asp-for="Period" aria-label="Event period"><option value="">Events with figures</option><option value="finished">Finished</option><option value="upcoming">Upcoming</option><option value="all">All events</option></select>
         <select asp-for="Brand" aria-label="Brand"><option value="">All brands</option>@foreach (var b in Model.Brands) { <option value="@b.Id">@b.Name</option> }</select>
         <select asp-for="Type" aria-label="Event type"><option value="">All types</option>@foreach (var t in Enum.GetValues<EventType>()) { <option value="@t">@Fmt.Label(t)</option> }</select>
-        <select asp-for="Sort" aria-label="Sort events"><option value="">Newest first</option><option value="attendance">Most check-ins</option>@if (Model.CanSeeMoney) { <option value="roi">Highest ROI</option> }</select>
+        <select asp-for="Sort" aria-label="Sort events"><option value="">Newest first</option><option value="attendance">Most delegates</option>@if (Model.CanSeeMoney) { <option value="roi">Highest ROI</option> }</select>
         <button class="btn-ghost" type="submit">Filter</button>
     </form>
     @if (Model.Rows.Any(r => r.Financials is not null))
@@ -40,14 +40,14 @@ else
     <section class="card">
         <div class="card-head"><h2>Event comparison</h2><span class="muted small">@Model.Rows.Count events</span></div>
         <div class="table-wrap"><table>
-            <thead><tr><th>Event</th><th>Date</th><th>Registered</th><th>Checked in</th>
+            <thead><tr><th>Event</th><th>Date</th><th class="right">Delegates</th>
                 @if (Model.CanSeeMoney) { <th class="right">Cost</th><th class="right">Revenue</th><th class="right">Result</th><th class="right">ROI</th> }</tr></thead>
             <tbody>
             @foreach (var r in Model.Rows)
             {
                 var e = r.Event;
                 <tr><td><a class="strong" href="/reports/@e.Id">@e.Name</a><div class="small muted">@EventView.LeadBrand(e)?.Name · @Fmt.Label(e.Status)</div></td>
-                    <td>@Fmt.Range(e.StartDate, e.EndDate)</td><td>@(r.Registered?.ToString() ?? "—")</td><td>@(r.CheckedIn?.ToString() ?? "—")</td>
+                    <td>@Fmt.Range(e.StartDate, e.EndDate)</td><td class="right">@(r.Registered?.ToString() ?? "—")</td>
                     @if (Model.CanSeeMoney)
                     {
                         <td class="right">@IndexModel.Cash(r.Financials?.Cost, e.Currency)</td><td class="right">@IndexModel.Cash(r.Financials?.Revenue, e.Currency)</td>
@@ -55,7 +55,7 @@ else
                     }
                 </tr>
             }
-            @if (Model.Rows.Count == 0) { <tr><td colspan="@(Model.CanSeeMoney ? 8 : 4)" class="muted">No events match these filters.</td></tr> }
+            @if (Model.Rows.Count == 0) { <tr><td colspan="@(Model.CanSeeMoney ? 7 : 3)" class="muted">No events match these filters.</td></tr> }
             </tbody>
         </table></div>
     </section>

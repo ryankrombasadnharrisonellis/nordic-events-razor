@@ -67,6 +67,11 @@ select[aria-expanded="true"] { border-color: var(--c-primary); outline: 2px soli
 .btn-ghost:hover { border-color: #c6d0d7; text-decoration: none; }
 .btn.small, .btn-ghost.small { padding: 4px 10px; font-size: var(--fs-sm); }
 td code { white-space: nowrap; }
+td.nowrap, th.nowrap, .nowrap { white-space: nowrap; }
+/* Events list: nine columns, so tighter cells and room for the event name */
+.events-table th, .events-table td { padding-left: 12px; padding-right: 12px; }
+.events-table th:first-child, .events-table td:first-child { padding-left: var(--space-5); min-width: 220px; }
+.events-table th:last-child, .events-table td:last-child { padding-right: var(--space-5); }
 
 /* Application shell */
 .shell { min-height: 100vh; }
@@ -174,6 +179,11 @@ td code { white-space: nowrap; }
 .dashboard-metric.due { background: var(--c-amber-soft); color: var(--c-amber); }
 .dashboard-metric:hover { box-shadow: var(--shadow-lift); text-decoration: none; }
 .dashboard-metric strong { font-size: var(--fs-2xl); line-height: 1.05; }
+/* An odd last tile fills its row, so the tiles never leave a hole */
+.dashboard-metrics > .dashboard-metric:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* Task queue choices stay on one line */
+.dashboard-task-card .seg { flex-wrap: nowrap; gap: 4px; max-width: 100%; }
+.dashboard-task-card .seg a { padding: 3px 9px; font-size: var(--fs-xs); white-space: nowrap; }
 .dashboard-metric [aria-hidden] { position: absolute; top: var(--space-2); right: var(--space-3); }
 .dashboard-work { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); align-items: start; }
 .dashboard-work section[tabindex] { scroll-margin-top: calc(var(--topbar-h) + var(--space-4)); }
@@ -196,10 +206,12 @@ td code { white-space: nowrap; }
 .dashboard-recent .event-grid { margin-top: var(--space-3); }
 @media (max-width: 1000px) {
   .dashboard-top, .dashboard-work { grid-template-columns: minmax(0, 1fr); }
-  .dashboard-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dashboard-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dashboard-metrics > .dashboard-metric:last-child:nth-child(odd) { grid-column: auto; }
 }
 @media (max-width: 600px) {
   .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-metrics > .dashboard-metric:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .dashboard-secondary { grid-template-columns: minmax(0, 1fr); }
   .dashboard-feature-foot { flex-wrap: wrap; }
   .dashboard-event-link { grid-template-columns: 52px minmax(0, 1fr); }
@@ -887,6 +899,15 @@ button.design-pic:hover .design-pic-plus, button.design-pic:focus-visible .desig
 .star-input button:hover, .star-input button:focus-visible { transform: scale(1.15); }
 .review-list li { gap: var(--space-2); }
 .form-grid.one { grid-template-columns: 1fr; }
+/* Label - value lists (scorecard costs / revenue / attendance, design request details) */
+.facts { display: grid; grid-template-columns: 1fr auto; margin: 0; }
+.facts dt, .facts dd { padding: 8px 0; border-bottom: 1px solid var(--c-border); }
+.facts dt { color: var(--c-text-2); }
+.facts dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--c-text); }
+.facts dt:last-of-type, .facts dd:last-of-type { border-bottom: 0; }
+.facts .total { border-top: 2px solid var(--c-border); font: 600 var(--fs-md) var(--font-head); color: var(--c-primary-deep); }
+.card > h2 + .facts { margin-top: var(--space-2); }
+
 /* Scorecard */
 .sc-bar { display: grid; grid-template-columns: minmax(120px, 190px) 1fr auto; align-items: center; gap: var(--space-3); margin: 6px 0; }
 .sc-bar-label { font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

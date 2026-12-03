@@ -63,13 +63,13 @@ public class AccessTests
     [Fact] public void OnlyAdminsSeeReports() =>
         Assert.Equal([Role.Admin], Enum.GetValues<Role>().Where(Access.CanSeeReports));
 
-    [Fact] public void CheckInNeedsAttendeesEditOnACustomGrant()
+    [Fact] public void MarkingBadgesNeedsAttendeesEditOnACustomGrant()
     {
         var staff = new CurrentUser("u", "Tom", Role.Staff, null);
-        Assert.True(Access.CanCheckIn(staff, Access.From(Role.Staff, null)));
-        Assert.False(Access.CanCheckIn(staff, Access.From(Role.Staff, new EventAccess { Areas = """{"attendees":"view"}""" })));
+        Assert.True(Access.CanMarkBadges(staff, Access.From(Role.Staff, null)));
+        Assert.False(Access.CanMarkBadges(staff, Access.From(Role.Staff, new EventAccess { Areas = """{"attendees":"view"}""" })));
         var finance = new CurrentUser("f", "Laura", Role.Finance, null);
-        Assert.False(Access.CanCheckIn(finance, Access.From(Role.Finance, null)));
+        Assert.False(Access.CanMarkBadges(finance, Access.From(Role.Finance, null)));
     }
 }
 

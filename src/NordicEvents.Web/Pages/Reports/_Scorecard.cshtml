@@ -9,7 +9,7 @@
 <div class="post-tiles">
     @if (Model.Registered.HasValue)
     {
-        <a class="post-tile link" href="/events/@e.Id?tab=attendees"><b>@Model.CheckedIn</b><span>Checked in</span><small>@Model.Registered registered</small></a>
+        <a class="post-tile link" href="/events/@e.Id?tab=attendees"><b>@Model.Registered</b><span>Delegates</span><small>@(e.ExpectedAttendees is { } exp ? $"{exp} expected" : "Paid or paying")</small></a>
     }
     @if (money is not null)
     {
@@ -24,7 +24,7 @@
             <dl class="facts">
                 @foreach (var group in plan.Budget.ByGroup.Where(g => g.Total != 0))
                 { <dt>@group.Group</dt><dd>@Cash(group.Total)</dd> }
-                <dt>Total</dt><dd>@Cash(money.Cost)</dd>
+                <dt class="total">Total</dt><dd class="total">@Cash(money.Cost)</dd>
                 @if (e.BudgetTotal is { } budget)
                 { <dt>Budget</dt><dd>@Cash((double)budget)</dd><dt>Cost against budget</dt><dd>@Cash(money.Cost - (double)budget)</dd> }
                 @if (Model.Registered is > 0)
@@ -38,7 +38,7 @@
                 { <dt>@line.Label</dt><dd>@Cash(line.ExclVat)</dd> }
                 @if (Model.PaidOrders is > 0)
                 { <dt>Paid event orders (@e.Currency)</dt><dd>@Cash(Model.OrderRevenue)</dd> }
-                <dt>Total</dt><dd>@Cash(money.Revenue)</dd>
+                <dt class="total">Total</dt><dd class="total">@Cash(money.Revenue)</dd>
             </dl>
             @if (Model.OrdersWithoutRate > 0)
             { <p class="small muted">@Model.OrdersWithoutRate paid @(Model.OrdersWithoutRate == 1 ? "order needs" : "orders need") an exchange rate in the event settings before it can count towards revenue.</p> }
@@ -50,9 +50,9 @@
     <section class="card">
         <h2>Attendance</h2>
         <dl class="facts">
-            <dt>Expected</dt><dd>@(e.ExpectedAttendees?.ToString() ?? "—")</dd><dt>Registered</dt><dd>@Model.Registered</dd>
-            <dt>Checked in</dt><dd>@Model.CheckedIn</dd><dt>Walk-ins</dt><dd>@e.Attendees.Count(a => a.IsWalkIn)</dd>
-            <dt>No-shows</dt><dd>@e.Attendees.Count(a => a.Status == RegistrationStatus.NoShow)</dd>
+            <dt>Expected</dt><dd>@(e.ExpectedAttendees?.ToString() ?? "—")</dd><dt>Delegates</dt><dd>@Model.Registered</dd>
+            <dt>Walk-ins</dt><dd>@e.Attendees.Count(a => a.IsWalkIn)</dd>
+            <dt>Not coming</dt><dd>@e.Attendees.Count(NordicEvents.Web.Pages.Events.DetailModel.NotComing)</dd>
         </dl>
     </section>
 }

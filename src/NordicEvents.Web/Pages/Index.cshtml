@@ -132,10 +132,8 @@
 </section>
 
 <div class="dashboard-work dashboard-planning">
-    <section class="dashboard-schedule dashboard-schedule-colour" aria-labelledby="dashboard-schedule-heading">
-        <div class="dashboard-section-heading">
-            <h2 id="dashboard-schedule-heading">Event schedule</h2>
-        </div>
+    <section class="card dashboard-schedule dashboard-schedule-colour" aria-labelledby="dashboard-schedule-heading">
+        <div class="card-head"><h3 id="dashboard-schedule-heading">Event schedule</h3><a class="small" href="/events">All events →</a></div>
         <div class="dashboard-lineup">
             @if (Model.Upcoming.Count == 0)
             {
@@ -149,7 +147,6 @@
                     <span class="badge @Fmt.Tone(e.Status)">@Fmt.Label(e.Status)</span>
                 </a>
             }
-            <a class="dashboard-section-link" href="/events">View all events →</a>
         </div>
     </section>
 

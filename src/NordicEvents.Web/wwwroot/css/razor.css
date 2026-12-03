@@ -366,10 +366,12 @@ a.event-metric:hover { text-decoration: none; box-shadow: inset 0 0 0 2px var(--
 .catalogue-section-tile[aria-current] { border-color: var(--c-primary-mid); }
 .catalogue-group-heading { background: var(--collection-tint, var(--c-primary-soft)); border-left-color: var(--collection-accent, var(--c-primary)); }
 .cat-group .cat-card-img { background: var(--collection-tint, var(--c-primary-soft)); }
-.travel-date-label { display: grid; min-width: 0; gap: var(--space-1); }
-.travel-date-label > span { font-size: var(--fs-xs); font-weight: 600; }
-.travel-date-label input[type="date"] { width: 9.75rem; min-width: 0; }
-.quick-stack .quick-text:has(.travel-date-label) { align-items: end; }
+/* Staff tab arrival / departure: title, then date + Save on one line, then any old free-text note */
+.quick-text.travel-date { display: grid; gap: 4px; justify-items: start; }
+.travel-date-title { font-size: var(--fs-xs); font-weight: 600; color: var(--c-text-2); }
+.travel-date-row { display: flex; align-items: center; gap: var(--space-1); }
+.travel-date-row input[type="date"] { width: 9.75rem; min-width: 0; }
+.travel-date small { max-width: 16rem; line-height: 1.35; }
 .box-route { display: grid; gap: var(--space-1); min-width: 8rem; }
 .box-route small { color: var(--c-muted); display: inline-block; min-width: 2rem; }
 .price-design { flex: 1 0 100%; padding: var(--space-2) var(--space-3); background: var(--c-surface); border-radius: var(--radius); }

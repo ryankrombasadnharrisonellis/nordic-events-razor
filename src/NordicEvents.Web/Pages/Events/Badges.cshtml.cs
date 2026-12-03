@@ -10,7 +10,7 @@ namespace NordicEvents.Web.Pages.Events;
 // code - random, nothing about the person in it. Pick, print, then mark them printed.
 public class BadgesModel(AppDb db) : AppPage(db)
 {
-    public static readonly (string Key, string Label)[] Views = [("todo", "Not printed yet"), ("in", "Checked in"), ("walkin", "Walk-ins"), ("all", "Everyone")];
+    public static readonly (string Key, string Label)[] Views = [("todo", "Not printed yet"), ("walkin", "Walk-ins"), ("all", "Everyone")];
     [BindProperty(SupportsGet = true)] public string Id { get; set; } = "";
     [BindProperty(SupportsGet = true)] public string? View { get; set; }
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }
@@ -29,14 +29,14 @@ public class BadgesModel(AppDb db) : AppPage(db)
         Id = e.Id;
         var rights = await Access.ForEventAsync(Db, Me, e.Id);
         if (!rights.Sees("attendees")) return StatusCode(StatusCodes.Status403Forbidden);
-        CanMark = Access.CanEdit(Me.Role) && Access.CanCheckIn(Me, rights);
+        CanMark = Access.CanEdit(Me.Role) && Access.CanMarkBadges(Me, rights);
         Picked = Ids.Where(x => !string.IsNullOrWhiteSpace(x)).ToHashSet();
         var view = View ?? (Picked.Count > 0 ? "picked" : "todo");
         View = view;
         var q = (Q ?? "").Trim();
         Rows = e.Attendees
             .Where(a => a.Status != RegistrationStatus.Cancelled && a.Payment is not (PaymentStatus.Cancelled or PaymentStatus.RecordingsOnly) && a.BadgeCode is not null)
-            .Where(a => view switch { "picked" => Picked.Contains(a.Id), "in" => a.Status == RegistrationStatus.CheckedIn, "walkin" => a.IsWalkIn, "all" => true, _ => a.BadgePrinted != YesNoTbc.Yes })
+            .Where(a => view switch { "picked" => Picked.Contains(a.Id), "walkin" => a.IsWalkIn, "all" => true, _ => a.BadgePrinted != YesNoTbc.Yes })
             .Where(a => q.Length == 0 || $"{a.FirstName} {a.LastName} {a.BadgeName} {a.Organisation} {a.Email}".Contains(q, StringComparison.OrdinalIgnoreCase))
             .OrderBy(a => a.LastName).ThenBy(a => a.FirstName).ToList();
         return null;

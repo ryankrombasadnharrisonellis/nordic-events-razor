@@ -49,7 +49,6 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
     public int AttendeeCount { get; private set; }
     public int Paid { get; private set; }
     public int Pending { get; private set; }
-    public bool CanCheckIn { get; private set; }
     public List<(string Text, string? Href)> Warnings { get; private set; } = [];
     public PlanCalculator.Plan Plan { get; private set; } = null!;
     public Dictionary<string, MaterialBookings.Clash> Clashes { get; private set; } = [];
@@ -105,7 +104,6 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         Id = e.Id;
         Rights = await Access.ForEventAsync(Db, Me, e.Id);
         Tabs = AllTabs.Where(t => t.Area is null || (Rights.Sees(t.Area) && (t.Area != "budget" || Rights.Money))).Select(t => (t.Key, t.Label)).ToList();
-        CanCheckIn = Access.CanCheckIn(Me, Rights);
         Plan = PlanCalculator.Compute(e, DateTime.UtcNow);
 
         // Catalogue items another event also holds on overlapping dates (Node adds these to the plan's warnings)
@@ -335,48 +333,24 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
     }
 
     // ── Attendees ──
-    public static readonly (string Key, string Label)[] AttendeeViews = [("all", "Everyone"), ("expected", "Not checked in"), ("checked_in", "Checked in"), ("pending", "Payment pending"), ("walkins", "Walk-ins"), ("not_converted", "No exchange rate")];
+    public static readonly (string Key, string Label)[] AttendeeViews = [("all", "Everyone"), ("pending", "Payment pending"), ("not_coming", "Not coming"), ("walkins", "Walk-ins"), ("not_converted", "No exchange rate")];
 
-    public static bool Checkable(Attendee a) =>
-        a.Status is RegistrationStatus.Registered or RegistrationStatus.NoShow && a.Payment is not (PaymentStatus.Cancelled or PaymentStatus.RecordingsOnly);
+    // Nobody is checked in: anyone who has paid (or is paying) is coming unless they tell us (Ryan, 3 Dec).
+    // "Not coming" = the payment was cancelled or they only bought the recordings.
+    public static bool NotComing(Attendee a) => a.Payment is PaymentStatus.Cancelled or PaymentStatus.RecordingsOnly;
 
     public IEnumerable<Attendee> ShownAttendees()
     {
         var q = (Q ?? "").Trim();
         return Attendees.Where(a => (View ?? "all") switch
             {
-                "expected" => Checkable(a),
-                "checked_in" => a.Status == RegistrationStatus.CheckedIn,
+                "not_coming" => NotComing(a),
                 "pending" => a.Payment == PaymentStatus.Pending,
                 "walkins" => a.IsWalkIn,
                 "not_converted" => Plan.Delegates.TryGetValue(a.Id, out var d) && d.NotConverted,
                 _ => true,
             })
             .Where(a => q.Length == 0 || $"{a.FirstName} {a.LastName} {a.Email} {a.Organisation} {a.OrderNo}".Contains(q, StringComparison.OrdinalIgnoreCase));
-    }
-
-    public async Task<IActionResult> OnPostCheckInAsync(string attendeeId)
-    {
-        if (!await LoadAsync()) return NotFound();
-        if (!Access.CanEdit(Me.Role) || !CanCheckIn) return StatusCode(StatusCodes.Status403Forbidden);
-        var a = Attendees.FirstOrDefault(x => x.Id == attendeeId);
-        if (a is null) return NotFound();
-        await using var tx = await Db.Database.BeginTransactionAsync();
-        // One conditional update: two people at once → one check-in, one activity row (same rule as the Node app)
-        var changed = await Db.Attendees
-            .Where(x => x.Id == a.Id && (x.Status == RegistrationStatus.Registered || x.Status == RegistrationStatus.NoShow)
-                && x.Payment != PaymentStatus.Cancelled && x.Payment != PaymentStatus.RecordingsOnly)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, RegistrationStatus.CheckedIn)
-                .SetProperty(x => x.CheckedInAt, DateTime.UtcNow).SetProperty(x => x.CheckedInBy, Me.Name));
-        if (changed > 0)
-        {
-            Db.Activities.Add(new Activity { EventId = Event.Id, UserId = Me.Id, Action = "checked_in", Entity = "Attendee", EntityId = a.Id, Summary = $"Checked in {a.FirstName} {a.LastName}" });
-            await Db.SaveChangesAsync();
-            Flash($"{a.FirstName} {a.LastName} checked in.");
-        }
-        else Flash(a.Status == RegistrationStatus.CheckedIn ? $"{a.FirstName} {a.LastName} was already checked in." : $"{a.FirstName} {a.LastName} needs an active registration to check in.");
-        await tx.CommitAsync();
-        return Redirect($"/events/{Event.Id}?tab=attendees&view={Uri.EscapeDataString(View ?? "all")}{(string.IsNullOrEmpty(Q) ? "" : "&q=" + Uri.EscapeDataString(Q))}#a-{a.Id}");
     }
 
     // ── Files & notes ──
@@ -567,7 +541,7 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         try
         {
             var lost = await materials.CheckInAsync(Event.Id, counts, Me);
-            Flash(lost > 0 ? $"Checked in - {lost} damaged or missing." : "Checked in - everything is back.");
+            Flash(lost > 0 ? $"Returns saved - {lost} damaged or missing." : "Returns saved - everything is back.");
         }
         catch (UserError ex) { TempData["Problem"] = ex.Message; return Redirect($"/events/{Event.Id}?tab=kit&view=boxes&checkin=1"); }
         return Redirect($"/events/{Event.Id}?tab=kit&view=boxes");

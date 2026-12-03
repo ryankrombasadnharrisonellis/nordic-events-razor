@@ -2,7 +2,7 @@
 @using NordicEvents.Web.Records
 @using NordicEvents.Web.Services
 @*
-  Event materials (the Node app's Kit tab): the materials list in sections, day boxes with dispatch and check-in,
+  Event materials (the Node app's Kit tab): the materials list in sections, day boxes with dispatch and returns,
   supplements for sale at the event, and the boxes going there. Catalogue stock is booked by date:
   rows another event also holds show who else has them.
 *@
@@ -10,7 +10,7 @@
     var e = Model.Event;
     var cur = e.Currency;
     var view = Model.View ?? "list";
-    var views = new (string Key, string Title)[] { ("list", "Materials list"), ("clashes", "Booked by another event"), ("boxes", "Day boxes, dispatch & check-in"), ("stock", "Supplements at the event"), ("assets", "Boxes") };
+    var views = new (string Key, string Title)[] { ("list", "Materials list"), ("clashes", "Booked by another event"), ("boxes", "Day boxes, dispatch & returns"), ("stock", "Supplements at the event"), ("assets", "Boxes") };
     string NameOf(EventKitItem k) => k.CatalogueItem?.Name ?? k.ItemName ?? "Item";
     var canKit = Model.CanAdd("kit");
     var stage = MaterialsService.StageOf(e.Kit);
@@ -94,7 +94,7 @@
                     @foreach (var (sec, list) in sections)
                     {
                         <tbody>
-                            <tr class="section-row"><th colspan="12"><span class="row gap"><span>@sec</span><span class="muted small">@list.Count item@(list.Count == 1 ? "" : "s")</span><span class="grow"></span>@if (canKit) { <a class="btn-ghost small" href="@Model.AddLink("kit", "d.group=" + Uri.EscapeDataString(sec))">+ Add to @sec</a> }</span></th></tr>
+                            <tr class="section-row"><th colspan="12"><span class="row gap"><span>@sec</span><span class="muted small">@list.Count item@(list.Count == 1 ? "" : "s")</span>@if (canKit) { <a class="btn-ghost small" href="@Model.AddLink("kit", "d.group=" + Uri.EscapeDataString(sec))">+ Add to @sec</a> }</span></th></tr>
                             @foreach (var k in list)
                             {
                                 var c = Calc(k);
@@ -135,7 +135,7 @@ else if (view == "boxes")
     boxes.AddRange(Enumerable.Range(1, days).Select(i => (i.ToString(), $"Day {i}")));
     var used = e.Kit.Select(k => k.DayBox ?? "").ToHashSet();
     var checkIn = Context.Request.Query["checkin"].FirstOrDefault() == "1" && stage == MaterialsService.Stage.Out;
-    var stages = new[] { (MaterialsService.Stage.Planning, "Plan the list"), (MaterialsService.Stage.Out, "Dispatched"), (MaterialsService.Stage.CheckedIn, "Checked in") };
+    var stages = new[] { (MaterialsService.Stage.Planning, "Plan the list"), (MaterialsService.Stage.Out, "Dispatched"), (MaterialsService.Stage.CheckedIn, "Returned") };
     var outRows = e.Kit.Where(k => MaterialBookings.Out.Contains(k.Status)).ToList();
     <section class="card">
         <div class="card-head"><h3>Materials by day box</h3>
@@ -172,13 +172,13 @@ else if (view == "boxes")
         }
         @if (Model.CanChangeMaterials && stage == MaterialsService.Stage.Out && !checkIn)
         {
-            <p><a class="btn" href="?tab=kit&view=boxes&checkin=1">Check in after the event</a></p>
+            <p><a class="btn" href="?tab=kit&view=boxes&checkin=1">Book returns in after the event</a></p>
         }
     </section>
     @if (checkIn)
     {
         <section class="card" id="checkin">
-            <div class="card-head"><h3>Check in</h3></div>
+            <div class="card-head"><h3>Returns</h3></div>
             <p class="muted small">Count every box that went out: returned, damaged or missing. Printed and consumable items: how many came back unused.</p>
             <form method="post" asp-page-handler="MaterialsCheckIn">
                 <div class="table-wrap dense">
@@ -209,7 +209,7 @@ else if (view == "boxes")
                         </tbody>
                     </table>
                 </div>
-                <div class="form-bar"><button type="submit" class="btn">Check in</button><a class="btn-ghost" href="?tab=kit&view=boxes">Cancel</a></div>
+                <div class="form-bar"><button type="submit" class="btn">Save returns</button><a class="btn-ghost" href="?tab=kit&view=boxes">Cancel</a></div>
             </form>
         </section>
     }
