@@ -6,7 +6,7 @@ using NordicEvents.Web.Security;
 
 namespace NordicEvents.Web.Services;
 
-public class BoxShipping(AppDb db, CurrentUser user)
+public partial class BoxShipping(AppDb db, CurrentUser user)
 {
     public static readonly AssetStatus[] Sendable = [AssetStatus.InStorage, AssetStatus.Reserved, AssetStatus.AtEvent];
     public static readonly EventStatus[] ActiveEvents = [EventStatus.Planning, EventStatus.Confirmed, EventStatus.Live];

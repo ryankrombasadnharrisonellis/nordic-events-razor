@@ -37,6 +37,7 @@ public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
     public sealed record Card(CatalogueItem Item, int Out, int Booked, int OnEvent, int ReservedForEvent, MaterialBookings.Availability? Availability, int OnList);
     public CatalogueRules.Tab Current => CatalogueRules.TabOf(Tab);
     public Dictionary<string, int> TabCounts { get; private set; } = [];
+    public Dictionary<string, int> InTransit { get; private set; } = [];
     public List<CatalogueItem> InTab { get; private set; } = [];
     public List<(string Group, List<Card> Cards)> Groups { get; private set; } = [];
     public int Shown { get; private set; }
@@ -64,6 +65,7 @@ public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
         var all = await Db.CatalogueItems.AsNoTracking().Include(c => c.MadeForEvent).Where(c => c.Active)
             .OrderBy(c => c.Category).ThenBy(c => c.Name).ToListAsync();
         TabCounts = CatalogueRules.Tabs.ToDictionary(t => t.Key, t => all.Count(t.Has));
+        InTransit = await BoxShipping.InTransitCountsAsync(Db);
         InTab = all.Where(Current.Has).ToList();
         Sections = InTab.GroupBy(SectionName).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
             .Select(g => new SectionTile(g.Key, g.Count(), g.FirstOrDefault(i => ProfilePhoto.WebLink(i.ImageUrl) is not null) ?? g.First())).ToList();

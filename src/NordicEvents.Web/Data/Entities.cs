@@ -526,6 +526,20 @@ public class Asset
     public CatalogueItem? CatalogueItem { get; set; }
     public Event? Event { get; set; }
     public List<AssetMovement> Movements { get; set; } = [];
+    public List<BoxItem> Items { get; set; } = [];
+}
+
+// What is packed in a tagged box right now (own schema box_contents): the items go wherever the box goes
+public class BoxItem
+{
+    public string Id { get; set; } = Ids.New();
+    public string AssetId { get; set; } = "";
+    public string CatalogueItemId { get; set; } = "";
+    public int Quantity { get; set; } = 1;
+    public DateTime PackedAt { get; set; } = DateTime.UtcNow;
+    public string? PackedById { get; set; }
+    public Asset? Asset { get; set; }
+    public CatalogueItem? CatalogueItem { get; set; }
 }
 
 public class CatalogueItem

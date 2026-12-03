@@ -637,3 +637,9 @@ a.event-metric:hover { text-decoration: none; box-shadow: inset 0 0 0 2px var(--
 }
 .cat-chip .cat-icon { transform: scale(.72); }
 @media (max-width: 900px) { .cat-chip { width: 38px; height: 44px; } .cat-chip .cat-icon { transform: scale(.6); } }
+/* Box tracker: what is in a box, sending it */
+.box-contents, .box-send, .box-arrive { margin: var(--space-4) 0; padding-top: var(--space-4); border-top: 1px solid var(--c-border); }
+.box-pack-form { margin-top: var(--space-3); }
+.box-qty-form { justify-content: flex-end; flex-wrap: nowrap; }
+.box-inside { display: block; max-width: 34rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whereabouts .badge { flex-shrink: 0; }

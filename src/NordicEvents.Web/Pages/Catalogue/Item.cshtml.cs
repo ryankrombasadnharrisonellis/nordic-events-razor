@@ -28,6 +28,9 @@ public class ItemModel(AppDb db, MaterialsService materials) : AppPage(db)
     public List<DesignJob> Jobs { get; private set; } = [];
     public string[] StoragePlaces { get; private set; } = [];
     public List<StockMovement> History { get; private set; } = [];
+    public List<BoxShipping.Whereabouts> InBoxes { get; private set; } = [];
+    public int PackedTotal { get; private set; }
+    public bool Trackable => BoxShipping.CanPackItem(Item);
     public Event? PlanEvent { get; private set; }
     public CatalogueList? ListBeingMade { get; private set; }
     public bool CanEdit => CatalogueShared.MayEdit(Me);
@@ -80,6 +83,11 @@ public class ItemModel(AppDb db, MaterialsService materials) : AppPage(db)
             StoragePlaces = CatalogueRules.Places.Concat(recorded.Where(p => !string.IsNullOrWhiteSpace(p) &&
                     !p.Equals("Artwork only", StringComparison.OrdinalIgnoreCase) && !p.Equals("To confirm", StringComparison.OrdinalIgnoreCase)))
                 .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+        if (Trackable || await Db.BoxItems.AnyAsync(b => b.CatalogueItemId == Item.Id))
+        {
+            InBoxes = await BoxShipping.WhereaboutsAsync(Db, Item.Id, rights);
+            PackedTotal = await Db.BoxItems.Where(b => b.CatalogueItemId == Item.Id).SumAsync(b => (int?)b.Quantity) ?? 0;
         }
         History = (await Db.StockMovements.AsNoTracking().Include(m => m.Event).Include(m => m.User).Where(m => m.CatalogueItemId == Item.Id)
             .OrderByDescending(m => m.CreatedAt).ToListAsync()).Where(row => MaterialsService.CanSeeEvent(row.EventId, rights)).Take(25).ToList();

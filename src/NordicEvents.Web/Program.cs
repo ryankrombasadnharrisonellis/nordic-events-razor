@@ -85,6 +85,14 @@ if (builder.Configuration["NORDIC_EVENTS_OFFER_SCHEMA"] is { Length: > 0 } offer
     app.Logger.LogInformation("Offer sheet schema verified.");
 }
 
+if (builder.Configuration["NORDIC_EVENTS_BOX_SCHEMA"] is { Length: > 0 } boxSchemaPath)
+{
+    await using var releaseScope = app.Services.CreateAsyncScope();
+    var db = releaseScope.ServiceProvider.GetRequiredService<AppDb>();
+    await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(boxSchemaPath));
+    app.Logger.LogInformation("Box contents schema verified.");
+}
+
 app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment()) app.UseExceptionHandler("/Error");

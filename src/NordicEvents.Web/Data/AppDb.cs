@@ -50,6 +50,7 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
     public DbSet<CatalogueItem> CatalogueItems => Set<CatalogueItem>();
     public DbSet<Shipment> Shipments => Set<Shipment>();
     public DbSet<AssetMovement> AssetMovements => Set<AssetMovement>();
+    public DbSet<BoxItem> BoxItems => Set<BoxItem>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<DesignJob> DesignJobs => Set<DesignJob>();
     public DbSet<DesignAttachment> DesignAttachments => Set<DesignAttachment>();
@@ -140,6 +141,8 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
         m.Entity<DocumentFile>().HasOne<Document>().WithOne().HasForeignKey<DocumentFile>(x => x.DocumentId);
         m.Entity<EventGuide>().ToTable("EventGuide", "event_guides");
         m.Entity<OfferSheet>().ToTable("OfferSheet", "offer_sheets");
+        m.Entity<BoxItem>().ToTable("BoxItem", "box_contents");
+        m.Entity<Asset>().HasMany(x => x.Items).WithOne(x => x.Asset).HasForeignKey(x => x.AssetId);
         m.Entity<OfferSheet>().Property(x => x.Content).HasColumnType("jsonb");
         m.Entity<EventGuide>().Property(x => x.Content).HasColumnType("jsonb");
         m.Entity<DesignJob>().HasMany(x => x.Attachments).WithOne().HasForeignKey(x => x.JobId);

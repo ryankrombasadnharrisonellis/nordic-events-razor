@@ -210,6 +210,7 @@
                         <div class="row gap wrap">
                             <partial name="_KindPill" model="i.Kind" />
                             @if (stock is not null) { <span class="small @(CatalogueRules.NotCounted(i) ? "text-amber" : "muted")">@stock</span> }
+                            @if (Model.InTransit.GetValueOrDefault(i.Id) is > 0 and var moving) { <a class="badge blue" href="/catalogue/@i.Id#whereabouts">@moving in transit</a> }
                         </div>
                         @if (list is not null)
                         {

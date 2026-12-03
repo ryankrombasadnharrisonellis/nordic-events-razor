@@ -3,10 +3,41 @@
 @using NordicEvents.Web.Services
 @{
     ViewData["Title"] = "Box tracker";
-    ViewData["Subtitle"] = "Find tagged boxes, see where they’ve been and confirm when they arrive.";
+    ViewData["Subtitle"] = "Every tagged box and what is in it: pack it, send it, confirm when it arrives.";
     var box = Model.Box;
+    var trip = box is null ? null : Model.History.FirstOrDefault(p => p.Status is not (MovementStatus.Planned or MovementStatus.Booked));
+    var headingFor = trip is null ? null : BoxShipping.Place(trip)?.LocationName ?? trip.ToLocation;
 }
 @section HeroActions {
+    @if (Model.CanSend && !Model.Add) { <a class="btn" asp-page="./Boxes" asp-route-add="true" asp-fragment="add-box">+ Add a box</a> }
+}
+@section Scripts {
+    <script src="~/js/record-form.js" asp-append-version="true"></script>
+}
+@if (Model.Add && Model.CanSend)
+{
+    <section class="card logistics-detail" id="add-box">
+        <div class="card-head"><h2>Add a box</h2><a class="btn-ghost small" asp-page="./Boxes">Cancel</a></div>
+        <p class="muted small">It gets the next tag number. After that, add what is packed in it.</p>
+        <form method="post" asp-page-handler="AddBox" class="form-grid" data-record-form>
+            <label class="field"><span class="field-label">Kind of box <span class="req">*</span></span>
+                <select name="typeId" required><option value="">Choose…</option>
+                @foreach (var t in Model.BoxTypes) { <option value="@t.Id">@t.Name</option> }
+                </select></label>
+            <label class="field"><span class="field-label">Where is it now? <span class="req">*</span></span>
+                <select name="store" required><option value="">Choose…</option>
+                @foreach (var p in Model.Stores) { <option value="@p.Name">@p.Name@(p.City is null ? "" : $" · {p.City}")</option> }
+                <option value="new">Somewhere else…</option>
+                </select></label>
+            <div class="form-grid wide" data-show-field="store" data-show-values="new" hidden>
+                <label class="field wide"><span class="field-label">Place name</span><input name="newName" maxlength="160" placeholder="e.g. Oslo partner warehouse" /></label>
+                <label class="field"><span class="field-label">City</span><input name="city" maxlength="160" /></label>
+                <label class="field"><span class="field-label">Country</span><input name="country" maxlength="160" /></label>
+            </div>
+            <label class="field wide"><span class="field-label">Notes (optional)</span><input name="notes" maxlength="500" /></label>
+            <div class="wide"><button class="btn" type="submit">Add box</button></div>
+        </form>
+    </section>
 }
 @if (box is not null)
 {
@@ -14,22 +45,119 @@
         <div class="card-head"><div><h2>@box.AssetTag</h2><p class="muted">@box.CatalogueItem?.Name</p></div><span class="badge @Fmt.Tone(box.Status)">@Fmt.Label(box.Status)</span></div>
         <div class="logistics-box-summary">
             @if (box.CatalogueItem is { } item) { <partial name="/Pages/Catalogue/_Thumb.cshtml" model='(item, "lg")' /> }
-            <dl class="facts">
+            <dl class="dl">
                 <dt>Last known location</dt><dd>@box.LocationName</dd>
                 <dt>Last updated</dt><dd>@Fmt.Date(box.LastSeenAt)</dd>
-                <dt>Contents</dt><dd>@(box.Contents ?? "Not recorded")</dd>
                 <dt>Condition</dt><dd>@(box.Condition ?? "Not recorded")</dd>
                 @if (box.Event is { } e) { <dt>Event</dt><dd><a href="/events/@e.Id?tab=kit&view=assets">@e.Name</a></dd> }
             </dl>
         </div>
-        @if (BoxShipping.Moving(box.Status) && Model.History.Any(p => p.Status is not (MovementStatus.Planned or MovementStatus.Booked)))
+        <section class="box-contents" id="box-contents">
+            <h3>What’s in this box</h3>
+            @if (BoxShipping.Moving(box.Status) && box.Items.Count > 0)
+            {
+                <p class="small"><span class="badge @Fmt.Tone(box.Status)">In transit</span> Everything below is on its way to <strong>@(headingFor ?? "its destination")</strong>.</p>
+            }
+            @if (box.Items.Count == 0)
+            {
+                <p class="muted small">Nothing recorded in this box yet.@if (box.Contents is not null) { <text> Noted before: “@box.Contents”.</text> }</p>
+            }
+            else
+            {
+                <div class="table-wrap"><table>
+                    <thead><tr><th>Item</th><th class="num">How many</th></tr></thead>
+                    <tbody>
+                    @foreach (var row in box.Items)
+                    {
+                        <tr>
+                            <td>@if (row.CatalogueItem is { } ci) { <a class="logistics-box-link" href="/catalogue/@ci.Id"><partial name="/Pages/Catalogue/_Thumb.cshtml" model='(ci, "sm")' /><span>@ci.Name <small class="muted">@ci.Sku</small></span></a> }</td>
+                            @if (Model.CanPack)
+                            {
+                                <td class="num">
+                                    <div class="row gap box-qty-form">
+                                        <form method="post" asp-page-handler="Repack" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId" asp-route-map="@Model.Map" asp-route-moving="@Model.Moving" class="row gap">
+                                            <input type="hidden" name="boxId" value="@box.Id" /><input type="hidden" name="rowId" value="@row.Id" />
+                                            <input class="qty" type="number" name="quantity" min="1" max="100000" value="@row.Quantity" aria-label="How many @row.CatalogueItem?.Name" required />
+                                            <button class="btn-ghost small" type="submit">Save</button>
+                                        </form>
+                                        <form method="post" asp-page-handler="Repack" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId" asp-route-map="@Model.Map" asp-route-moving="@Model.Moving">
+                                            <input type="hidden" name="boxId" value="@box.Id" /><input type="hidden" name="rowId" value="@row.Id" /><input type="hidden" name="quantity" value="0" />
+                                            <button class="btn-ghost small" type="submit">Take out</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            }
+                            else { <td class="num">@row.Quantity</td> }
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+            @if (Model.CanPack)
+            {
+                <form method="post" asp-page-handler="Pack" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId" asp-route-map="@Model.Map" asp-route-moving="@Model.Moving" class="toolbar wrap box-pack-form">
+                    <input type="hidden" name="boxId" value="@box.Id" />
+                    <label class="sr-only" for="pack-item">Catalogue item</label>
+                    <input class="grow" id="pack-item" name="item" list="pack-items" placeholder="Type to find a catalogue item (name or code)" autocomplete="off" required />
+                    <datalist id="pack-items">@foreach (var c in Model.Packables) { <option value="@BoxShipping.PickValue(c)"></option> }</datalist>
+                    <label class="sr-only" for="pack-qty">How many</label>
+                    <input class="qty" id="pack-qty" type="number" name="quantity" min="1" max="100000" value="1" required />
+                    <button class="btn" type="submit">Pack in this box</button>
+                </form>
+            }
+            else if (BoxShipping.Moving(box.Status))
+            {
+                <p class="muted small">You can change what is in it once it has arrived.</p>
+            }
+        </section>
+        @if (Model.CanSendBox)
         {
+            <section class="box-send" id="box-send">
+                <h3>Send this box</h3>
+                <p class="muted small">The box and everything in it show as in transit until someone marks it arrived.</p>
+                <form method="post" asp-page-handler="Send" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId" asp-route-map="@Model.Map" asp-route-moving="@Model.Moving" class="form-grid" data-record-form>
+                    <input type="hidden" name="boxId" value="@box.Id" />
+                    <label class="field wide"><span class="field-label">Where is it going? <span class="req">*</span></span>
+                        <select name="to" required>
+                            <option value="">Choose…</option>
+                            @if (Model.SendEvents.Count > 0)
+                            {
+                                <optgroup label="To an event">
+                                @foreach (var e in Model.SendEvents) { <option value="event:@e.Id">@e.Name · @(e.Venue?.Name ?? e.City) · @Fmt.Date(e.StartDate)</option> }
+                                </optgroup>
+                            }
+                            @if (Model.Stores.Count > 0)
+                            {
+                                <optgroup label="To a store or office">
+                                @foreach (var p in Model.Stores) { <option value="store:@p.Name">@p.Name@(p.City is null ? "" : $" · {p.City}")</option> }
+                                </optgroup>
+                            }
+                            <option value="new">Somewhere else…</option>
+                        </select></label>
+                    <div class="form-grid wide" data-show-field="to" data-show-values="new" hidden>
+                        <label class="field wide"><span class="field-label">Place name</span><input name="newName" maxlength="160" /></label>
+                        <label class="field"><span class="field-label">City</span><input name="city" maxlength="160" /></label>
+                        <label class="field"><span class="field-label">Country</span><input name="country" maxlength="160" /></label>
+                    </div>
+                    <label class="field"><span class="field-label">Courier (optional)</span><input name="carrier" maxlength="120" placeholder="e.g. DHL, or by hand" /></label>
+                    <label class="field"><span class="field-label">Tracking number (optional)</span><input name="tracking" maxlength="120" /></label>
+                    <label class="field"><span class="field-label">Expected arrival (optional)</span><input type="date" name="eta" min="@DateTime.UtcNow.ToString("yyyy-MM-dd")" /></label>
+                    <div class="wide"><button class="btn" type="submit">Send this box</button></div>
+                </form>
+            </section>
+        }
+        @if (BoxShipping.Moving(box.Status) && trip is not null)
+        {
+            <div class="box-arrive">
+            <h3>Has it arrived?</h3>
+            <p class="muted small">Marking it arrived puts the box and everything in it at @headingFor.</p>
             <form method="post" asp-page-handler="Arrive" asp-route-boxId="@box.Id" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId" asp-route-map="@Model.Map" asp-route-moving="@Model.Moving" class="toolbar">
                 <input type="hidden" name="assetIds" value="@box.Id" />
                 <label class="sr-only" for="arrival-note">Arrival note</label><input id="arrival-note" name="note" maxlength="500" placeholder="Arrival note (optional)" />
                 <label><input type="checkbox" name="damaged" value="true" /> Arrived damaged</label>
                 <button class="btn" type="submit">Mark arrived</button>
             </form>
+            </div>
         }
         <h3>Movement history</h3>
         <div class="table-wrap">
@@ -79,7 +207,7 @@
             <tr id="box-@a.Id" data-box-place="@a.LocationName">
                 <td><a class="strong logistics-box-link" asp-page="./Boxes" asp-route-boxId="@a.Id" asp-route-q="@Model.Q" asp-route-status="@Model.Status" asp-route-eventId="@Model.EventId" asp-route-map="@Model.Map" asp-route-moving="@Model.Moving" asp-fragment="box-details">
                     @if (a.CatalogueItem is { } item) { <partial name="/Pages/Catalogue/_Thumb.cshtml" model='(item, "sm")' /> }
-                    <span>@a.AssetTag <small class="muted">@a.CatalogueItem?.Name</small></span>
+                    <span>@a.AssetTag <small class="muted">@a.CatalogueItem?.Name</small>@if (a.Contents is not null) { <small class="muted box-inside">Inside: @a.Contents</small> }</span>
                 </a></td>
                 <td>@a.LocationName</td>
                 <td>

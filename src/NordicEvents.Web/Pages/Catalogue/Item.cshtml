@@ -119,6 +119,40 @@
                 }
             </section>
         }
+        @if (Model.Trackable || Model.InBoxes.Count > 0)
+        {
+            var counted = Model.HasStock && !notCounted && i.StockOnHand > 0;
+            var loose = Math.Max(0, i.StockOnHand - Model.PackedTotal);
+            var moving = Model.InBoxes.Where(w => w.InTransit).Sum(w => w.Row.Quantity);
+            <section class="card" id="whereabouts">
+                <div class="card-head"><h3>Where they are</h3>@if (moving > 0) { <span class="badge blue">@moving in transit</span> }</div>
+                @if (Model.InBoxes.Count == 0 && !counted)
+                {
+                    <p class="muted small">None packed in a tagged box yet. Pack them from a box on the <a href="/boxes">Box tracker</a> to follow them around.</p>
+                }
+                else
+                {
+                    <ul class="list compact whereabouts">
+                        @if (counted)
+                        {
+                            <li><span>@(i.StoredAt ?? "Usual store") <small class="muted">· not in a box</small></span><span class="muted small">@loose×</span></li>
+                        }
+                        @foreach (var w in Model.InBoxes)
+                        {
+                            <li>
+                                <span class="row gap wrap">
+                                    @if (w.InTransit) { <span class="badge @Fmt.Tone(w.Box.Status)">In transit</span><span>→ @w.Place</span> }
+                                    else { <span>@w.Place</span> }
+                                    <a class="small" href="/boxes?boxId=@w.Box.Id#box-contents">in @w.Box.AssetTag</a>
+                                </span>
+                                <span class="muted small">@w.Row.Quantity×</span>
+                            </li>
+                        }
+                    </ul>
+                    @if (counted && Model.PackedTotal > Model.InBoxes.Sum(w => w.Row.Quantity)) { <p class="muted small">Some are in boxes for events you can’t see.</p> }
+                }
+            </section>
+        }
     </div>
 </div>
 <div class="grid-2">
