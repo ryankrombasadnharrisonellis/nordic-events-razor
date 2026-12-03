@@ -100,17 +100,15 @@ a.badge { text-decoration: none; }
   margin-bottom: var(--space-4);
   padding: var(--space-4);
 }
-.catalogue-search {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
+.catalogue-search { display: grid; gap: var(--space-2); }
+.catalogue-search-row, .catalogue-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.catalogue-filters select { flex: 1 1 10rem; }
+.catalogue-shown { min-width: 5.5rem; text-align: right; }
 .catalogue-search input, .catalogue-search select, .catalogue-search button {
   min-height: 40px;
   font-size: var(--fs-sm);
 }
-.catalogue-query { flex: 1 1 12rem; }
+.catalogue-query { flex: 1 1 14rem; }
 .catalogue-search select { max-width: 100%; }
 
 /* Catalogue: "Plan for an event" - two numbered steps, the first thing under the hero */
@@ -141,7 +139,7 @@ a.badge { text-decoration: none; }
   .planner-go { justify-self: start; }
 }
 @media (max-width: 600px) {
-  .catalogue-query { flex-basis: 100%; }
+  .catalogue-shown { flex-basis: 100%; min-width: 0; text-align: left; }
   .catalogue-search select { flex: 1 1 8rem; }
 }
 

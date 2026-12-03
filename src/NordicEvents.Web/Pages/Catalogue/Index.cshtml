@@ -26,9 +26,10 @@
         <a class="btn-ghost" href="@browse">← @stopLabel</a>
         <a class="btn" href="/catalogue/lists/@list.Id">View checklist</a>
     }
-    else if (Model.CanEdit)
+    else
     {
-        <a class="btn" href="/catalogue/new">+ Add to the catalogue</a>
+        <a class="btn-ghost" href="/warehouse">Dispatch & returns</a>
+        if (Model.CanEdit) { <a class="btn" href="/catalogue/new">+ Add to the catalogue</a> }
     }
 }
 @section HeroExtra {
@@ -74,10 +75,6 @@
             <a class="btn-ghost small pick-stop" href="@browse">✕ @stopLabel</a>
         </div>
     </div>
-}
-else
-{
-    <partial name="_MaterialsNav" />
 }
 @if (Model.CanEdit && plan is null && list is null)
 {
@@ -125,7 +122,12 @@ else
         @if (Model.Section is not null) { <input type="hidden" name="section" value="@Model.Section" /> }
         @if (plan is not null) { <input type="hidden" name="plan" value="@plan.Id" /> }
         @if (list is not null) { <input type="hidden" name="list" value="@list.Id" /> }
-        <input class="catalogue-query" type="search" name="q" value="@Model.Q" placeholder="Search @tab.Title.ToLowerInvariant()…" aria-label="Search @tab.Title.ToLowerInvariant()" />
+        <div class="catalogue-search-row">
+            <input class="catalogue-query" type="search" name="q" value="@Model.Q" placeholder="Search @tab.Title.ToLowerInvariant()…" aria-label="Search @tab.Title.ToLowerInvariant()" />
+            <button type="submit" class="btn-ghost">Search</button>
+            <span class="muted small catalogue-shown">@Model.Shown shown</span>
+        </div>
+        <div class="catalogue-filters">
         @{
             var filters = new List<(string Name, string Title, string? Current, List<string> Values)>
             {
@@ -153,8 +155,7 @@ else
             <option value="name" selected="@(Model.Sort == "name")">Name A–Z</option>
             <option value="newest" selected="@(Model.Sort == "newest")">Newest artwork</option>
         </select>
-        <button type="submit" class="btn-ghost">Search</button>
-        <span class="muted small">@Model.Shown shown</span>
+        </div>
     </form>
 </div>
 

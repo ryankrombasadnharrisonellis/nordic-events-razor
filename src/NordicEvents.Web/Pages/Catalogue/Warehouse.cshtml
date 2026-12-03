@@ -1,14 +1,16 @@
 @page "/warehouse"
 @model NordicEvents.Web.Pages.Catalogue.WarehouseModel
 @{
-    ViewData["Title"] = "Catalogue & warehouse";
+    ViewData["Title"] = "Dispatch & returns";
     ViewData["Subtitle"] = "Pick materials for upcoming events, dispatch what’s packed and count back what comes home.";
     var outbound = Model.Outbound;
     var queue = outbound ? "" : "out";
     var visible = Model.Visible;
     string Q(string? queueKey, bool late) => "/warehouse?" + string.Join("&", new[] { queueKey is { Length: > 0 } ? $"queue={queueKey}" : null, late ? "late=true" : null, string.IsNullOrEmpty(Model.Q) ? null : $"q={Uri.EscapeDataString(Model.Q)}" }.OfType<string>());
 }
-<partial name="_MaterialsNav" />
+@section HeroActions {
+    <a class="btn-ghost" href="/catalogue">← Catalogue</a>
+}
 <div class="warehouse-summary">
     <a class="warehouse-metric" aria-current="@(outbound ? "true" : null)" href="/warehouse"><strong>@Model.ToSend.Count</strong><span>Events to dispatch</span></a>
     <a class="warehouse-metric" aria-current="@(!outbound ? "true" : null)" href="/warehouse?queue=out"><strong>@Model.Out.Count</strong><span>Events with kit out</span></a>

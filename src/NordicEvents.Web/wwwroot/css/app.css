@@ -851,7 +851,6 @@ button.design-pic:hover .design-pic-plus, button.design-pic:focus-visible .desig
 .design-pic-count { position: absolute; right: 3px; bottom: 3px; background: var(--c-text); color: var(--c-surface); font: 600 var(--fs-xs) var(--font-head); border-radius: var(--radius-pill); padding: 0 6px; }
 
 /* Catalogue & warehouse switch */
-.materials-nav { margin-bottom: var(--space-4); }
 
 /* Reports */
 .report-table td.num { white-space: nowrap; }
@@ -1025,7 +1024,7 @@ button.design-pic:hover .design-pic-plus, button.design-pic:focus-visible .desig
   .print-list-table tr { break-inside: avoid; }
   .print-list-table tr.ticked td { background: none; }
   .print-list-table tr.ticked .strong { text-decoration: none; }
-  .list-tools, .materials-nav { display: none !important; }
+  .list-tools { display: none !important; }
 }
 
 /* Small tables scroll sideways inside their card on a phone instead of widening the page */
