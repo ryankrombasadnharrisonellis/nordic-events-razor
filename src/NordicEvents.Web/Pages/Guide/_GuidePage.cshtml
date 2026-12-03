@@ -35,8 +35,8 @@
     <link rel="stylesheet" href="~/css/guide.css" asp-append-version="true" />
     <script>document.documentElement.className = 'js';</script>
 </head>
-<body data-tz="@v.Timezone" data-version="@Model.Version" data-version-url="@Model.VersionUrl" data-edit-url="@(ed ? Model.EditUrl : null)" style="@(v.Accent is null ? null : $"--accent: {v.Accent}")">
-    @if (Model.PreviewBack is not null)
+<body data-tz="@v.Timezone" data-version="@Model.Version" data-version-url="@Model.VersionUrl" data-edit-url="@(ed ? Model.EditUrl : null)" data-embedded="@(Model.Embedded ? "1" : null)" class="@(Model.Embedded ? "embedded editing" : null)" style="@(v.Accent is null ? null : $"--accent: {v.Accent}")">
+    @if (Model.PreviewBack is not null && !Model.Embedded)
     {
         <div class="preview-bar" role="note">
             <span>Preview · @(Model.LinkOn ? "this is what people with the link see" : "the link is off, so only the team can see this")</span>
@@ -58,12 +58,12 @@
         </div>
     </header>
     <nav class="tabs" aria-label="Sections"><div class="wrap rail">
-        @foreach (var (id, label) in v.Tabs) { <a href="#@id" data-tab="@id">@label</a> }
+        @foreach (var (id, label) in v.Tabs) { <a href="#@id" data-tab="@id" style="@v.SectionStyle(id)">@label</a> }
     </div></nav>
 
     <main><div class="wrap">
         @* Overview *@
-        <div class="view" data-view="overview" id="tab-overview" data-step="@Step("overview")">
+        <div class="view" data-view="overview" style="@v.SectionStyle("overview")" id="tab-overview" data-step="@Step("overview")">
             <section>
                 <div class="eyebrow">@v.WelcomeEyebrow</div>
                 @if (v.Welcome is not null) { <p class="lede" data-edit="@E("overview", "Input.Welcome")">@R(v.Welcome)</p> }
@@ -100,7 +100,7 @@
         @* Set-up (staff) *@
         @if (v.Tabs.Any(t => t.Id == "setup"))
         {
-            <div class="view" data-view="setup" id="tab-setup" data-step="@Step("setup")">
+            <div class="view" data-view="setup" style="@v.SectionStyle("setup")" id="tab-setup" data-step="@Step("setup")">
                 <section>
                     <div class="eyebrow">Arrivals and set-up</div>
                     <h2>@v.SetupTitle</h2>
@@ -123,7 +123,7 @@
         @* Programme *@
         @if (v.Days.Count > 0)
         {
-            <div class="view" data-view="programme" id="tab-programme" data-step="@Step("days")">
+            <div class="view" data-view="programme" style="@v.SectionStyle("programme")" id="tab-programme" data-step="@Step("days")">
                 @if (v.Days.Count > 1)
                 {
                     <section><div class="days" role="group" aria-label="Choose a day">
@@ -166,7 +166,7 @@
         @* Speakers *@
         @if (v.Speakers.Count > 0)
         {
-            <div class="view" data-view="speakers" id="tab-speakers" data-step-from="@agenda">
+            <div class="view" data-view="speakers" style="@v.SectionStyle("speakers")" id="tab-speakers" data-step-from="@agenda">
                 <section>
                     <h2>Our speakers</h2>
                     <p>@v.Speakers.Count speaker@(v.Speakers.Count == 1 ? "" : "s") across the programme. Each card shows when they are on stage.</p>
@@ -190,7 +190,7 @@
         @* Roles (staff) *@
         @if (v.IsStaff)
         {
-            <div class="view" data-view="roles" id="tab-roles" data-step="@Step("roles")">
+            <div class="view" data-view="roles" style="@v.SectionStyle("roles")" id="tab-roles" data-step="@Step("roles")">
                 <section>
                     <h2>Your role, every day</h2>
                     @if (v.RolesIntro is not null) { <p data-edit="@E("roles", "Input.RolesIntro")">@R(v.RolesIntro)</p> }
@@ -227,7 +227,7 @@
         }
 
         @* Travel *@
-        <div class="view" data-view="travel" id="tab-travel" data-step="@Step("travel")">
+        <div class="view" data-view="travel" style="@v.SectionStyle("travel")" id="tab-travel" data-step="@Step("travel")">
             <section>
                 <h2>Getting there</h2>
                 @if (v.TravelIntro is not null) { <p data-edit="@E("travel", "Input.TravelIntro")">@R(v.TravelIntro)</p> }
@@ -278,7 +278,7 @@
         @* Practical *@
         @if (v.Tabs.Any(t => t.Id == "practical"))
         {
-            <div class="view" data-view="practical" id="tab-practical" data-step="@Step("practical")">
+            <div class="view" data-view="practical" style="@v.SectionStyle("practical")" id="tab-practical" data-step="@Step("practical")">
                 <section>
                     <h2>Practical information</h2>
                     @if (v.PracticalIntro is not null) { <p data-edit="@E("practical", "Input.PracticalIntro")">@R(v.PracticalIntro)</p> }
@@ -290,7 +290,7 @@
         @* Resources *@
         @if (v.Resources.Count > 0)
         {
-            <div class="view" data-view="resources" id="tab-resources" data-step="@Step("downloads")">
+            <div class="view" data-view="resources" style="@v.SectionStyle("resources")" id="tab-resources" data-step="@Step("downloads")">
                 <section>
                     <h2>Resources to download</h2>
                     @if (v.ResourcesIntro is not null) { <p data-edit="@E("downloads", "Input.ResourcesIntro")">@R(v.ResourcesIntro)</p> }
@@ -309,7 +309,7 @@
         }
 
         @* Contacts *@
-        <div class="view" data-view="contacts" id="tab-contacts" data-step="@Step("contacts")">
+        <div class="view" data-view="contacts" style="@v.SectionStyle("contacts")" id="tab-contacts" data-step="@Step("contacts")">
             <section>
                 <div class="sos" data-edit="@E("contacts", "Input.EmergencyNumber")"><b>@v.EmergencyNumber</b><div><h3>Emergency: police, fire, ambulance</h3>@if (v.EmergencyNote is not null) { <p>@R(v.EmergencyNote)</p> }</div></div>
             </section>

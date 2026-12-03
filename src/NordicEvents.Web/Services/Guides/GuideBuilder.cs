@@ -29,8 +29,11 @@ public sealed record GuideView(
     string? PracticalIntro, List<GuideNote> Practical,
     string? ResourcesIntro, List<GuideBuilder.Resource> Resources,
     List<GuideContact> Contacts, string EmergencyNumber, string? EmergencyNote,
-    string? Footer, string? Timezone)
+    string? Footer, string? Timezone, IReadOnlyDictionary<string, string>? Colours = null)
 {
+    // The CSS variables that give one section (tab id) its own colour, or null for the guide's blue
+    public string? SectionStyle(string tab) => Colours is not null && Colours.TryGetValue(tab, out var c) ? GuideColours.Style(c) : null;
+
     // The title in two lines: "Nordic Conference" / "Copenhagen 2027" (the city and what follows, in the accent colour)
     public (string Main, string? Accent) TitleLines(string? city)
     {
@@ -282,7 +285,7 @@ public static class GuideBuilder
             Fill(content.PracticalIntro, e), practical,
             Fill(content.ResourcesIntro, e), resources,
             contacts, content.EmergencyNumber ?? "112", Fill(content.EmergencyNote, e),
-            Fill(content.Footer, e) ?? $"{e.Name} · {GuideKinds.Name(kind)}", tz);
+            Fill(content.Footer, e) ?? $"{e.Name} · {GuideKinds.Name(kind)}", tz, GuideColours.Clean(content.Colours));
     }
 
     private static string Ext(string name)

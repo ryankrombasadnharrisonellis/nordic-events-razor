@@ -549,3 +549,35 @@ a.event-metric:hover { text-decoration: none; box-shadow: inset 0 0 0 2px var(--
 }
 /* Guide editor: the box picked on the guide's preview ("Edit on the page") lights up for a moment */
 .just-picked { border-radius: var(--radius); background: var(--c-primary-soft); box-shadow: 0 0 0 6px var(--c-primary-soft); transition: background-color .6s, box-shadow .6s; }
+
+/* Guide editor: form and live preview side by side (wide screens); the preview sticks while the form scrolls */
+.guide-split { display: block; }
+.guide-live, .guide-live-show { display: none; }
+@media (min-width: 1180px) {
+  .guide-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 42%); gap: var(--space-4); align-items: start; }
+  .guide-split.live-off { grid-template-columns: minmax(0, 1fr); }
+  .guide-live { display: flex; flex-direction: column; gap: var(--space-2); position: sticky; top: calc(var(--topbar-h) + var(--space-3)); height: calc(100dvh - var(--topbar-h) - var(--space-5)); padding: var(--space-3); margin: 0; }
+  .guide-split.live-off .guide-live { display: none; }
+  .guide-split.live-off .guide-live-show:not([hidden]) { display: inline-flex; position: fixed; right: var(--space-5); bottom: var(--space-5); z-index: 5; background: var(--c-surface); box-shadow: var(--shadow); }
+  .guide-split .guide-row.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guide-split .guide-row.times-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); }
+  .guide-split .guide-row.times-row > .check { grid-column: 1 / -1; padding-bottom: 0; }
+}
+.guide-live-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-2); flex-wrap: wrap; }
+.guide-live-head h2 { margin: 0; font-size: var(--fs-md); }
+.guide-live-head p { margin: 2px 0 0; }
+.guide-live-frames { flex: 1; min-height: 0; border-radius: var(--radius); overflow: hidden; background: var(--c-surface); box-shadow: inset 0 0 0 1px var(--c-border); }
+.guide-live-frames iframe { display: block; width: 100%; height: 100%; border: 0; }
+.guide-live-frames iframe[hidden] { display: none; }
+
+/* Guide editor: a section's colour (swatches from the brand palette, Default, or any colour) */
+.colour-pick { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-4); }
+.swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--c-surface); background: var(--swatch); box-shadow: 0 0 0 1px var(--c-border); cursor: pointer; padding: 0; }
+.swatch[aria-pressed="true"], .swatch.is-on { box-shadow: 0 0 0 2px var(--c-text); }
+.swatch:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 3px; }
+.swatch-default, .swatch-custom { width: auto; height: 30px; border-radius: 999px; padding: 0 12px; background: var(--c-surface); font: 600 var(--fs-xs) var(--font-head); color: var(--c-text); display: inline-flex; align-items: center; gap: 6px; }
+.swatch-custom input[type="color"] { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.swatch-custom input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.swatch-custom input[type="color"]::-webkit-color-swatch { border: 1px solid var(--c-border); border-radius: 50%; }
+.swatches [data-colour-all] { margin-left: var(--space-2); }

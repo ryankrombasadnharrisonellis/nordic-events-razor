@@ -64,6 +64,9 @@ public sealed class GuideContent
 
     public string? Footer { get; set; }
 
+    // A colour per section of the guide, by tab id (overview, programme, travel…), as #hex; none = the guide's blue
+    public Dictionary<string, string> Colours { get; set; } = [];
+
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -109,6 +112,7 @@ public sealed class GuideContent
             EmergencyNumber = T(EmergencyNumber, 20), EmergencyNote = T(EmergencyNote, 300),
             ResourcesIntro = T(ResourcesIntro), DocumentIds = (DocumentIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().Take(60).ToList(),
             Footer = T(Footer, 300),
+            Colours = GuideColours.Clean(Colours),
         };
     }
 }

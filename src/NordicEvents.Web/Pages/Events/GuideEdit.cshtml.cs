@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NordicEvents.Web.Data;
 using NordicEvents.Web.Lib;
+using NordicEvents.Web.Pages.Guide;
 using NordicEvents.Web.Security;
 using NordicEvents.Web.Services.Guides;
 
@@ -73,9 +74,9 @@ public class GuideEditModel(AppDb db, GuideService guides) : AppPage(db)
         return Page();
     }
 
-    public async Task<IActionResult> OnPostAsync(string? then)
+    // The form as posted → the guide's text (only this event's days and files)
+    private void TakeForm()
     {
-        if (await LoadAsync() is { } stop) return stop;
         static List<string> Lines(string? text) => (text ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
         Input.FromAirport = Lines(FromAirportText);
         Input.GoingHome = Lines(GoingHomeText);
@@ -83,6 +84,25 @@ public class GuideEditModel(AppDb db, GuideService guides) : AppPage(db)
         Input.Days = Input.Days.Where(d => d.Date is not null && dates.Contains(d.Date)).ToList();
         var docs = Documents.Select(d => d.Id).ToHashSet();
         Input.DocumentIds = Input.DocumentIds.Where(docs.Contains).ToList();
+    }
+
+    // The live preview beside the editor: the guide as it would look with the text on screen, saved or not.
+    // Nothing is written. Shown in a frame on this page only.
+    public async Task<IActionResult> OnPostDraftAsync()
+    {
+        if (await LoadAsync() is { } stop) return stop;
+        TakeForm();
+        var view = await guides.ViewAsync(_guide, d => $"/events/{Event.Id}?handler=DownloadDocument&documentId={Uri.EscapeDataString(d.Id)}", Input);
+        if (view is null) return NotFound();
+        Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+        return Partial("/Pages/Guide/_GuidePage.cshtml", new GuidePage(view, Event.City, view.Version(), null, null,
+            $"/events/{Event.Id}/guides/{GuideKinds.Slug(GuideKind)}/edit", _guide.Enabled, $"/events/{Event.Id}", Embedded: true));
+    }
+
+    public async Task<IActionResult> OnPostAsync(string? then)
+    {
+        if (await LoadAsync() is { } stop) return stop;
+        TakeForm();
         if (!await guides.SaveContentAsync(_guide, Input, new DateTime(Stamp, DateTimeKind.Unspecified), Me))
         {
             Problem = "Someone else saved this guide while you were editing, so your changes were not saved yet. Open Preview in a new tab to see theirs, then press Save again to keep yours.";

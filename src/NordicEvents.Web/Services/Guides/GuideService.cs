@@ -71,11 +71,12 @@ public class GuideService(AppDb db)
     }
 
     // The page itself: event data + the guide's text. fileUrl says where a stored file downloads from.
-    public async Task<GuideView?> ViewAsync(EventGuide g, Func<Document, string> fileUrl)
+    // `draft` = text from the editor that isn't saved yet (the editor's live preview); nothing is written.
+    public async Task<GuideView?> ViewAsync(EventGuide g, Func<Document, string> fileUrl, GuideContent? draft = null)
     {
         var e = await GuideBuilder.LoadEventAsync(db, g.EventId);
         if (e is null) return null;
-        var content = GuideContent.Parse(g.Content);
+        var content = draft?.Clean() ?? GuideContent.Parse(g.Content);
         var leadUserIds = e.Staff.Where(p => p.UserId is not null).Select(p => p.UserId!).Distinct().ToList();
         var users = g.Kind == GuideKinds.Staff
             ? await db.Users.AsNoTracking().Where(u => leadUserIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id)

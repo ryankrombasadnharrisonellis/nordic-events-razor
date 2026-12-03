@@ -39,7 +39,7 @@ p{margin:0;max-width:65ch}
 .edit-help .from-key{color:var(--muted)}
 .edit-pill,.edit-note,.from-pill,.edit-strip{display:none}
 body.editing .editable{position:relative;outline:2px dashed var(--tint-60);outline-offset:4px;border-radius:6px;cursor:pointer;transition:outline-color .15s,background-color .15s}
-body.editing .editable:hover,body.editing .editable:focus-within{outline:2px solid var(--headline);background-color:var(--tint-10)}
+body.editing .editable:hover,body.editing .editable:focus-within{outline:2px solid var(--headline);box-shadow:0 0 0 6px var(--tint-25)}
 body.editing .edit-pill{display:inline-block;position:absolute;top:-14px;right:-6px;z-index:3;font-family:var(--font-display);font-size:13px;font-weight:700;line-height:1;padding:5px 10px;border-radius:999px;background:var(--headline);color:var(--on-brand);text-decoration:none;box-shadow:0 2px 6px rgba(0,0,0,.15);white-space:nowrap}
 body.editing .edit-note{display:block;flex-basis:100%;grid-column:1/-1;margin-top:6px;font-size:13px;font-style:italic;color:var(--muted)}
 body.editing .from-event{position:relative;outline:1px dotted var(--grey-10);outline-offset:4px;border-radius:6px}
@@ -47,7 +47,7 @@ body.editing .from-pill{display:inline-block;position:absolute;top:-14px;right:-
 body.editing .from-pill:hover,body.editing .edit-pill:hover{text-decoration:underline}
 body.editing .band .from-pill{position:static;align-self:center;margin-left:auto;background:var(--paper)}
 body.editing .band .editable{outline-color:var(--tint-40)}
-body.editing .band .editable:hover{background-color:transparent;outline-color:var(--paper)}
+body.editing .band .editable:hover{box-shadow:none;outline-color:var(--paper)}
 body.editing .edit-strip{display:flex;gap:4px 8px;flex-wrap:wrap;align-items:baseline;padding:10px 14px;border-radius:10px;background:var(--tint-10);font-size:14px}
 body.editing .edit-strip a{font-weight:700}
 

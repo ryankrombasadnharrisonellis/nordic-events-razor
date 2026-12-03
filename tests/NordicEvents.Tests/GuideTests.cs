@@ -79,4 +79,24 @@ public class GuideTests
         Assert.Equal("Harbourside", c.Hotels[0].Name);
         Assert.True(GuideBuilder.Unconfirmed(c) > 0); // city-specific bits wait as "To confirm"
     }
+
+    [Fact]
+    public void Section_colours_keep_known_sections_and_real_hex_only()
+    {
+        var c = new GuideContent { Colours = new() { ["travel"] = "#21994D", ["overview"] = "red", ["nowhere"] = "#000000", ["contacts"] = "#fff;background:url(x)" } }.Clean();
+        Assert.Equal(new Dictionary<string, string> { ["travel"] = "#21994d" }, c.Colours);
+        Assert.Null(GuideColours.Style("javascript:alert(1)"));
+    }
+
+    [Fact]
+    public void Light_section_colours_are_deepened_for_readable_text()
+    {
+        // Nordic Blue is already readable on white: kept as it is, with the same tints as guide.css
+        Assert.StartsWith("--headline:#00769f;", GuideColours.Style("#00769f"));
+        Assert.Contains("--tint-10:#e6f1f5", GuideColours.Style("#00769f"));
+        // Dubai yellow: headings and fills deepened; the soft tint stays yellow
+        var yellow = GuideColours.Style("#fad860")!;
+        Assert.DoesNotContain("--headline:#fad860", yellow);
+        Assert.Contains("--tint-10:#fefbef", yellow);
+    }
 }

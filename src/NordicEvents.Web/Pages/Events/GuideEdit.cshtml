@@ -30,23 +30,47 @@
             }
         </div>
     }
+    // The colour of one section of the guide: Default (the guide's blue), a palette swatch, or any colour
+    void Colour(string tab, string label = "Colour of this section")
+    {
+        var current = GuideColours.Valid(c.Colours.GetValueOrDefault(tab));
+        var custom = current is not null && GuideColours.Swatches.All(w => w.Hex != current);
+        <div class="colour-pick" data-colour-pick>
+            <span class="field-label">@label</span>
+            <input type="hidden" name="Input.Colours[@tab]" value="@current" data-colour-value />
+            <div class="swatches" role="group" aria-label="@label">
+                <button type="button" class="swatch swatch-default" data-colour="" aria-pressed="@((current is null).ToString().ToLowerInvariant())">Default</button>
+                @foreach (var (hex, swatchName) in GuideColours.Swatches)
+                {
+                    <button type="button" class="swatch" data-colour="@hex" style="--swatch: @hex" title="@swatchName" aria-label="@swatchName" aria-pressed="@((current == hex).ToString().ToLowerInvariant())"></button>
+                }
+                <label class="swatch swatch-custom@(custom ? " is-on" : "")" title="Pick any colour">
+                    <input type="color" value="@(current ?? "#00769f")" data-colour-custom aria-label="Pick any colour for this section" />
+                    <span>Any colour</span>
+                </label>
+                <button type="button" class="btn-ghost small" data-colour-all>Use on every section</button>
+            </div>
+        </div>
+    }
 }
 
 @if (Model.Problem is not null) { <div class="error-box" role="alert">@Model.Problem</div> }
 <section class="card guide-help">
     <p><strong>The programme, speakers, dates, venue@(Model.Staff ? ", hotels, team and event leads" : "") fill themselves in from the event.</strong>
         Change them on the event's tabs (Agenda & speakers, Staff & travel, Settings). On this page you write everything else.</p>
-    <p class="small">Easier to find what to change on the guide itself? Open <a href="@Model.PreviewUrl()">Preview</a> and click any box marked <strong>✎ Edit</strong>: it brings you straight to that box here.</p>
+    <p class="small">The <strong>live preview</strong> beside the form shows your changes as you type. Click any box marked <strong>✎ Edit</strong> in it to jump to that box here. Nothing goes on the guide until you press <strong>Save</strong>. Each step has a <strong>colour</strong> for its section.</p>
     <p class="muted small">Write <code>{event}</code>, <code>{city}</code> or <code>{venue}</code> and they fill themselves in. Put anything not confirmed yet in [square brackets]: it shows as a grey "To confirm" chip. Emails and web addresses become links. Empty rows are left out.</p>
 </section>
 
-<form method="post" data-steps="edit">
+<div class="guide-split" data-guide-split>
+<form method="post" data-steps="edit" data-guide-form data-draft-url="?handler=Draft">
     <input type="hidden" asp-for="Stamp" />
     <input type="hidden" asp-for="Back" />
     <input type="hidden" asp-for="At" data-current-step />
 
     <section class="card" id="overview" data-step data-step-title="Overview">
         <div class="card-head"><h2>Overview</h2></div>
+        @{ Colour("overview"); }
         <div class="form-grid">
             <label class="field wide"><span class="field-label">Theme (under the title)</span><input asp-for="Input.Theme" maxlength="300" placeholder="e.g. The Neuro-Exposome: Mapping the Gut-Brain Axis" /></label>
             <label class="field wide"><span class="field-label">Welcome</span><textarea asp-for="Input.Welcome" rows="3"></textarea></label>
@@ -85,6 +109,7 @@
     {
         <section class="card" id="setup" data-step data-step-title="Set-up">
             <div class="card-head"><h2>Set-up</h2></div>
+            @{ Colour("setup"); }
             <p class="muted small">Shown when the event has a set-up day (Settings) or you add notes here.</p>
             <label class="field"><span class="field-label">Intro</span><textarea asp-for="Input.SetupIntro" rows="2"></textarea></label>
             @{ Notes("Input.SetupNotes", c.SetupNotes); }
@@ -92,7 +117,8 @@
     }
 
     <section class="card" id="days" data-step data-step-title="Programme days">
-        <div class="card-head"><h2>Programme days</h2><a class="btn-ghost small" href="/events/@e.Id?tab=agenda">Edit the sessions</a></div>
+        <div class="card-head"><h2>Programme days</h2><a class="btn-ghost small" href="/events/@e.Id?tab=agenda" target="_blank" rel="noopener">Edit the sessions ↗</a></div>
+        @{ Colour("programme", "Colour of the programme"); Colour("speakers", "Colour of the speakers tab"); }
         <p class="muted small">Sessions come from Agenda & speakers. @(Model.Staff ? "The staff handbook shows every session." : "Untick \"Show in the delegate guide\" on a session to keep it off this guide (set-up and pack-down never show).") Leave the heading empty to show the day's first session.</p>
         @if (Model.Days.Count == 0) { <p class="muted">No programme days yet.</p> }
         @for (var i = 0; i < Model.Days.Count; i++)
@@ -117,6 +143,7 @@
     {
         <section class="card" id="roles" data-step data-step-title="Roles">
             <div class="card-head"><h2>Roles</h2></div>
+            @{ Colour("roles"); }
             <label class="field"><span class="field-label">Intro</span><textarea asp-for="Input.RolesIntro" rows="2"></textarea></label>
             <h3>Duties</h3>
             <p class="muted small">The jobs on the day and where they happen. Nobody is named against a job.</p>
@@ -139,6 +166,7 @@
 
     <section class="card" id="travel" data-step data-step-title="Travel">
         <div class="card-head"><h2>Travel</h2></div>
+        @{ Colour("travel"); }
         <label class="field"><span class="field-label">Intro</span><textarea asp-for="Input.TravelIntro" rows="2"></textarea></label>
         <h3>Journey</h3>
         <p class="muted small">Places and the ways between them, in order. Tick "Way between" for Train, Walk and so on.</p>
@@ -177,13 +205,15 @@
 
     <section class="card" id="practical" data-step data-step-title="Practical">
         <div class="card-head"><h2>Practical</h2></div>
+        @{ Colour("practical"); }
         <label class="field"><span class="field-label">Intro</span><input asp-for="Input.PracticalIntro" /></label>
         @if (Model.Staff && e.Venue?.WifiInfo is not null) { <p class="muted small">The venue's Wi-Fi details are added automatically unless you add a "Wi-Fi" topic.</p> }
         @{ Notes("Input.Practical", c.Practical, "Add a topic"); }
     </section>
 
     <section class="card" id="downloads" data-step data-step-title="Downloads">
-        <div class="card-head"><h2>Downloads</h2><a class="btn-ghost small" href="/events/@e.Id?tab=files">Files & notes</a></div>
+        <div class="card-head"><h2>Downloads</h2><a class="btn-ghost small" href="/events/@e.Id?tab=files" target="_blank" rel="noopener">Files & notes ↗</a></div>
+        @{ Colour("resources"); }
         <p class="muted small">Pick files from the event's Files & notes (agenda PDF, slides…): attached files and web links. Only the picked files can be opened from the guide.</p>
         @if (Model.Documents.Count == 0) { <p class="muted">No attached files or web links on the event yet. Attach them on the Files & notes tab.</p> }
         else
@@ -200,6 +230,7 @@
 
     <section class="card" id="contacts" data-step data-step-title="Contacts">
         <div class="card-head"><h2>Contacts</h2></div>
+        @{ Colour("contacts"); }
         @if (Model.Staff) { <p class="muted small">Event leads (from the guest list, with their phone and email) and the venue contact are added automatically.</p> }
         @{ var contacts = Pad(c.Contacts, 1); }
         <div class="guide-rows">
@@ -225,6 +256,24 @@
         <a class="btn-ghost" href="@(Model.BackTab is null ? $"/events/{e.Id}/guides" : Model.PreviewUrl())">Cancel</a>
     </div>
 </form>
+<aside class="guide-live card" aria-label="Live preview">
+    <div class="guide-live-head">
+        <div>
+            <h2>Live preview</h2>
+            <p class="small muted" data-live-status aria-live="polite">Shows your changes as you type. Click a box to change it.</p>
+        </div>
+        <div class="row gap wrap">
+            <label class="check small"><input type="checkbox" data-live-boxes checked /> Show ✎ boxes</label>
+            <button type="button" class="btn-ghost small" data-live-hide>Hide</button>
+        </div>
+    </div>
+    <div class="guide-live-frames">
+        <iframe name="guide-live-a" title="Live preview of the @name.ToLowerInvariant()" data-live-frame></iframe>
+        <iframe name="guide-live-b" title="Live preview of the @name.ToLowerInvariant()" data-live-frame hidden></iframe>
+    </div>
+</aside>
+<button type="button" class="btn-ghost guide-live-show" data-live-show hidden>Show the live preview</button>
+</div>
 @section Scripts {
     <script src="~/js/guide-editor.js" asp-append-version="true"></script>
 }
