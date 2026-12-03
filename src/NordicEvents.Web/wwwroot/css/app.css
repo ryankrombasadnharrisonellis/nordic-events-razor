@@ -16,6 +16,48 @@ textarea { resize: vertical; line-height: 1.5; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--c-primary-soft); border-color: var(--c-primary); }
 input[type="checkbox"] { accent-color: var(--c-primary); width: 16px; height: 16px; }
 
+/* Dropdowns: our own chevron instead of the system arrows. The doubled :not() outranks page rules that set padding
+   or the background shorthand, so the chevron always has room. The list that opens is .select-menu (js/select-menu.js). */
+select:not([multiple]):not([size]) {
+  -webkit-appearance: none; appearance: none; cursor: pointer;
+  padding-right: 32px; text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 50%, var(--select-chevron, var(--c-primary)) 50%),
+                    linear-gradient(135deg, var(--select-chevron, var(--c-primary)) 50%, transparent 50%);
+  background-position: calc(100% - 17px) calc(50% + 1px), calc(100% - 12px) calc(50% + 1px);
+  background-size: 5px 5px; background-repeat: no-repeat;
+}
+select:hover:not(:disabled) { border-color: var(--c-primary); }
+select:disabled { cursor: not-allowed; --select-chevron: var(--c-muted); }
+select:required:invalid { color: var(--c-muted); }
+select option { color: var(--c-text); }
+select[aria-expanded="true"] { border-color: var(--c-primary); outline: 2px solid var(--c-primary-soft); }
+.hero .status-select { --select-chevron: var(--c-primary-ink); }
+.hero .status-select:hover:not(:disabled), .hero .status-select[aria-expanded="true"] { border-color: var(--c-primary-ink); }
+.select-menu {
+  position: fixed; z-index: 200; overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--space-1); background: var(--c-surface); border: 1px solid var(--c-border);
+  border-radius: var(--radius); box-shadow: var(--shadow-lift);
+  font: var(--fs-md)/1.35 var(--font-sans); color: var(--c-text); outline: none;
+  animation: select-menu-in .12s ease-out;
+}
+.select-menu.is-up { animation-name: select-menu-up; }
+@keyframes select-menu-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes select-menu-up { from { opacity: 0; transform: translateY(4px); } }
+.select-menu-option { padding: 9px 12px; border-radius: var(--radius-sm); cursor: pointer; overflow-wrap: anywhere; }
+.select-menu-option.is-active { background: var(--c-surface-2); }
+.select-menu-option[aria-selected="true"] { background: var(--c-primary-soft); color: var(--c-primary-deep); font-weight: 600; }
+.select-menu-option[aria-selected="true"].is-active { background: var(--c-primary-mid); }
+.select-menu-option[aria-disabled="true"] { color: var(--c-muted); cursor: not-allowed; }
+.select-menu-option.is-action { color: var(--c-primary); font-family: var(--font-head); font-weight: 600; }
+.select-menu-group {
+  margin-top: var(--space-1); padding: var(--space-2) 12px var(--space-1); border-top: 1px solid var(--c-border);
+  color: var(--c-muted); font: 600 var(--fs-xs) var(--font-head); text-transform: uppercase; letter-spacing: .06em;
+}
+.select-menu > [role="group"]:first-child .select-menu-group { margin-top: 0; border-top: 0; }
+.select-menu-empty { padding: 9px 12px; color: var(--c-muted); }
+@media (prefers-reduced-motion: reduce) { .select-menu { animation: none; } }
+@media print { .select-menu { display: none; } }
+
 /* Buttons: 8px corners, Poppins (design team style) */
 .btn, .btn-ghost { font: inherit; font-family: var(--font-head); font-weight: 600; border-radius: var(--radius-sm); padding: 8px 14px; cursor: pointer; border: 1px solid transparent; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none; }
 .btn { background: var(--c-primary); border-color: var(--c-primary); color: var(--c-primary-ink); }
