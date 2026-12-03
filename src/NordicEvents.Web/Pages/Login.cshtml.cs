@@ -10,8 +10,11 @@ using NordicEvents.Web.Data;
 namespace NordicEvents.Web.Pages;
 
 // Username (or email) + password. Same users and bcrypt hashes as the Node app.
+// The form's own check is done by hand: a login page left open across a redeploy (or for hours) gets a fresh form
+// and a plain message instead of a "400" error page.
 [AllowAnonymous]
-public class LoginModel(AppDb db) : PageModel
+[IgnoreAntiforgeryToken]
+public class LoginModel(AppDb db, Microsoft.AspNetCore.Antiforgery.IAntiforgery antiforgery) : PageModel
 {
     [BindProperty] public string Username { get; set; } = "";
     [BindProperty] public string Password { get; set; } = "";
@@ -22,6 +25,7 @@ public class LoginModel(AppDb db) : PageModel
 
     public async Task<IActionResult> OnPostAsync()
     {
+        if (!await antiforgery.IsRequestValidAsync(HttpContext)) { Error = "This login page had expired. Please sign in again."; Password = ""; return Page(); }
         var name = Username.Trim().ToLowerInvariant();
         if (name.Length == 0 || Password.Length == 0) { Error = "Enter your username and password"; return Page(); }
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Active && (u.Username.ToLower() == name || u.Email.ToLower() == name));

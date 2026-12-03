@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -14,6 +15,10 @@ var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL") ?? builder.
     ?? throw new InvalidOperationException("Set DATABASE_URL (see .env.example)");
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddDbContext<AppDb>(o => o.UseNpgsql(DotEnv.ToNpgsql(databaseUrl), AppDb.MapEnums));
+// Sign-in and form keys live in the database, so logins and open forms survive a redeploy
+builder.Services.AddDataProtection().SetApplicationName("nordic-events-razor");
+builder.Services.Configure<Microsoft.AspNetCore.DataProtection.KeyManagement.KeyManagementOptions>(o =>
+    o.XmlRepository = new NordicEvents.Web.Security.DbKeyRepository(DotEnv.ToNpgsql(databaseUrl)));
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>
 {
