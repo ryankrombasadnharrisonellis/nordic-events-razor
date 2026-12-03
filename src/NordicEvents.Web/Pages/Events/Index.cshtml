@@ -2,50 +2,101 @@
 @model NordicEvents.Web.Pages.Events.IndexModel
 @{
     ViewData["Title"] = "Events";
-    ViewData["Subtitle"] = "All Nordic Group events, past and future";
-    string Link(string view) => $"?view={view}" + (string.IsNullOrWhiteSpace(Model.Q) ? "" : $"&q={Uri.EscapeDataString(Model.Q)}");
+    ViewData["Subtitle"] = "Every Nordic Group event - plan what's coming, look back at what's done";
+    var previous = Model.View == "previous";
+    var canManage = Access.CanManageEvents(Model.Me.Role);
 }
 @section HeroActions {
-    @if (Access.CanManageEvents(Model.Me.Role)) { <a class="btn" href="/events/new">+ New event</a> }
+    @if (canManage) { <a class="btn" href="/events/new">+ New event</a> }
 }
 
-<form class="toolbar wrap" method="get" role="search">
-    <input type="hidden" name="view" value="@Model.View" />
-    <input class="search" type="search" name="q" value="@Model.Q" placeholder="Search events…" aria-label="Search events by name or city" />
-    <button class="btn-ghost small" type="submit">Search</button>
-    <nav class="seg" aria-label="Filter events">
-        @foreach (var f in NordicEvents.Web.Pages.Events.IndexModel.Filters)
+<nav class="ev-sections" aria-label="Which events">
+    <a href="@Model.Link("current")" class="ev-section@(previous ? "" : " active")" aria-current="@(previous ? null : "page")">
+        <span><strong>Current events</strong><small>Being planned, happening now or just finished</small></span>
+        <b>@Model.Current.Count</b>
+    </a>
+    <a href="@Model.Link("previous")" class="ev-section@(previous ? " active" : "")" aria-current="@(previous ? "page" : null)">
+        <span><strong>Previous events</strong><small>Closed and cancelled - look back or reuse</small></span>
+        <b>@Model.Previous.Count</b>
+    </a>
+</nav>
+
+<div class="ev-filters">
+    <nav class="seg" aria-label="Event type">
+        <a href="@Model.Link()" class="@(Model.Type is null ? "active" : "")" aria-current="@(Model.Type is null ? "page" : null)">All types <span class="ev-count">@(previous ? Model.Previous.Count : Model.Current.Count)</span></a>
+        @foreach (var (type, count) in Model.Types)
         {
-            <a href="@Link(f)" class="@(Model.View == f ? "active" : "")" aria-current="@(Model.View == f ? "page" : null)">@NordicEvents.Web.Pages.Events.IndexModel.FilterLabel(f) <span class="tab-count">@Model.All.Count(e => Model.Matches(f, e))</span></a>
+            var code = type.ToString();
+            var on = string.Equals(Model.Type, code, StringComparison.OrdinalIgnoreCase);
+            <a href="@Model.Link(type: code)" class="@(on ? "active" : "")" aria-current="@(on ? "page" : null)">@Fmt.Label(type) <span class="ev-count">@count</span></a>
         }
     </nav>
-</form>
-
-<div class="table-wrap">
-    <table class="events-table">
-        <thead>
-            <tr><th>Event</th><th>Dates</th><th>Where</th><th>Type</th><th>Status</th><th>Owner</th><th class="right">Staff</th><th class="right">Delegates</th><th class="right">Budget</th></tr>
-        </thead>
-        <tbody>
-            @foreach (var e in Model.Rows)
-            {
-                var money = Model.Rights(e.Id).Money;
-                <tr>
-                    <td><a class="strong" href="/events/@e.Id"><span class="dot" style="background: @EventView.Accent(e)"></span>@e.Name</a></td>
-                    <td class="nowrap">@Fmt.Range(e.StartDate, e.EndDate)</td>
-                    <td>@(e.IsVirtual ? "Online" : string.Join(", ", new[] { e.City, e.Country }.Where(s => !string.IsNullOrEmpty(s))))</td>
-                    <td>@Fmt.Label(e.Type)</td>
-                    <td><span class="badge @Fmt.Tone(e.Status)">@Fmt.Label(e.Status)</span></td>
-                    <td class="nowrap">@e.Owner?.Name</td>
-                    <td class="right">@Model.StaffCounts.GetValueOrDefault(e.Id)</td>
-                    <td class="right">@Model.AttendeeCounts.GetValueOrDefault(e.Id)</td>
-                    <td class="right">@(money ? Fmt.Money(e.BudgetTotal, e.Currency) : "-")</td>
-                </tr>
-            }
-        </tbody>
-    </table>
-    @if (Model.Rows.Count == 0)
-    {
-        <p class="muted">No events match.</p>
-    }
+    <form class="ev-search" method="get" role="search">
+        <input type="hidden" name="view" value="@Model.View" />
+        @if (Model.Type is not null) { <input type="hidden" name="type" value="@Model.Type" /> }
+        <input type="search" name="q" value="@Model.Q" placeholder="Search name, city or venue" aria-label="Search events" />
+        <button class="btn-ghost small" type="submit">Search</button>
+    </form>
 </div>
+
+@if (Model.Rows.Count == 0)
+{
+    <section class="card ev-empty">
+        <p class="muted">@(string.IsNullOrWhiteSpace(Model.Q) ? (previous ? "No previous events yet." : "No current events.") : $"No events match \"{Model.Q}\".")</p>
+        @if (!previous && canManage && string.IsNullOrWhiteSpace(Model.Q)) { <a class="btn" href="/events/new">+ New event</a> }
+    </section>
+}
+else
+{
+    <div class="ev-grid">
+        @foreach (var e in Model.Rows)
+        {
+            var rights = Model.Rights(e.Id);
+            var lead = EventView.LeadBrand(e);
+            var where = e.IsVirtual ? "Online" : string.Join(" · ", new[] { e.City, e.Country }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            var kit = Model.KitCounts.GetValueOrDefault(e.Id);
+            var tasks = Model.TaskCounts.GetValueOrDefault(e.Id);
+            <article class="ev-card" style="--ev-accent: @EventView.Accent(e)">
+                <div class="ev-card-tags">
+                    <span class="ev-type">@Fmt.Label(e.Type)</span>
+                    @if (lead is not null) { <span class="ev-brand">@lead.Name</span> }
+                </div>
+                <p class="ev-date">@Fmt.Range(e.StartDate, e.EndDate)</p>
+                <h3><a href="/events/@e.Id">@e.Name</a></h3>
+                <p class="ev-where">@(where.Length > 0 ? where : "Venue to be decided")</p>
+                <div class="ev-chips">
+                    <span class="badge @Fmt.Tone(e.Status)">@Fmt.Label(e.Status)</span>
+                    @if (rights.Sees("kit")) { <span class="ev-chip">@(kit == 0 ? "No materials yet" : $"{kit} material{(kit == 1 ? "" : "s")}")</span> }
+                    @if (rights.Sees("staff")) { <span class="ev-chip">@Model.StaffCounts.GetValueOrDefault(e.Id) staff</span> }
+                    @if (rights.Sees("attendees")) { var n = Model.AttendeeCounts.GetValueOrDefault(e.Id); <span class="ev-chip">@n delegate@(n == 1 ? "" : "s")</span> }
+                </div>
+                <p class="ev-meta">
+                    Event lead: <b>@(e.Owner?.Name ?? "Not set")</b>
+                    @if (rights.Money && e.BudgetTotal is not null) { <span> · Budget: <b>@Fmt.Money(e.BudgetTotal, e.Currency)</b></span> }
+                </p>
+                @if (rights.Sees("tasks") && !(previous && (tasks is null || tasks.Total == 0)))
+                {
+                    <a class="ev-box" href="/events/@e.Id?tab=tasks">
+                        @if (tasks is null || tasks.Total == 0)
+                        {
+                            <strong>No tasks yet</strong>
+                        }
+                        else
+                        {
+                            <span class="ev-box-head">
+                                <strong>@tasks.Done of @tasks.Total tasks done</strong>
+                                @if (tasks.Overdue > 0 && !previous) { <span class="badge amber">@tasks.Overdue overdue</span> }
+                            </span>
+                            <span class="progress"><span class="progress-bar" style="width: @(tasks.Done * 100 / tasks.Total)%"></span></span>
+                        }
+                    </a>
+                }
+                <div class="ev-actions">
+                    <a class="btn small" href="/events/@e.Id">Open event</a>
+                    @if (rights.Sees("kit")) { <a class="btn-ghost small" href="/events/@e.Id?tab=kit">Event materials</a> }
+                    @if (canManage) { <a class="btn-ghost small" href="/events/@e.Id/edit">Edit details</a> }
+                </div>
+            </article>
+        }
+    </div>
+}
