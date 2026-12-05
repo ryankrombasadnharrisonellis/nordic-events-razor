@@ -18,7 +18,7 @@
             @if (s?.PhotoUrl is not null) { <label class="check"><input type="checkbox" name="removePhoto" value="true" /> Remove current photo</label> }
         </div>
         <div class="form-bar">
-            <button type="submit" class="btn">@(s is null ? "Add speaker" : "Save changes")</button>
+            <button type="submit" class="btn" data-save>@(s is null ? "Add speaker" : "Save changes")</button>
             <a class="btn-ghost" href="/speakers">Cancel</a>
         </div>
     </form>

@@ -17,7 +17,7 @@
         <input type="hidden" name="formId" value="@Model.FormId" />
         <partial name="~/Pages/Shared/_FieldGrid.cshtml" model="new FieldGrid(Model.Fields, Model.Fields.Select(f => f.Name).ToHashSet(), Model.Values, Model.Errors)" />
         <div class="form-bar">
-            <button type="submit" class="btn">@(i is null ? "Add to the catalogue" : "Save changes")</button>
+            <button type="submit" class="btn" data-save>@(i is null ? "Add to the catalogue" : "Save changes")</button>
             <a class="btn-ghost" href="@back">Cancel</a>
         </div>
     </form>

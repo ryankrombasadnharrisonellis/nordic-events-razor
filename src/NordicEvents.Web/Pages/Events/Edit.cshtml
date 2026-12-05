@@ -215,7 +215,7 @@
     </section>
 
     <div class="form-bar">
-        <button type="submit" class="btn">@(Model.Creating ? "Create event" : "Save changes")</button>
+        <button type="submit" class="btn" data-save>@(Model.Creating ? "Create event" : "Save changes")</button>
         <a class="btn-ghost" href="@(Model.Creating ? "/events" : $"/events/{Model.Id}")">Cancel</a>
     </div>
 </form>

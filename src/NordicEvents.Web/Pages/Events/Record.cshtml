@@ -33,7 +33,7 @@
         <div class="form-bar">
             @if (!readOnly)
             {
-                <button type="submit" class="btn">@(Model.Creating ? k.SubmitLabel : "Save changes")</button>
+                <button type="submit" class="btn" data-save>@(Model.Creating ? k.SubmitLabel : "Save changes")</button>
             }
             <a class="btn-ghost" href="@Model.ReturnUrl(Model.RowId)">Cancel</a>
         </div>

@@ -42,7 +42,7 @@
                 <label class="field wide"><span>Planning notes</span><textarea asp-for="Form.Notes" rows="4" maxlength="3000"></textarea><small class="muted">Visible to this person and event managers.</small></label>
             </div>
             <div class="form-bar">
-                <button type="submit" class="btn">@(p is null ? "Add staff member" : "Save profile")</button>
+                <button type="submit" class="btn" data-save>@(p is null ? "Add staff member" : "Save profile")</button>
                 <a class="btn-ghost" href="@(p is null ? "/staff" : $"/staff/{p.Id}")">Cancel</a>
             </div>
         </form>
