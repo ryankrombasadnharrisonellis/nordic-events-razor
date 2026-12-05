@@ -21,7 +21,7 @@ public class IndexModel(AppDb db) : AppPage(db)
         public double? Roi => Cost == 0 ? null : Result / Cost;
     }
     public sealed record Row(Event Event, EventRights Rights, PlanCalculator.Plan Plan, Money? Financials,
-        int? Registered, bool ShowsPostEvent, int? PaidOrders, double? OrderRevenue, int OrdersWithoutRate);
+        int? Registered, bool ShowsPostEvent);
     public List<Row> Rows { get; private set; } = [];
     public List<Brand> Brands { get; private set; } = [];
     public Row? Scorecard { get; private set; }
@@ -34,7 +34,7 @@ public class IndexModel(AppDb db) : AppPage(db)
             .Include(e => e.Tasks).Include(e => e.Attendees).Include(e => e.Staff).Include(e => e.Hotels).Include(e => e.TravelLegs)
             .Include(e => e.Exhibitors).Include(e => e.StockLines).ThenInclude(l => l.Product)
             .Include(e => e.Catering).Include(e => e.BudgetLines).Include(e => e.Kit)
-            .Include(e => e.Sessions).ThenInclude(s => s.Speakers).Include(e => e.Orders)
+            .Include(e => e.Sessions).ThenInclude(s => s.Speakers)
             .AsQueryable();
         if (eventId is not null)
         {
@@ -65,8 +65,7 @@ public class IndexModel(AppDb db) : AppPage(db)
         var events = await query.OrderBy(e => e.StartDate >= undated).ThenByDescending(e => e.StartDate).ThenBy(e => e.Id).ToListAsync();
         var rights = await Access.MapAsync(Db, Me);
         var rows = events.Select(e => Build(e, rights(e.Id), now));
-        if (Period != "all") rows = rows.Where(r => (r.Registered ?? 0) > 0 ||
-            (r.PaidOrders ?? 0) > 0 || r.Financials is { } m && (m.Cost != 0 || m.Revenue != 0));
+        if (Period != "all") rows = rows.Where(r => (r.Registered ?? 0) > 0 || r.Financials is { } m && (m.Cost != 0 || m.Revenue != 0));
         Rows = (Sort switch
         {
             "roi" when CanSeeMoney => rows.OrderByDescending(r => r.Financials?.Roi),
@@ -81,15 +80,8 @@ public class IndexModel(AppDb db) : AppPage(db)
         var plan = PlanCalculator.Compute(e, now);
         var attendance = rights.Sees("attendees");
         var post = rights.Sees("post");
-        var sales = rights.Sees("sales");
-        var paid = e.Orders.Where(o => o.Status is OrderStatus.Paid or OrderStatus.SyncedToVms).ToList();
-        var orderRates = paid.Select(o => (o.Total, Rate: PlanCalculator.FxRate(e, o.Currency))).ToList();
-        var orders = orderRates.Sum(o => (double)o.Total * (o.Rate ?? 0));
-        var revenue = plan.Budget.RevenueExcl + (sales ? orders : 0);
-        Money? money = CanSeeMoney && rights.Money ? new(plan.Budget.TotalCost, revenue) : null;
-        return new(e, rights, plan, money, attendance ? plan.Overview.Registered : null, post,
-            sales ? paid.Count : null, money is not null && sales ? orders : null,
-            money is not null && sales ? orderRates.Count(o => !o.Rate.HasValue) : 0);
+        Money? money = CanSeeMoney && rights.Money ? new(plan.Budget.TotalCost, plan.Budget.RevenueExcl) : null;
+        return new(e, rights, plan, money, attendance ? plan.Overview.Registered : null, post);
     }
 
     public static string Percent(double? value) => value.HasValue ? $"{value:P0}" : "—";

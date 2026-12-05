@@ -1,6 +1,6 @@
 @model NordicEvents.Web.Pages.Events.DetailModel
 @*
-  Pricing & orders: event offers (prices for products at the event, promo codes), orders taken, and the exhibitor
+  Pricing & orders: event offers (prices for products at the event, promo codes) and the exhibitor
   stands (the Node app's Sales tab + plan/Stands.jsx).
 *@
 @{
@@ -14,60 +14,32 @@
     var sold = e.Exhibitors.Where(x => !string.IsNullOrEmpty(x.Company) && !x.IsOwnStand).OrderBy(x => x.StandNumber).ToList();
     var fees = sold.Sum(x => x.FeeExclVat ?? 0);
     var addStand = Model.CanAdd("exhibitors");
-    string Lines(EventOrder o)
-    {
-        if (string.IsNullOrEmpty(o.Lines)) return "";
-        try
-        {
-            using var doc = System.Text.Json.JsonDocument.Parse(o.Lines);
-            return string.Join(", ", doc.RootElement.EnumerateArray().Select(l => $"{(l.TryGetProperty("qty", out var q) ? q.ToString() : "1")}× {(l.TryGetProperty("name", out var n) ? n.GetString() : "")}"));
-        }
-        catch (System.Text.Json.JsonException) { return ""; }
-    }
 }
-<div class="grid-2">
-    <section class="card">
-        <div class="card-head"><h3>Event offers</h3>@if (Model.Rights.Money) { <a class="btn-ghost small" href="/pricing/offers?eventId=@e.Id">Offer sheets</a> }@if (Model.CanAdd("offers")) { <a class="btn small" href="@Model.AddLink("offers")">+ Add offer</a> }</div>
-        <div class="table-wrap">
-            <table>
-                <thead><tr><th>Product</th>@if (Model.Rights.Money) { <th class="right">List</th><th class="right">Event price</th> }<th>Code</th></tr></thead>
-                <tbody>
-                    @foreach (var o in e.Offers.OrderBy(o => o.Product?.Name))
-                    {
-                        <tr id="o-@o.Id">
-                            <td>@if (Model.CanOpen("offers", o)) { <a href="@Model.EditLink("offers", o.Id)">@o.Product?.Name</a> } else { @o.Product?.Name }</td>
-                            @if (Model.Rights.Money) { <td class="right">@Fmt.Money(o.Product?.ListPrice, o.Product?.Currency ?? cur, 2)</td> }
-                            @if (Model.Rights.Money) { <td class="right strong">@Fmt.Money(o.EventPrice, cur, 2)</td> }
-                            <td>@if (o.PromoCode is not null) { <span class="offer-pill">@o.PromoCode</span> } else { <text>-</text> }</td>
-                        </tr>
-                    }
-                    @if (e.Offers.Count == 0) { <tr><td colspan="4" class="muted center">No event pricing set</td></tr> }
-                </tbody>
-            </table>
-        </div>
-    </section>
-    <section class="card">
-        <div class="card-head"><h3>Orders taken</h3></div>
-        <div class="table-wrap">
-            <table>
-                <thead><tr><th>Customer</th><th>Items</th>@if (Model.Rights.Money) { <th class="right">Total</th> }<th>Status</th></tr></thead>
-                <tbody>
-                    @foreach (var o in e.Orders.OrderByDescending(o => o.CreatedAt))
-                    {
-                        <tr>
-                            <td>@(o.Attendee is null ? "Pre-order" : $"{o.Attendee.FirstName} {o.Attendee.LastName}")</td>
-                            <td class="small">@Lines(o)</td>
-                            @if (Model.Rights.Money) { <td class="right">@Fmt.Money(o.Total, o.Currency, 2)</td> }
-                            <td><span class="badge @Fmt.Tone(o.Status)">@Fmt.Label(o.Status)</span></td>
-                        </tr>
-                    }
-                    @if (e.Orders.Count == 0) { <tr><td colspan="4" class="muted center">No orders yet</td></tr> }
-                </tbody>
-            </table>
-        </div>
-        <p class="muted small">Taking orders at the stand (payment link → VMS) is coming next.</p>
-    </section>
-</div>
+<section class="card">
+    <div class="card-head"><h3>Event offers</h3>
+        <span class="row gap wrap">
+            @if (Model.Rights.Money) { <a class="btn-ghost small" href="/pricing/offers?eventId=@e.Id">Offer sheets</a> }
+            @if (Model.CanAdd("offers")) { <a class="btn small" href="@Model.AddLink("offers")">+ Add offer</a> }
+        </span>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Product</th>@if (Model.Rights.Money) { <th class="right">List</th><th class="right">Event price</th> }<th>Code</th></tr></thead>
+            <tbody>
+                @foreach (var o in e.Offers.OrderBy(o => o.Product?.Name))
+                {
+                    <tr id="o-@o.Id">
+                        <td>@if (Model.CanOpen("offers", o)) { <a href="@Model.EditLink("offers", o.Id)">@o.Product?.Name</a> } else { @o.Product?.Name }</td>
+                        @if (Model.Rights.Money) { <td class="right">@Fmt.Money(o.Product?.ListPrice, o.Product?.Currency ?? cur, 2)</td> }
+                        @if (Model.Rights.Money) { <td class="right strong">@Fmt.Money(o.EventPrice, cur, 2)</td> }
+                        <td>@if (o.PromoCode is not null) { <span class="offer-pill">@o.PromoCode</span> } else { <text>-</text> }</td>
+                    </tr>
+                }
+                @if (e.Offers.Count == 0) { <tr><td colspan="4" class="muted center">No event pricing set</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</section>
 <section class="card" id="stands">
     <div class="card-head"><h3>Stands · @filled@(cap > 0 ? $" / {cap}" : "") filled</h3>@if (addStand) { <a class="btn small" href="@Model.AddLink("exhibitors")">+ Add stand</a> }</div>
     @if (cap == 0) { <p class="muted">Set how many stands there are in the event's settings.</p> }

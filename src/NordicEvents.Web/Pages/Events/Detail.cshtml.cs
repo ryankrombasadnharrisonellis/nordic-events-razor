@@ -92,7 +92,7 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
             .Include(x => x.BudgetLines).ThenInclude(b => b.Supplier)
             .Include(x => x.Sessions).ThenInclude(s => s.Speakers).ThenInclude(sp => sp.Speaker)
             .Include(x => x.Catering).ThenInclude(c => c.Supplier).Include(x => x.Comments).ThenInclude(c => c.User).Include(x => x.Documents)
-            .Include(x => x.Offers).ThenInclude(o => o.Product).Include(x => x.Orders).ThenInclude(o => o.Attendee)
+            .Include(x => x.Offers).ThenInclude(o => o.Product)
             .Include(x => x.Leads).Include(x => x.Reviews).ThenInclude(r => r.Supplier)
             .Include(x => x.Reviews).ThenInclude(r => r.Venue).Include(x => x.Reviews).ThenInclude(r => r.User).Include(x => x.Report)
             .FirstOrDefaultAsync(x => x.Id == Id || x.Slug == Id);
@@ -121,7 +121,7 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         if (!Rights.Sees("agenda")) e.Sessions = [];
         if (!Rights.Sees("food")) e.Catering = [];
         if (!Rights.Sees("kit")) { e.Kit = []; e.StockLines = []; Clashes = []; }
-        if (!Rights.Sees("sales")) { e.Offers = []; e.Orders = []; e.Exhibitors = []; }
+        if (!Rights.Sees("sales")) { e.Offers = []; e.Exhibitors = []; }
         if (!Rights.Sees("post")) { e.Leads = []; e.Reviews = []; e.Report = null; }
         if (!Rights.Sees("files")) { e.Documents = []; e.Comments = []; }
         if (!Rights.Money)
@@ -135,7 +135,6 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
             foreach (var c in e.Catering) { c.CostPerHead = null; c.TotalCost = null; }
             foreach (var k in e.Kit) k.Cost = null;
             foreach (var x in e.Exhibitors) x.FeeExclVat = null;
-            foreach (var o in e.Orders) o.Total = 0;
             foreach (var o in e.Offers) o.EventPrice = 0;
         }
         AttendeeCount = Plan.Overview.Registered;

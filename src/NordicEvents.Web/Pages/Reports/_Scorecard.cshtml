@@ -36,12 +36,8 @@
             <dl class="facts">
                 @foreach (var line in plan.Budget.Revenue.Where(r => r.Count != 0 || r.ExclVat != 0))
                 { <dt>@line.Label</dt><dd>@Cash(line.ExclVat)</dd> }
-                @if (Model.PaidOrders is > 0)
-                { <dt>Paid event orders (@e.Currency)</dt><dd>@Cash(Model.OrderRevenue)</dd> }
                 <dt class="total">Total</dt><dd class="total">@Cash(money.Revenue)</dd>
             </dl>
-            @if (Model.OrdersWithoutRate > 0)
-            { <p class="small muted">@Model.OrdersWithoutRate paid @(Model.OrdersWithoutRate == 1 ? "order needs" : "orders need") an exchange rate in the event settings before it can count towards revenue.</p> }
         </section>
     </div>
 }
