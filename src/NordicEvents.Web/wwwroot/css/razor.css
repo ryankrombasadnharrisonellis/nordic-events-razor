@@ -710,5 +710,6 @@ th.check-col, td.check-col { width: 36px; }
 .products-note { margin-top: var(--space-3); }
 
 /* Save buttons with changes waiting to be saved turn amber (wwwroot/js/unsaved.js). Same size, so nothing moves. */
-.btn, .btn-ghost { transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
-.btn.needs-save, .btn-ghost.needs-save { background: var(--c-amber); border-color: var(--c-amber); color: var(--c-primary-ink); }
+.btn.needs-save, .btn-ghost.needs-save { background: var(--c-amber); border-color: var(--c-amber); color: var(--c-primary-ink); transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+/* One line under a form section's heading saying what the section is for */
+.form-intro { grid-column: 1 / -1; margin: 0; color: var(--c-muted); font-size: var(--fs-sm); }

@@ -46,7 +46,7 @@
                 <span class="event-header-label">Event tools</span>
                 @if (Model.Rights.Sees("agenda"))
                 {
-                    <a class="btn-ghost small" href="/events/@e.Id/guides">Delegate guide & staff handbook</a>
+                    <a class="btn-ghost small" href="/events/@e.Id/guides?from=@Model.Tab">Delegate guide & staff handbook</a>
                 }
                 @if (Model.Rights.CanManageAccess && Access.CanEdit(Model.Me.Role))
                 {

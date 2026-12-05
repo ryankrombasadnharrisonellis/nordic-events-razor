@@ -15,18 +15,29 @@
     <a class="btn" href="/events/@e.Id?tab=kit">View materials list</a>
 }
 <section class="card">
+    @if (Model.Sent)
+    {
+        <div class="error-box" role="alert">This event's materials have been sent, so nothing more can be booked from the catalogue for it. You can still look things up here.</div>
+    }
     <form method="get" class="toolbar wrap" role="search">
         @if (Model.Kind is not null) { <input type="hidden" name="kind" value="@Model.Kind" /> }
         <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search name, code, language…" aria-label="Search the catalogue" />
         <label class="sr-only" for="box">Put it in</label>
         <select id="box" name="box">@foreach (var (k, t) in Model.Boxes) { <option value="@k" selected="@((Model.Box ?? "") == k)">Into: @t</option> }</select>
-        <label class="check small"><input type="checkbox" name="free" value="true" checked="@Model.Free" /> Only free for these dates</label>
+        @if (Model.All) { <input type="hidden" name="all" value="true" /> }
         <button type="submit" class="btn-ghost small">Search</button>
     </form>
     <nav class="seg" aria-label="Kind of item">
         <a href="@Model.Link(null)" class="@(Model.Kind is null ? "active" : "")">Everything <span class="muted">@Model.Counts.Values.Sum()</span></a>
         @foreach (var (kind, n) in Model.Counts.OrderBy(c => c.Key)) { <a href="@Model.Link(Fmt.Code(kind))" class="@(Model.Kind == Fmt.Code(kind) ? "active" : "")">@Fmt.Label(kind) <span class="muted">@n</span></a> }
     </nav>
+    @if (Model.Hidden > 0)
+    {
+        <p class="muted small">@(Model.All
+            ? $"Showing {Model.Hidden} stock item{(Model.Hidden == 1 ? "" : "s")} with none free {(e.DatesTbc ? "" : "for these dates ")}as well."
+            : $"Only what we can send is shown. {Model.Hidden} stock item{(Model.Hidden == 1 ? " has" : "s have")} none free{(e.DatesTbc ? "" : " for these dates")}.")
+            <a href="@Model.WithAll(!Model.All)">@(Model.All ? "Hide them" : "Show them")</a></p>
+    }
     @if (pickedId is not null && !Model.Rows.Any(r => r.Item.Id == pickedId))
     {
         <partial name="_PickMessage" model="(pickedMessage, pickedProblem)" />
@@ -37,32 +48,32 @@
         {
             var i = r.Item;
             var a = r.Availability;
-            var want = NordicEvents.Web.Pages.Events.CatalogueModel.DefaultQty(i) + r.Reserved;
-            var counted = i.Kind is MaterialKind.Stock or MaterialKind.Consumable;
+            var left = r.Left;
+            var qty = Math.Min(NordicEvents.Web.Pages.Events.CatalogueModel.DefaultQty(i), left is > 0 ? left.Value : int.MaxValue);
+            var also = a is { Holders.Count: > 0 } ? " · also booked by " + string.Join(", ", a.Holders.Select(h => $"{h.Name} ({Fmt.DayMonth(h.Start)}, {h.Qty})")) : "";
             <li class="event-catalogue-pick @(r.OnList > 0 ? "on-list" : "")" id="item-@i.Id">
                 <partial name="/Pages/Catalogue/_Thumb.cshtml" model='(i, "sm")' />
                 <div class="grow">
                     <div class="strong">@i.Name</div>
                     <div class="muted small">@string.Join(" · ", new[] { i.Sku, i.Format, i.Language }.Where(x => !string.IsNullOrEmpty(x))) · @Fmt.Label(i.Kind)@if (r.OnList > 0) { <text> </text><span class="badge green">On the list: @r.OnList</span> }</div>
-                    @if (!counted) { <span class="muted small">@(i.Kind == MaterialKind.Digital ? "Digital - always available" : "Printed / made for this event")</span> }
-                    else if (a is not null && a.Owned == 0) { <span class="small avail bad">No confirmed stock. Add to order or check with the warehouse.</span> }
-                    else if (a is not null)
-                    {
-                        <span class="small avail @(want > a.Free ? "bad" : a.Holders.Count > 0 ? "warn" : "good")">@(want > a.Free ? $"⚠ Only {a.Free} of {a.Owned} free for these dates" : $"{a.Free} of {a.Owned} free for these dates")@if (a.Holders.Count > 0) { <text> · also booked by </text>@string.Join(", ", a.Holders.Select(h => $"{h.Name} ({Fmt.DayMonth(h.Start)}, {h.Qty})")) }</span>
-                    }
+                    @if (left is null) { <span class="muted small">@(i.Kind == MaterialKind.Digital ? "Digital - always available" : "Printed / made for this event")</span> }
+                    else if (left == 0) { <span class="small avail bad">@(a!.Owned == 0 ? "None in stock" : r.Reserved > 0 ? "No more free - the rest are booked" : "None free for these dates")@also</span> }
+                    else { <span class="small avail @(also.Length > 0 ? "warn" : "good")">@left free to send@(e.DatesTbc ? "" : " for these dates")@also</span> }
                     @if (pickedId == i.Id)
                     {
                         <partial name="_PickMessage" model="(pickedMessage, pickedProblem)" />
                     }
                 </div>
-                <form method="post" action="@Model.Link(Model.Kind, Model.Limit)" asp-antiforgery="true" class="row gap wrap">
-                    <input type="hidden" name="itemId" value="@i.Id" />
-                    <input type="hidden" name="dayBox" value="@Model.Box" />
-                    @if (i.Kind != MaterialKind.Digital) { <input type="number" min="1" max="100000" required class="qty" name="quantity" value="@NordicEvents.Web.Pages.Events.CatalogueModel.DefaultQty(i)" aria-label="How many @i.Name" /> } else { <input type="hidden" name="quantity" value="1" /> }
-                    @if (counted && a is not null && want > a.Free) { <button type="submit" name="toOrder" value="true" class="btn-ghost small">Add to order</button> }
-                    @if (Model.CanOverride && counted) { <label class="check small" title="Only you can approve a clash"><input type="checkbox" name="allowClash" value="true" /> Approve clash</label> }
-                    @if (i.Kind != MaterialKind.Digital || r.OnList == 0) { <button type="submit" class="btn small">@(r.OnList > 0 ? "Add more" : "Add to materials")</button> }
-                </form>
+                @if (!Model.Sent && (left != 0 || Model.CanOverride) && (i.Kind != MaterialKind.Digital || r.OnList == 0))
+                {
+                    <form method="post" action="@Model.Link(Model.Kind, Model.Limit)" asp-antiforgery="true" class="row gap pick-form">
+                        <input type="hidden" name="itemId" value="@i.Id" />
+                        <input type="hidden" name="dayBox" value="@Model.Box" />
+                        @if (i.Kind != MaterialKind.Digital) { <input type="number" min="1" max="@(left is > 0 ? left.Value : 100000)" required class="qty" name="quantity" value="@(left == 0 ? 1 : qty)" aria-label="How many @i.Name" /> } else { <input type="hidden" name="quantity" value="1" /> }
+                        @if (left == 0) { <label class="check small" title="Only you can approve sending more than we have free"><input type="checkbox" name="allowClash" value="true" required /> Approve clash</label> }
+                        <button type="submit" class="btn small">@(r.OnList > 0 ? "Add more" : "Add to materials")</button>
+                    </form>
+                }
             </li>
         }
     </ul>

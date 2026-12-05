@@ -7,6 +7,7 @@
     string? One(string name) => V(name).FirstOrDefault();
     // Sections: each heading starts one; fields before the first heading form their own ("Details")
     var groups = new List<(string? Title, List<Field> Fields)>();
+    var intros = Model.Fields.Where(f => f.Type == FieldType.Heading && f.Hint is not null).ToDictionary(f => f.Label, f => f.Hint!);
     foreach (var f in Model.Fields)
     {
         if (f.Type == FieldType.Heading) groups.Add((f.Label, []));
@@ -124,6 +125,7 @@
     {
         <section class="form-grid" data-step data-step-title="@(g.Title ?? "Details")">
             <h4 class="form-heading">@(g.Title ?? "Details")</h4>
+            @if (g.Title is not null && intros.GetValueOrDefault(g.Title) is { } intro) { <p class="form-intro wide">@intro</p> }
             @foreach (var f in g.Fields) { await Box(f); }
         </section>
     }
@@ -136,6 +138,7 @@ else
             if (f.Type == FieldType.Heading)
             {
                 <h4 class="form-heading">@f.Label</h4>
+                if (f.Hint is not null) { <p class="form-intro wide">@f.Hint</p> }
                 continue;
             }
             await Box(f);

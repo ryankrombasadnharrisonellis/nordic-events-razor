@@ -239,3 +239,57 @@ for (const input of document.querySelectorAll('input[type="file"][data-photo]'))
     }
   });
 }
+
+// Filters that keep your place: links and search forms inside [data-stay] load the new list without leaving the
+// page, so it doesn't jump back to the top. The address changes as normal (Back works, links can be shared).
+// Without JavaScript, or if the load fails, they are ordinary links and forms.
+(() => {
+  if (!window.fetch || !window.DOMParser || !history.pushState) return;
+  let moved = false;
+
+  async function load(url, push, focusHref) {
+    const body = document.querySelector('.page-body');
+    if (!body) { window.location.href = url; return; }
+    document.documentElement.dataset.saving = '1';
+    try {
+      const r = await fetch(url, { headers: { 'X-Refresh': '1' } });
+      if (!r.ok || r.redirected) throw new Error();
+      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      const fresh = doc.querySelector('.page-body');
+      if (!fresh) throw new Error();
+      const main = document.querySelector('main');
+      const at = { x: window.scrollX, y: window.scrollY, main: main?.scrollTop ?? 0 };
+      body.replaceChildren(...fresh.childNodes);
+      if (main) main.scrollTop = at.main;
+      window.scrollTo(at.x, at.y);
+      document.title = doc.title;
+      if (push) { history.pushState({ stay: true }, '', url); moved = true; }
+      window.nordicSuggest?.upgrade(body);
+      if (focusHref) body.querySelector(`[data-stay] a[href="${CSS.escape(focusHref)}"]`)?.focus({ preventScroll: true });
+    } catch {
+      window.location.href = url;
+    } finally {
+      delete document.documentElement.dataset.saving;
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-stay] a[href]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target) return;
+    const url = new URL(a.href, window.location.href);
+    if (url.origin !== window.location.origin || url.pathname !== window.location.pathname) return;
+    e.preventDefault();
+    load(url.href, true, a.getAttribute('href'));
+  });
+
+  document.addEventListener('submit', (e) => {
+    const form = e.target.closest('form[data-stay]');
+    if (!form || e.defaultPrevented || form.method !== 'get') return;
+    e.preventDefault();
+    const url = new URL(form.action || window.location.href, window.location.href);
+    url.search = new URLSearchParams(new FormData(form)).toString();
+    load(url.href, true);
+  });
+
+  window.addEventListener('popstate', () => { if (moved) load(window.location.href, false); });
+})();

@@ -54,7 +54,7 @@ public sealed class Field
         Options ?? (EnumType is null ? [] : Enum.GetValues(EnumType).Cast<Enum>().Select(v => new Opt(Lib.Fmt.Code(v), Lib.Fmt.Label(v))));
 
     // ── Shorthands ──
-    public static Field H(string text) => new() { Name = "_h_" + text, Label = text, Type = FieldType.Heading, Local = true };
+    public static Field H(string text, string? intro = null) => new() { Name = "_h_" + text, Label = text, Type = FieldType.Heading, Local = true, Hint = intro };
     public static Field Of<TEnum>(string name, string label, bool required = false) where TEnum : struct, Enum =>
         new() { Name = name, Label = label, Type = FieldType.Enum, EnumType = typeof(TEnum), Required = required, NoEmpty = !required };
     public static readonly Opt[] YesNoTbc = [new("YES", "Yes"), new("NO", "No"), new("TBC", "TBC")];

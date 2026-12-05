@@ -15,11 +15,12 @@
     var canKit = Model.CanAdd("kit");
     var stage = MaterialsService.StageOf(e.Kit);
     var planning = stage is MaterialsService.Stage.Planning or MaterialsService.Stage.Empty;
+    var sent = MaterialsService.Sent(e.Kit); // materials have gone out: the catalogue can't book more for this event
     var locations = Kinds.Locations(e.City);
     var statuses = Enum.GetValues<KitStatus>().Select(s => new Opt(Fmt.Code(s), Fmt.Label(s))).ToList();
 }
 <div class="toolbar"><a class="btn-ghost small" href="/design?eventId=@e.Id">Design requests for this event</a></div>
-<nav class="seg sub-views" aria-label="Event materials views">
+<nav class="seg sub-views" aria-label="Event materials views" data-stay>
     @foreach (var (key, title) in views)
     {
         <a href="?tab=kit&view=@key" class="@(view == key ? "active" : "")" aria-current="@(view == key ? "page" : null)">@title@if (key == "clashes" && Model.Clashes.Count > 0) { <text> </text><span class="muted">@Model.Clashes.Count</span> }</a>
@@ -55,24 +56,24 @@
         <div class="card-head"><h3>Event materials · @e.Kit.Count items</h3>
             <span class="row gap wrap">
                 @if (canKit) { <a class="btn-ghost small" href="@Model.AddLink("kit")">+ Something to print or buy</a> }
-                @if (canKit && Model.CanChangeMaterials) { <a class="btn small" href="/events/@e.Id/catalogue">+ Add from catalogue</a> }
+                @if (canKit && Model.CanChangeMaterials && !sent) { <a class="btn small" href="/events/@e.Id/catalogue">+ Add from catalogue</a> }
             </span>
         </div>
-        <p class="muted small">Plan the quantity, pick where each item is now and how many we have - the list shows what to print or order and what has to be shipped or brought. Costs go into the budget.</p>
-        <div class="glance">
+        <p class="muted small">Plan the quantity, pick where each item is now and how many we have - the list shows what to print or order and what has to be shipped or brought. Costs go into the budget.@if (sent && canKit) { <text> The materials have been sent, so nothing more can be booked from the catalogue for this event.</text> }</p>
+        <div class="glance" data-stay>
             @if (Model.Rights.Money) { <a class="glance-item" href="@Link("all")"><span class="stat-label">Total cost</span><span class="stat-value">@Fmt.Money(live.Sum(k => k.Cost ?? 0), cur)</span><span class="meaning">Incl. VAT, not counting "not needed"</span></a> }
             <a class="glance-item @(live.Any(filters[2].Test) ? "" : "ok")" href="@Link("ship")"><span class="stat-label">To ship from the UK</span><span class="stat-value">@live.Count(filters[2].Test)</span><span class="meaning">@(e.Courier is null ? "Book a courier" : $"With {e.Courier}")</span></a>
             <a class="glance-item @(live.Any(filters[1].Test) ? "warn" : "ok")" href="@Link("order")"><span class="stat-label">To print / order</span><span class="stat-value">@live.Count(filters[1].Test)</span><span class="meaning">We have fewer than needed</span></a>
             <a class="glance-item @(live.Any(filters[3].Test) ? "warn" : "ok")" href="@Link("nowhere")"><span class="stat-label">No location yet</span><span class="stat-value">@live.Count(filters[3].Test)</span><span class="meaning">Find out where these are</span></a>
             <a class="glance-item @(shortCount > 0 ? "warn" : Model.Clashes.Count > 0 ? "" : "ok")" href="@Link("clashes")"><span class="stat-label">Booked by another event</span><span class="stat-value">@live.Count(filters[4].Test)</span><span class="meaning">@(shortCount > 0 ? $"{shortCount} short for these dates" : Model.Clashes.Count > 0 ? "Enough for everyone" : "No clashes")</span></a>
         </div>
-        <form method="get" class="toolbar wrap" role="search">
+        <form method="get" class="toolbar wrap" role="search" data-stay>
             <input type="hidden" name="tab" value="kit" /><input type="hidden" name="view" value="list" /><input type="hidden" name="show" value="@show" />
             <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Search items, sections or notes" aria-label="Search event materials" />
             <select name="zone" aria-label="Packing zone"><option value="">All packing zones</option>@foreach (var z in Kinds.Zones) { <option selected="@(zone == z)">@z</option> }</select>
             <button type="submit" class="btn-ghost small">Filter</button>
         </form>
-        <nav class="chips" aria-label="Show">
+        <nav class="chips" aria-label="Show" data-stay>
             @foreach (var f in filters) { <a class="chip@(show == f.Key ? " on" : "")" href="@Link(f.Key)">@f.Title <span class="muted">@e.Kit.Count(f.Test)</span></a> }
         </nav>
         @if (sections.Count == 0) { <p class="muted">@(e.Kit.Count > 0 ? "Nothing matches." : "No materials yet. Add from the catalogue, or add something to print or buy.")</p> }
@@ -130,7 +131,7 @@ else if (view == "boxes")
     <section class="card">
         <div class="card-head"><h3>Materials by day box</h3>
             <span class="row gap wrap">
-                @if (planning && canKit && Model.CanChangeMaterials) { <a class="btn small" href="/events/@e.Id/catalogue">+ Add from catalogue</a> }
+                @if (planning && !sent && canKit && Model.CanChangeMaterials) { <a class="btn small" href="/events/@e.Id/catalogue">+ Add from catalogue</a> }
                 @if (planning && canKit) { <a class="btn-ghost small" href="@Model.AddLink("kit")">+ Something to print or buy</a> }
             </span>
         </div>

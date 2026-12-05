@@ -4,6 +4,7 @@
 @{
     var tab = Model.Current;
     var plan = Model.PlanEvent;
+    var planSent = plan is not null && MaterialsService.Sent(plan.Kit); // its materials have gone out: nothing more can be booked
     var list = Model.ListBeingMade;
     ViewData["Title"] = plan is not null ? "Add event materials" : list is not null ? "Add items to a packing checklist" : "Catalogue & warehouse";
     ViewData["Subtitle"] = plan?.Name ?? list?.Name ?? "Browse everything we take to events, pick it for an event, and see where it is.";
@@ -52,7 +53,8 @@
             <span class="pick-kicker">@(plan is not null ? "Adding to the event's materials" : list!.Event is not null ? $"Packing checklist · {list.Event.Name}" : "Packing checklist")</span>
             <strong>@(plan?.Name ?? list?.Name)</strong>
             <span class="small" data-pick-summary>
-                @if (plan is not null) { <text>@Model.PlanItemsOnList @(Model.PlanItemsOnList == 1 ? "item" : "items") on the materials list · stock is booked for the event's dates</text> }
+                @if (planSent) { <text>Materials already sent · nothing more can be booked for this event</text> }
+                else if (plan is not null) { <text>@Model.PlanItemsOnList @(Model.PlanItemsOnList == 1 ? "item" : "items") on the materials list · stock is booked for the event's dates</text> }
                 else if (list is not null) { <text>@list.Items.Count @(list.Items.Count == 1 ? "item" : "items") · @list.Items.Sum(x => x.Quantity) pieces · stock stays available</text> }
             </span>
         </div>
@@ -198,10 +200,15 @@
                 var i = c.Item;
                 var open = Model.ItemLink(i.Id);
                 var stock = CatalogueRules.StockText(i, c.Out, c.Booked);
-                var qty = CatalogueRules.DefaultQty(i);
-                var wanted = c.ReservedForEvent + qty;
-                var shortage = plan is not null && c.Availability is not null && wanted > c.Availability.Free;
-                var warn = plan is null ? null : c.Availability?.Owned == 0 ? "No confirmed stock" : CatalogueRules.ClashText(c.Availability, wanted);
+                // Planning: stock offers only what this event can still take (none free = no Add)
+                int? left = plan is null || c.Availability is not { } av ? null : Math.Max(0, (plan.DatesTbc ? av.Owned : av.Free) - c.ReservedForEvent);
+                var qty = Math.Min(CatalogueRules.DefaultQty(i), left is > 0 ? left.Value : int.MaxValue);
+                var warn = left switch
+                {
+                    0 => c.Availability!.Owned == 0 ? "None in stock" : c.ReservedForEvent > 0 ? "No more free - the rest are booked" : $"None free for these dates{(c.Availability.Holders.Count > 0 ? $" - on {string.Join(", ", c.Availability.Holders.Select(h => h.Name))}" : "")}",
+                    > 0 => $"{left} free to send{(plan!.DatesTbc ? "" : " for these dates")}",
+                    _ => null,
+                };
                 <article class="cat-card@(c.OnEvent > 0 || (list is not null && c.OnList > 0) ? " on-list" : "")" id="item-@i.Id">
                     <a class="cat-card-img" href="@open" aria-label="Open @i.Name"><partial name="_Thumb" model='(i, "lg")' />@if (i.Image2Url is not null) { <span class="catalogue-sides">2 views</span> }</a>
                     <div class="cat-card-body">
@@ -224,18 +231,20 @@
                                 </div>
                             </form>
                         }
-                        @if (plan is not null)
+                        @if (plan is not null && !planSent)
                         {
                             <form method="post" action="@(Model.Link())&amp;handler=Add" asp-antiforgery="true" class="cat-add" data-pick-form>
                                 @if (c.OnEvent > 0) { <span class="badge green">On the list@(i.Kind == MaterialKind.Digital ? "" : $" · {c.OnEvent}")</span> }
-                                @if (warn is not null) { <div class="small text-amber">⚠ @warn</div> }
+                                @if (warn is not null) { <div class="small @(left == 0 ? "text-red" : "muted")">@warn</div> }
                                 <input type="hidden" name="itemId" value="@i.Id" />
-                                <div class="row gap">
-                                    @if (i.Kind != MaterialKind.Digital) { <input type="number" min="1" max="100000" name="quantity" value="@qty" aria-label="Quantity of @i.Name" class="qty" required /> }
-                                    else { <input type="hidden" name="quantity" value="1" /> }
-                                    @if (shortage) { <button type="submit" name="toOrder" value="true" class="btn-ghost small">Add to order</button> }
-                                    <button type="submit" class="btn small" disabled="@(i.Kind == MaterialKind.Digital && c.OnEvent > 0)">@(c.OnEvent > 0 ? "Add more" : "Add to materials")</button>
-                                </div>
+                                @if (left != 0 && !(i.Kind == MaterialKind.Digital && c.OnEvent > 0))
+                                {
+                                    <div class="row gap">
+                                        @if (i.Kind != MaterialKind.Digital) { <input type="number" min="1" max="@(left ?? 100000)" name="quantity" value="@qty" aria-label="Quantity of @i.Name" class="qty" required /> }
+                                        else { <input type="hidden" name="quantity" value="1" /> }
+                                        <button type="submit" class="btn small">@(c.OnEvent > 0 ? "Add more" : "Add to materials")</button>
+                                    </div>
+                                }
                             </form>
                         }
                         @if (pickedId == i.Id)

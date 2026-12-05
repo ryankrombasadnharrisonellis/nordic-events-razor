@@ -18,11 +18,15 @@ public class CatalogueModel(AppDb db, MaterialsService materials) : AppPage(db)
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }
     [BindProperty(SupportsGet = true)] public string? Kind { get; set; }
     [BindProperty(SupportsGet = true)] public string? Box { get; set; }
-    [BindProperty(SupportsGet = true)] public bool Free { get; set; }
+    // Stock with none free for this event's dates is left out unless asked for (?all=true)
+    [BindProperty(SupportsGet = true)] public bool All { get; set; }
     [BindProperty(SupportsGet = true)] public int Limit { get; set; } = PageSize;
 
     public Event Event { get; private set; } = null!;
-    public sealed record Row(CatalogueItem Item, MaterialBookings.Availability? Availability, int OnList, int Reserved);
+    // Left: how many more this event can take from stock (null = not stock: printed, made or digital)
+    public sealed record Row(CatalogueItem Item, MaterialBookings.Availability? Availability, int OnList, int Reserved, int? Left);
+    public int Hidden { get; private set; }
+    public bool Sent { get; private set; }
     public List<Row> Rows { get; private set; } = [];
     public int Total { get; private set; }
     public Dictionary<MaterialKind, int> Counts { get; private set; } = [];
@@ -37,6 +41,7 @@ public class CatalogueModel(AppDb db, MaterialsService materials) : AppPage(db)
         if (e is null) return NotFound();
         Event = e;
         Id = e.Id;
+        Sent = MaterialsService.Sent(e.Kit);
         var rights = await Access.ForEventAsync(Db, Me, e.Id);
         if (!rights.Sees("kit") || !MaterialsService.MayChange(Me, rights) || !RecordService.CanOpen(Kinds.Kit, Me, rights, null)) return StatusCode(StatusCodes.Status403Forbidden);
         CanOverride = await MaterialBookings.CanOverrideAsync(Db, Me);
@@ -49,17 +54,22 @@ public class CatalogueModel(AppDb db, MaterialsService materials) : AppPage(db)
     {
         if (await LoadAsync() is { } stop) return stop;
         var items = await Db.CatalogueItems.AsNoTracking().Where(c => c.Active).OrderBy(c => c.Name).ToListAsync();
-        Counts = items.GroupBy(i => i.Kind).ToDictionary(g => g.Key, g => g.Count());
         var words = (Q ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var picked = items.Where(i => Kind is null || Fmt.Code(i.Kind) == Kind)
-            .Where(i => words.All(w => $"{i.Name} {i.Sku} {i.Section} {i.Format} {i.Language} {i.BrandLabel}".Contains(w, StringComparison.OrdinalIgnoreCase))).ToList();
-        var committed = await MaterialBookings.CommitmentsAsync(Db, picked.Where(i => MaterialBookings.Counted.Contains(i.Kind)).Select(i => i.Id).ToList());
-        var rows = picked.Select(i =>
+        var matching = items.Where(i => words.All(w => $"{i.Name} {i.Sku} {i.Section} {i.Format} {i.Language} {i.BrandLabel}".Contains(w, StringComparison.OrdinalIgnoreCase))).ToList();
+        var committed = await MaterialBookings.CommitmentsAsync(Db, matching.Where(i => MaterialBookings.Counted.Contains(i.Kind)).Select(i => i.Id).ToList());
+        var all = matching.Select(i =>
         {
             var mine = Event.Kit.Where(k => k.CatalogueItemId == i.Id).ToList();
             var reserved = mine.Where(k => MaterialBookings.Planned.Contains(k.Status) && k.Status != KitStatus.ToOrder).Sum(k => k.Quantity);
-            return new Row(i, MaterialBookings.AvailabilityOf(i, Event, committed), mine.Sum(k => k.Quantity), reserved);
-        }).Where(r => !Free || r.Availability is null || r.Availability.Free > r.Reserved).ToList();
+            var a = MaterialBookings.AvailabilityOf(i, Event, committed);
+            int? left = a is null ? null : Math.Max(0, (Event.DatesTbc ? a.Owned : a.Free) - reserved);
+            return new Row(i, a, mine.Sum(k => k.Quantity), reserved, left);
+        }).ToList();
+        var sendable = all.Where(r => r.Left is not 0).ToList();
+        Hidden = all.Count - sendable.Count;
+        var shown = All ? all : sendable;
+        Counts = shown.GroupBy(r => r.Item.Kind).ToDictionary(g => g.Key, g => g.Count());
+        var rows = shown.Where(r => Kind is null || Fmt.Code(r.Item.Kind) == Kind).ToList();
         Total = rows.Count;
         Rows = rows.Take(Math.Clamp(Limit, PageSize, 2000)).ToList();
         return Page();
@@ -68,9 +78,16 @@ public class CatalogueModel(AppDb db, MaterialsService materials) : AppPage(db)
     public string Link(string? kind, int? limit = null) =>
         QueryHelpers.AddQueryString($"/events/{Id}/catalogue", new Dictionary<string, string?>
         {
-            ["q"] = Q, ["box"] = Box, ["free"] = Free ? "true" : null, ["kind"] = kind,
+            ["q"] = Q, ["box"] = Box, ["all"] = All ? "true" : null, ["kind"] = kind,
             ["limit"] = limit is > PageSize ? limit.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : null
         });
+
+    public string WithAll(bool all)
+    {
+        var keep = All;
+        All = all;
+        try { return Link(Kind); } finally { All = keep; }
+    }
 
     public async Task<IActionResult> OnPostAsync(string itemId, int quantity, string? dayBox, bool toOrder, bool allowClash)
     {

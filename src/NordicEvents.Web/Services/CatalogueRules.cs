@@ -81,13 +81,6 @@ public static class CatalogueRules
         return string.Join(" · ", parts);
     }
 
-    // "Only 1 free for these dates - also on X" when more are wanted than are free
-    public static string? ClashText(MaterialBookings.Availability? a, int wanted)
-    {
-        if (a is null || a.Owned == 0 || wanted <= a.Free) return null;
-        return $"Only {a.Free} free for these dates{(a.Holders.Count > 0 ? $" - also on {string.Join(", ", a.Holders.Select(h => h.Name))}" : "")}";
-    }
-
     public static int DefaultQty(CatalogueItem i) => i.Kind == MaterialKind.Digital ? 1 : i.UsualQty ?? (i.Kind is MaterialKind.Print or MaterialKind.Design ? 50 : 1);
 
     // Offer forms and price lists are made per currency

@@ -16,6 +16,11 @@ public class GuidesModel(AppDb db, GuideService guides) : AppPage(db)
     public Dictionary<string, EventGuide> Guides { get; private set; } = [];
     public Dictionary<string, string> Editors { get; private set; } = [];
     public bool CanEdit { get; private set; }
+    // The event tab the guides were opened from (?from=agenda), remembered for this event while the guides are open,
+    // so "Back" returns there even after a preview, an edit or a link change.
+    [BindProperty(SupportsGet = true)] public string? From { get; set; }
+    public string BackUrl { get; private set; } = "";
+    public string BackLabel { get; private set; } = "← Back to the event";
 
     private async Task<IActionResult?> LoadAsync()
     {
@@ -27,6 +32,11 @@ public class GuidesModel(AppDb db, GuideService guides) : AppPage(db)
         if (!rights.Sees("agenda")) return StatusCode(StatusCodes.Status403Forbidden);
         CanEdit = rights.Full && Access.CanEdit(Me.Role);
         Guides = await guides.EnsureAsync(e);
+        var cookie = $"guides-from-{e.Id}";
+        var tab = DetailModel.AllTabs.FirstOrDefault(t => t.Key == (From ?? Request.Cookies[cookie]));
+        if (From is not null) Response.Cookies.Append(cookie, tab.Key ?? "", new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Lax, Secure = Request.IsHttps, Path = $"/events/{e.Id}" });
+        if (tab.Key is not null and not "overview") { BackUrl = $"/events/{e.Id}?tab={tab.Key}"; BackLabel = $"← {tab.Label}"; }
+        else BackUrl = $"/events/{e.Id}";
         var editorIds = Guides.Values.Select(g => g.UpdatedById).OfType<string>().Distinct().ToList();
         Editors = await Db.Users.AsNoTracking().Where(u => editorIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Name);
         return null;

@@ -27,6 +27,10 @@ public class MaterialsService(AppDb db)
         return Stage.Planning;
     }
 
+    // Once anything has gone out to the event, nothing more can be booked from the catalogue for it
+    public static readonly KitStatus[] SentStates = [.. MaterialBookings.Out, KitStatus.Returned, KitStatus.Consumed];
+    public static bool Sent(IEnumerable<EventKitItem> rows) => rows.Any(r => SentStates.Contains(r.Status));
+
     public async Task<string> AddFromCatalogueAsync(string eventId, string itemId, int quantity, string? dayBox, bool toOrder, bool allowClash, CurrentUser me)
     {
         var item = await db.CatalogueItems.AsNoTracking().FirstOrDefaultAsync(c => c.Id == itemId && c.Active) ?? throw new UserError("Pick an item from the catalogue");
@@ -40,8 +44,7 @@ public class MaterialsService(AppDb db)
         {
             var e = await db.Events.FirstAsync(x => x.Id == eventId);
             if (e.Status is EventStatus.Cancelled or EventStatus.Closed) throw new UserError("Reopen this event before booking materials");
-            KitStatus[] sentStates = [.. MaterialBookings.Out, KitStatus.Returned, KitStatus.Consumed];
-            if (await db.Kit.AnyAsync(k => k.EventId == eventId && sentStates.Contains(k.Status)))
+            if (await db.Kit.AnyAsync(k => k.EventId == eventId && SentStates.Contains(k.Status)))
                 throw new UserError("This event's materials have already been dispatched - add extra items as a separate shipment on the Event materials tab");
             var order = toOrder && MaterialBookings.Counted.Contains(item.Kind);
             var status = order ? KitStatus.ToOrder : KitStatus.Requested;
