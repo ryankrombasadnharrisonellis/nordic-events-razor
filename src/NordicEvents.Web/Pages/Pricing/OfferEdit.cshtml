@@ -5,7 +5,7 @@
     var c = Model.Input;
     var e = Model.Event;
     ViewData["Title"] = "Edit offer sheet";
-    ViewData["Subtitle"] = $"{OfferKinds.Name(Model.Sheet.Kind)} · {e.Name}";
+    ViewData["Subtitle"] = $"{NordicEvents.Web.Pages.Pricing.OffersModel.Design(Model.Sheet)} · {e.Name}";
     ViewData["Theme"] = EventView.Theme(e);
     static List<T> Pad<T>(List<T> rows, int extra = 2) where T : new() => [.. rows, .. Enumerable.Range(0, extra).Select(_ => new T())];
     string? Num(decimal? v) => v?.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -16,8 +16,9 @@
 }
 @if (Model.Problem is not null) { <div class="error-box" role="alert">@Model.Problem</div> }
 <section class="card guide-help">
-    <p><strong>Change the words and prices on the left. The live preview beside them shows the sheet as it will print.</strong> Nothing changes on the sheet until you press <strong>Save</strong>.</p>
-    @if (Model.Products) { <p class="muted small">Standard prices come from the <a href="/pricing">Products list</a> (Nordic VMS, before VAT). The event price is the standard price less your discount, unless you type a price for a product.</p> }
+    <p><strong>Change the words@(Model.FromEvent ? "" : " and prices") on the left. The live preview beside them shows the sheet as it will print.</strong> Nothing changes on the sheet until you press <strong>Save</strong>.</p>
+    @if (Model.FromEvent) { <p class="muted small">The products, event prices and codes come from this event's <a href="/events/@e.Id?tab=sales">Pricing & orders</a> tab, so the sheet always matches them. Change an offer there; here you only change the words.</p> }
+    else if (Model.Products) { <p class="muted small">Standard prices come from the <a href="/pricing">Products list</a> (Nordic VMS, before VAT). The event price is the standard price less your discount, unless you type a price for a product.</p> }
 </section>
 <div class="guide-split" data-guide-split>
 <form method="post" data-steps="edit" data-guide-form data-draft-url="?handler=Draft" data-live-noun="offer sheet">
@@ -25,12 +26,12 @@
     <section class="card" id="sheet" data-step data-step-title="Sheet">
         <div class="card-head"><h2>Sheet</h2></div>
         <div class="form-grid">
-            <label class="field"><span class="field-label">Name in the list</span><input asp-for="Title" maxlength="120" /></label>
-            @if (Model.Products)
+            <label class="field@(Model.FromEvent ? " wide" : "")"><span class="field-label">Name in the list</span><input asp-for="Title" maxlength="120" /></label>
+            @if (Model.Products && !Model.FromEvent)
             {
                 <label class="field"><span class="field-label">Discount off the standard price (%)</span><input type="number" name="Input.Discount" value="@c.Discount" min="0" max="90" required data-offer-discount /></label>
             }
-            else if (!Model.Supplements)
+            else if (!Model.Supplements && !Model.FromEvent)
             {
                 <label class="field"><span class="field-label">Currency</span><select name="Input.Currency">@foreach (var cur in OfferSheetContent.Currencies) { <option selected="@(cur == c.Currency)">@cur</option> }</select></label>
             }
@@ -54,9 +55,30 @@
         </div>
     </section>
 
+    @if (Model.FromEvent)
+    {
+        <section class="card" id="products" data-step data-step-title="Products">
+            <div class="card-head"><h2>Products</h2><a class="btn-ghost small" href="/events/@e.Id?tab=sales">Change the offers</a></div>
+            <p class="muted small">These are the offers on the event's Pricing & orders tab. Add, change or remove an offer there and this sheet follows.</p>
+            <div class="table-wrap dense">
+                <table>
+                    <thead><tr><th>Product</th><th class="right">Standard price</th><th class="right">Event price</th><th>Code</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.EventOffers)
+                        {
+                            <tr><td>@r.Product <span class="muted small">@r.Company</span></td><td class="right">@Fmt.Money(r.Standard, r.Currency, 2)</td><td class="right strong">@Fmt.Money(r.EventPrice, r.EventCurrency ?? r.Currency, 2)</td><td>@if (r.Code is not null) { <span class="offer-pill">@r.Code</span> } else { <text>-</text> }</td></tr>
+                        }
+                        @if (Model.EventOffers.Count == 0) { <tr><td colspan="4" class="muted center">No offers on this event yet</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
     @if (Model.Products)
     {
         var picked = c.Items.Where(i => i.ProductId is not null).ToDictionary(i => i.ProductId!);
+        if (!Model.FromEvent)
+        {
         <section class="card" id="products" data-step data-step-title="Products">
             <div class="card-head"><h2>Products</h2><span class="muted small" data-offer-count>@picked.Count ticked</span></div>
             <p class="muted small">Tick the products to put on the sheet. Leave "Event price" empty to take the sheet's discount off the standard price (the grey number shows what will print); type a price to set one yourself.</p>
@@ -92,6 +114,7 @@
                 </div>
             }
         </section>
+        }
         <section class="card" id="order" data-step data-step-title="Order & notes">
             <div class="card-head"><h2>Order & notes</h2></div>
             <div class="form-grid">
@@ -99,8 +122,8 @@
                 <label class="field"><span class="field-label">QR text (bold)</span><input name="Input.OrderTitleBold" value="@c.OrderTitleBold" maxlength="120" /></label>
                 <label class="field wide"><span class="field-label">Order link (printed as the QR code, https only)</span><input name="Input.PayLink" value="@c.PayLink" maxlength="1024" placeholder="https://…" />
                     @if (Model.HasConfiguredOrderLink) { <span class="field-hint">Leave empty to use the event's ordering page.</span> } else { <span class="field-hint">Leave empty for no QR code.</span> }</label>
-                <label class="field wide"><span class="field-label">Line under it</span><input name="Input.Intro" value="@c.Intro" maxlength="600" /><span class="field-hint">{count} = the number of products, {pct} = the discount</span></label>
-                <label class="field wide"><span class="field-label">Footnote</span><input name="Input.Footnote" value="@c.Footnote" maxlength="400" /><span class="field-hint">{pct} and {event} fill themselves in</span></label>
+                <label class="field wide"><span class="field-label">Line under it</span><input name="Input.Intro" value="@c.Intro" maxlength="600" /><span class="field-hint">{count} = the number of products@(Model.FromEvent ? "" : ", {pct} = the discount")</span></label>
+                <label class="field wide"><span class="field-label">Footnote</span><input name="Input.Footnote" value="@c.Footnote" maxlength="400" /><span class="field-hint">@(Model.FromEvent ? "{event}" : "{pct} and {event}") fill@(Model.FromEvent ? "s itself" : " themselves") in</span></label>
                 <label class="field"><span class="field-label">Orange flash</span><input name="Input.Validity" value="@c.Validity" maxlength="120" /></label>
                 <label class="field"><span class="field-label">Companies to list first (one per line, the rest A–Z)</span><textarea asp-for="LeadText" rows="3"></textarea></label>
             </div>

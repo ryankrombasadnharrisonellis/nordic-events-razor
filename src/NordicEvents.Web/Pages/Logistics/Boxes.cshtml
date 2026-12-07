@@ -18,21 +18,43 @@
 {
     <section class="card logistics-detail" id="add-box">
         <div class="card-head"><h2>Add a box</h2><a class="btn-ghost small" asp-page="./Boxes">Cancel</a></div>
-        <p class="muted small">It gets the next tag number. After that, add what is packed in it.</p>
+        <p class="muted small">It gets the next tag number. Say where it is now and, if you know, where it is going (it only shows as on the move once you send it). After that, add what is packed in it.</p>
         <form method="post" asp-page-handler="AddBox" class="form-grid" data-record-form>
-            <label class="field"><span class="field-label">Kind of box <span class="req">*</span></span>
+            <label class="field wide"><span class="field-label">Kind of box <span class="req">*</span></span>
                 <select name="typeId" required><option value="">Choose…</option>
                 @foreach (var t in Model.BoxTypes) { <option value="@t.Id">@t.Name</option> }
                 </select></label>
-            <label class="field"><span class="field-label">Where is it now? <span class="req">*</span></span>
+            <label class="field"><span class="field-label">From (where it is now) <span class="req">*</span></span>
                 <select name="store" required><option value="">Choose…</option>
                 @foreach (var p in Model.Stores) { <option value="@p.Name">@p.Name@(p.City is null ? "" : $" · {p.City}")</option> }
                 <option value="new">Somewhere else…</option>
                 </select></label>
+            <label class="field"><span class="field-label">Going to</span>
+                <select name="to">
+                    <option value="">Staying there for now</option>
+                    @if (Model.SendEvents.Count > 0)
+                    {
+                        <optgroup label="To an event">
+                        @foreach (var e in Model.SendEvents) { <option value="event:@e.Id">@e.Name · @(e.Venue?.Name ?? e.City) · @Fmt.Date(e.StartDate)</option> }
+                        </optgroup>
+                    }
+                    @if (Model.Stores.Count > 0)
+                    {
+                        <optgroup label="To a store or office">
+                        @foreach (var p in Model.Stores) { <option value="store:@p.Name">@p.Name@(p.City is null ? "" : $" · {p.City}")</option> }
+                        </optgroup>
+                    }
+                    <option value="new">Somewhere else…</option>
+                </select></label>
             <div class="form-grid wide" data-show-field="store" data-show-values="new" hidden>
-                <label class="field wide"><span class="field-label">Place name</span><input name="newName" maxlength="160" placeholder="e.g. Oslo partner warehouse" /></label>
-                <label class="field"><span class="field-label">City</span><input name="city" maxlength="160" /></label>
-                <label class="field"><span class="field-label">Country</span><input name="country" maxlength="160" /></label>
+                <label class="field wide"><span class="field-label">From: place name</span><input name="newName" maxlength="160" placeholder="e.g. Oslo partner warehouse" /></label>
+                <label class="field"><span class="field-label">From: city</span><input name="city" maxlength="160" /></label>
+                <label class="field"><span class="field-label">From: country</span><input name="country" maxlength="160" /></label>
+            </div>
+            <div class="form-grid wide" data-show-field="to" data-show-values="new" hidden>
+                <label class="field wide"><span class="field-label">Going to: place name</span><input name="toName" maxlength="160" placeholder="e.g. Dubai partner office" /></label>
+                <label class="field"><span class="field-label">Going to: city</span><input name="toCity" maxlength="160" /></label>
+                <label class="field"><span class="field-label">Going to: country</span><input name="toCountry" maxlength="160" /></label>
             </div>
             <label class="field wide"><span class="field-label">Notes (optional)</span><input name="notes" maxlength="500" /></label>
             <div class="wide"><button class="btn" type="submit">Add box</button></div>
@@ -123,13 +145,13 @@
                             @if (Model.SendEvents.Count > 0)
                             {
                                 <optgroup label="To an event">
-                                @foreach (var e in Model.SendEvents) { <option value="event:@e.Id">@e.Name · @(e.Venue?.Name ?? e.City) · @Fmt.Date(e.StartDate)</option> }
+                                @foreach (var e in Model.SendEvents) { <option value="event:@e.Id" selected="@(Model.PlannedTo == $"event:{e.Id}")">@e.Name · @(e.Venue?.Name ?? e.City) · @Fmt.Date(e.StartDate)</option> }
                                 </optgroup>
                             }
                             @if (Model.Stores.Count > 0)
                             {
                                 <optgroup label="To a store or office">
-                                @foreach (var p in Model.Stores) { <option value="store:@p.Name">@p.Name@(p.City is null ? "" : $" · {p.City}")</option> }
+                                @foreach (var p in Model.Stores) { <option value="store:@p.Name" selected="@(Model.PlannedTo == $"store:{p.Name}")">@p.Name@(p.City is null ? "" : $" · {p.City}")</option> }
                                 </optgroup>
                             }
                             <option value="new">Somewhere else…</option>

@@ -101,8 +101,11 @@ public partial class BoxShipping
         return $"{name}: now {quantity} in the box.";
     });
 
-    // A new tagged box, where it is now. The tag follows the printed labels: NG-<type>-<next number>.
-    public Task<Asset> AddBoxAsync(string typeId, string? storeName, string? newName, string? city, string? country, string? notes) => ChangeAsync(async () =>
+    // A new tagged box: where it is now and, if known, where it is going. The tag follows the printed labels:
+    // NG-<type>-<next number>. A destination becomes a planned trip (an event's box is reserved for that event);
+    // "Send this box" then starts from it, and the box can still be packed until it is sent.
+    public Task<Asset> AddBoxAsync(string typeId, string? storeName, string? newName, string? city, string? country, string? notes,
+        string? to = null, string? toName = null, string? toCity = null, string? toCountry = null) => ChangeAsync(async () =>
     {
         if (!Access.CanEdit(user.Role)) throw new UserError("You do not have permission to add boxes.");
         var type = await db.CatalogueItems.FirstOrDefaultAsync(c => c.Id == typeId && c.Active && BoxTypes.Contains(c.Category))
@@ -118,9 +121,46 @@ public partial class BoxShipping
             Condition = "Good", Notes = Text(notes), LastSeenAt = DateTime.UtcNow
         };
         db.Assets.Add(box);
-        Log(null, "created", "Asset", box.Id, $"Added box {box.AssetTag} at {place.Name}");
+        var going = string.IsNullOrEmpty(to) ? null : await DestinationAsync(box, to, toName, toCity, toCountry, rights);
+        if (going is not null)
+        {
+            if (going.EventId is not null) { box.Status = AssetStatus.Reserved; box.EventId = going.EventId; }
+            db.AssetMovements.Add(new AssetMovement
+            {
+                Asset = box, AssetId = box.Id, EventId = going.EventId, FromLocation = box.LocationName, ToLocation = going.LocationName,
+                Destination = JsonSerializer.Serialize(going, Json), Status = MovementStatus.Planned
+            });
+        }
+        Log(going?.EventId, "created", "Asset", box.Id, $"Added box {box.AssetTag} at {place.Name}{(going is null ? "" : $", going to {going.LocationName}")}");
         return box;
     });
+
+    // Where a box is going: to = "event:<id>", "store:<name>" or "new" (newName, city, country)
+    private async Task<Destination> DestinationAsync(Asset box, string? to, string? newName, string? city, string? country, Func<string, EventRights> rights)
+    {
+        Destination place;
+        if (to?.StartsWith("event:", StringComparison.Ordinal) == true)
+        {
+            var eventId = to["event:".Length..];
+            var e = await db.Events.AsNoTracking().Include(x => x.Venue).FirstOrDefaultAsync(x => x.Id == eventId && ActiveEvents.Contains(x.Status));
+            if (e is null || !MaterialsService.CanChangeEvent(e.Id, user, rights))
+                throw new UserError("Choose an event you can edit that is still being planned or running.");
+            if (box.Status == AssetStatus.Reserved && box.EventId is not null && box.EventId != e.Id)
+                throw new UserError("This box is reserved for another event.");
+            if (box.Status == AssetStatus.AtEvent && box.EventId == e.Id) throw new UserError("The box is already at that event.");
+            place = new(e.Venue?.Name ?? e.Name, e.Venue?.City ?? e.City, e.Venue?.Country ?? e.Country, e.Venue?.Lat, e.Venue?.Lng, e.Id);
+        }
+        else
+        {
+            if (box.Status == AssetStatus.Reserved && box.EventId is not null)
+                throw new UserError("This box is reserved for an event. Send it to that event.");
+            var p = to == "new" ? await WhereAsync(null, newName, city, country, rights)
+                : await WhereAsync(to?.StartsWith("store:", StringComparison.Ordinal) == true ? to["store:".Length..] : null, null, null, null, rights);
+            place = new(p.Name, p.City, p.Country, p.Lat, p.Lng, null);
+        }
+        if (place.LocationName.Equals(box.LocationName, StringComparison.OrdinalIgnoreCase)) throw new UserError("The box is already there.");
+        return place;
+    }
 
     private async Task<Store> WhereAsync(string? storeName, string? newName, string? city, string? country, Func<string, EventRights> rights)
     {
@@ -145,27 +185,7 @@ public partial class BoxShipping
         var box = await PackableBoxAsync(boxId);
         if (!Sendable.Contains(box.Status)) throw new UserError($"A box that is {Fmt.Label(box.Status).ToLowerInvariant()} can't be sent.");
         var rights = await Access.MapAsync(db, user);
-        Destination place;
-        if (to?.StartsWith("event:", StringComparison.Ordinal) == true)
-        {
-            var eventId = to["event:".Length..];
-            var e = await db.Events.AsNoTracking().Include(x => x.Venue).FirstOrDefaultAsync(x => x.Id == eventId && ActiveEvents.Contains(x.Status));
-            if (e is null || !MaterialsService.CanChangeEvent(e.Id, user, rights))
-                throw new UserError("Choose an event you can edit that is still being planned or running.");
-            if (box.Status == AssetStatus.Reserved && box.EventId is not null && box.EventId != e.Id)
-                throw new UserError("This box is reserved for another event.");
-            if (box.Status == AssetStatus.AtEvent && box.EventId == e.Id) throw new UserError("The box is already at that event.");
-            place = new(e.Venue?.Name ?? e.Name, e.Venue?.City ?? e.City, e.Venue?.Country ?? e.Country, e.Venue?.Lat, e.Venue?.Lng, e.Id);
-        }
-        else
-        {
-            if (box.Status == AssetStatus.Reserved && box.EventId is not null)
-                throw new UserError("This box is reserved for an event. Send it to that event.");
-            var p = to == "new" ? await WhereAsync(null, newName, city, country, rights)
-                : await WhereAsync(to?.StartsWith("store:", StringComparison.Ordinal) == true ? to["store:".Length..] : null, null, null, null, rights);
-            place = new(p.Name, p.City, p.Country, p.Lat, p.Lng, null);
-        }
-        if (place.LocationName.Equals(box.LocationName, StringComparison.OrdinalIgnoreCase)) throw new UserError("The box is already there.");
+        var place = await DestinationAsync(box, to, newName, city, country, rights);
         var now = DateTime.UtcNow;
         var etaAt = eta?.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);
         if (etaAt < now.Date) throw new UserError("The expected arrival can't be in the past.");
@@ -178,6 +198,8 @@ public partial class BoxShipping
             Status = MovementStatus.InTransit
         };
         db.AssetMovements.Add(trip);
+        // A trip planned when the box was added is now this one
+        await db.AssetMovements.Where(m => m.AssetId == box.Id && m.Status == MovementStatus.Planned && m.ShipmentId == null).ExecuteDeleteAsync();
         box.Status = returning ? AssetStatus.Returning : AssetStatus.InTransit;
         box.EventId = place.EventId ?? box.EventId;
         box.LastSeenAt = now;

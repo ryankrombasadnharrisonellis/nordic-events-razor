@@ -34,7 +34,7 @@
         <span>@Model.Sheet.Title</span>
         @if (Model.CanEdit) { <a href="/pricing/offers/@Model.Sheet.Id/edit">Edit</a> }
         <button type="button" onclick="window.print()">Print</button>
-        <span class="offer-bar-note">Prints @(products ? "on A4, as many pages as the list needs. Standard prices come from the Products list" : supplements ? "on A4, as many pages as the list needs. Products and prices come from the event's stock" : genetic ? "two A4 pages. Demo prices" : "an A3 poster and an A4 order form. Demo prices").</span>
+        <span class="offer-bar-note">Prints @(products && c.FromEvent ? "on A4, as many pages as the list needs. Products, event prices and codes come from the event's Pricing & orders tab" : products ? "on A4, as many pages as the list needs. Standard prices come from the Products list" : supplements ? "on A4, as many pages as the list needs. Products and prices come from the event's stock" : genetic ? "two A4 pages. Demo prices" : "an A3 poster and an A4 order form. Demo prices").</span>
     </div>
     }
 
@@ -42,6 +42,7 @@
 {
     @* ── A4 product offers, from the Products list (flows onto more pages) ── *@
     var sized = Model.Products.Any(r => r.Size is not null);
+    var coded = Model.Products.Any(r => r.Code is not null);
     <section class="sheet flow s">
         <header class="s-head">
             <h1 class="g-title s-title"><span>@c.HeadingLight</span><b>@c.Heading</b></h1>
@@ -53,15 +54,15 @@
                 <p class="s-intro">@ProductRows.Fill(c.Intro, c, e, Model.Products.Count)</p></div>
             @if (c.Discount > 0) { <p class="s-save"><b>@c.Discount%</b>off</p> }
         </div>
-        @if (Model.Products.Count == 0) { <p class="s-empty">No products on this sheet yet. Tick them on the Products step of the editor.</p> }
+        @if (Model.Products.Count == 0) { <p class="s-empty">@(c.FromEvent ? "No offers on this event yet. Add them on the event's Pricing & orders tab." : "No products on this sheet yet. Tick them on the Products step of the editor.")</p> }
         else
         {
             <table class="s-table">
-                <thead><tr><th>Company</th><th>Product</th>@if (sized) { <th>Size</th> }<th class="n">Standard price<br /><small>(excl. VAT*)</small></th><th class="n hl">Event price<br /><small>(excl. VAT*)</small></th></tr></thead>
+                <thead><tr><th>Company</th><th>Product</th>@if (sized) { <th>Size</th> }<th class="n">Standard price<br /><small>(excl. VAT*)</small></th><th class="n hl">Event price<br /><small>(excl. VAT*)</small></th>@if (coded) { <th>Code</th> }</tr></thead>
                 <tbody>
                     @foreach (var r in Model.Products)
                     {
-                        <tr><td>@r.Company</td><td><b>@r.Product</b></td>@if (sized) { <td>@r.Size</td> }<td class="n">@Fmt.Money(r.Standard, r.Currency, 2)</td><td class="n hl"><b>@Fmt.Money(r.EventPrice, r.Currency, 2)</b></td></tr>
+                        <tr><td>@r.Company</td><td><b>@r.Product</b></td>@if (sized) { <td>@r.Size</td> }<td class="n">@Fmt.Money(r.Standard, r.Currency, 2)</td><td class="n hl"><b>@Fmt.Money(r.EventPrice, r.EventCurrency ?? r.Currency, 2)</b></td>@if (coded) { <td>@r.Code</td> }</tr>
                     }
                 </tbody>
             </table>

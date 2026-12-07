@@ -6,7 +6,9 @@ namespace NordicEvents.Web.Services.Offers;
 // The Products list (standard VMS prices before VAT, no discounts) and the rows a "Product offers" sheet prints from it
 public static class ProductRows
 {
-    public sealed record Row(string ProductId, string Company, string Product, string? Size, string? Type, decimal Standard, decimal EventPrice, string Currency, bool Typed);
+    // Standard is in Currency (the product's); EventPrice in EventCurrency when given (an event offer is priced in the event's currency)
+    public sealed record Row(string ProductId, string Company, string Product, string? Size, string? Type, decimal Standard, decimal EventPrice, string Currency, bool Typed,
+        string? EventCurrency = null, string? Code = null);
 
     // The company a product is listed under: its manufacturer, else its Nordic brand
     public static string Company(Product p) => p.Manufacturer is { Length: > 0 } m ? m : p.Brand?.Name ?? "Other";
@@ -28,6 +30,15 @@ public static class ProductRows
             var p = products[i.ProductId!];
             return new Row(p.Id, Company(p), p.Name, p.Size, p.Category, p.ListPrice, c.EventPrice(p.ListPrice, i), p.Currency, i.Price is not null);
         }), c.LeadManufacturers);
+    }
+
+    // A sheet made from the event's offers: every offer on the event's Pricing & orders tab, with its event price and code
+    public static async Task<List<Row>> FromEventAsync(AppDb db, Event e, OfferSheetContent c)
+    {
+        var offers = await db.Offers.AsNoTracking().Include(o => o.Product).ThenInclude(p => p!.Brand)
+            .Where(o => o.EventId == e.Id && o.Product != null).ToListAsync();
+        return Order(offers.Select(o => new Row(o.ProductId, Company(o.Product!), o.Product!.Name, o.Product.Size, o.Product.Category,
+            o.Product.ListPrice, o.EventPrice, o.Product.Currency, true, e.Currency, o.PromoCode)), c.LeadManufacturers);
     }
 
     public static List<Row> Order(IEnumerable<Row> rows, IReadOnlyList<string> lead)

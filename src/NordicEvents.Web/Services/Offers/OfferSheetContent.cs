@@ -69,6 +69,9 @@ public sealed class OfferSheetContent
     // PRODUCTS: picked from the Products list. Event price = the product's standard price less Discount %, unless a price is typed
     public int Discount { get; set; } = 15;
     public List<OfferItem> Items { get; set; } = [];
+    // PRODUCTS made from the event's offers (Pricing & orders tab): the rows and event prices come live from those
+    // offers, so nothing is entered twice. Items and Discount are not used.
+    public bool FromEvent { get; set; }
 
     // Both: PACKAGES uses Name, Note, Price (per test); GENETIC uses Name, Single, AddOn, Regular, Mark
     public List<OfferAddOn> AddOns { get; set; } = [];
@@ -113,8 +116,8 @@ public sealed class OfferSheetContent
             PayText = T(PayText, 300), PaymentNote = T(PaymentNote, 200), Validity = T(Validity, 120),
             HowItWorks = Lines(HowItWorks), FormFields = Lines(FormFields), Footnotes = Lines(Footnotes),
             OrderTitle = T(OrderTitle, 120), OrderTitleBold = T(OrderTitleBold, 120), Footnote = T(Footnote, 400), LeadManufacturers = Lines(LeadManufacturers, 30),
-            Discount = Math.Clamp(Discount, 0, 90),
-            Items = Items.Where(i => T(i.ProductId, 64) is not null).DistinctBy(i => i.ProductId!.Trim()).Take(500)
+            Discount = FromEvent ? 0 : Math.Clamp(Discount, 0, 90), FromEvent = FromEvent,
+            Items = FromEvent ? [] : Items.Where(i => T(i.ProductId, 64) is not null).DistinctBy(i => i.ProductId!.Trim()).Take(500)
                 .Select(i => new OfferItem { ProductId = i.ProductId!.Trim(), Price = M(i.Price) }).ToList(),
             Qty1 = Math.Clamp(Qty1, 1, 1000), Pct1 = Math.Clamp(Pct1, 0, 90), Qty2 = Math.Clamp(Qty2, 1, 1000), Pct2 = Math.Clamp(Pct2, 0, 90),
             Packages = Packages.Where(p => T(p.Name) is not null).Take(30).Select(p => new OfferPackage
@@ -174,6 +177,16 @@ public sealed class OfferAddOn
 
 public static class OfferTemplates
 {
+    // A product list filled in from the event's offers: event prices as set on Pricing & orders, so no single discount
+    public static OfferSheetContent FromEventOffers(Event e)
+    {
+        var c = Products(OfferSheetContent.Currencies.Contains(e.Currency) ? e.Currency : "EUR", e);
+        c.FromEvent = true;
+        c.Discount = 0;
+        c.Intro = "{count} products at special event prices.";
+        return c;
+    }
+
     public static OfferSheetContent Create(string kind, Event e)
     {
         var currency = OfferSheetContent.Currencies.Contains(e.Currency) ? e.Currency : "EUR";

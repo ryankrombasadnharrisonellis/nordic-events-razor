@@ -28,6 +28,8 @@ public class OfferEditModel(AppDb db, IConfiguration config, IWebHostEnvironment
     public bool Genetic => Sheet.Kind == OfferKinds.Genetic;
     public bool Supplements => Sheet.Kind == OfferKinds.Supplements;
     public bool Products => Sheet.Kind == OfferKinds.Products;
+    public bool FromEvent { get; private set; }
+    public List<ProductRows.Row> EventOffers { get; private set; } = [];
     public List<SupplementRows.Row> SupplementPreview { get; private set; } = [];
     public List<Product> AllProducts { get; private set; } = [];
     public bool HasConfiguredOrderLink => !string.IsNullOrEmpty(config[$"Pricing:OrderUrls:{Event.Slug}"]);
@@ -43,7 +45,9 @@ public class OfferEditModel(AppDb db, IConfiguration config, IWebHostEnvironment
         if (!OfferAccess.Edits(Me, _rights)) return StatusCode(StatusCodes.Status403Forbidden);
         Sheet = s; Event = e;
         if (s.Kind == OfferKinds.Supplements) SupplementPreview = await SupplementRows.LoadAsync(Db, e, OfferSheetContent.Parse(s.Content).LeadManufacturers);
-        if (s.Kind == OfferKinds.Products) AllProducts = await ProductRows.AllAsync(Db);
+        FromEvent = s.Kind == OfferKinds.Products && OfferSheetContent.Parse(s.Content).FromEvent;
+        if (FromEvent) EventOffers = await ProductRows.FromEventAsync(Db, e, OfferSheetContent.Parse(s.Content));
+        else if (s.Kind == OfferKinds.Products) AllProducts = await ProductRows.AllAsync(Db);
         return null;
     }
 
@@ -67,7 +71,8 @@ public class OfferEditModel(AppDb db, IConfiguration config, IWebHostEnvironment
         Input.FormFields = [FormFieldsText ?? ""];
         Input.Footnotes = [FootnotesText ?? ""];
         Input.LeadManufacturers = [LeadText ?? ""];
-        if (Products)
+        Input.FromEvent = FromEvent;
+        if (Products && !FromEvent)
         {
             var forSale = AllProducts.Select(p => p.Id).ToHashSet();
             Input.Items = Picked.Where(forSale.Contains).Distinct().Select(id => new OfferItem { ProductId = id, Price = Prices.GetValueOrDefault(id) }).ToList();

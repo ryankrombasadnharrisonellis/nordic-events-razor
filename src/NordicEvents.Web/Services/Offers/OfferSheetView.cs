@@ -33,7 +33,7 @@ public sealed class OfferSheetView
             Sheet = sheet, Event = e, C = c, CanEdit = canEdit, Embedded = embedded,
             OffersUntil = c.OffersUntil ?? $"Offers available until {Fmt.Date(Tz.Local(e.EndDate, e.Timezone), "dddd d MMMM")}",
             Supplements = supplements,
-            Products = sheet.Kind == OfferKinds.Products ? await ProductRows.LoadAsync(db, c) : [],
+            Products = sheet.Kind != OfferKinds.Products ? [] : c.FromEvent ? await ProductRows.FromEventAsync(db, e, c) : await ProductRows.LoadAsync(db, c),
             SeesStock = seesStock,
             SupplementNote = sheet.Kind == OfferKinds.Supplements ? SupplementRows.Footnote(c.Footnote, e, supplements.Count) : null,
             OrderLink = sheet.Kind is OfferKinds.Supplements or OfferKinds.Products ? orderLink : null,

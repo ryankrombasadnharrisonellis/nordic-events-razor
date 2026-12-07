@@ -148,6 +148,8 @@ public partial class BoxShipping(AppDb db, CurrentUser user)
             });
         }
         db.Shipments.Add(shipment);
+        // Trips planned when the boxes were added are replaced by this shipment
+        await db.AssetMovements.Where(m => keys.Contains(m.AssetId) && m.Status == MovementStatus.Planned && m.ShipmentId == null).ExecuteDeleteAsync();
         Log(linkedEvent, "created", "Shipment", shipment.Id, $"Started shipment {shipment.Number} to {destination}");
         return shipment;
     });

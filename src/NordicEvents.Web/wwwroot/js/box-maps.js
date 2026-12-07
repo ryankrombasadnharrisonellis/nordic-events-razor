@@ -12,9 +12,11 @@ const close = get('[data-map-close]');
 const inventory = [...document.querySelectorAll('[data-box-place]')];
 const hasPoint = ({ lat, lng }) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
 const inEurope = ({ lat, lng }) => lat >= 34 && lat <= 73 && lng >= -26 && lng <= 45;
+const inMiddleEast = ({ lat, lng }) => lat >= 12 && lat <= 42 && lng >= 32 && lng <= 63;
 const regionOf = (p) => {
   if (inEurope(p)) return 'Europe';
-  if (p.lng < -30) return p.lat >= 13 ? 'North America' : 'Latin America';
+  if (p.lng < -30) return 'Americas';
+  if (inMiddleEast(p)) return 'Middle East';
   if (p.lat < 37 && p.lng < 55) return 'Africa';
   if (p.lat < 0 && p.lng >= 110) return 'Oceania';
   return 'Asia';
@@ -69,8 +71,23 @@ const world = {
 };
 const grid = geoGraticule10();
 const defaultCenter = [12, 29];
-let active = regions.has(region) ? region : regions.has('Europe') ? 'Europe' : markers[0]?.name;
-const activeCenter = () => markers.find((marker) => marker.name === active)?.coordinates || defaultCenter;
+// Close-ups you can pick. Europe is the standard one (fitted to its boxes); the Americas and the Middle East always
+// show the whole area ([south, west, north, east]), boxes or not. Any other area with boxes is added after them.
+const VIEWS = [
+  { name: 'Europe' },
+  { name: 'Americas', box: [-56, -168, 72, -34] },
+  { name: 'Middle East', box: [12, 32, 40, 62] }
+];
+const views = [...VIEWS, ...[...regions.keys()].filter((name) => !VIEWS.some((v) => v.name === name)).map((name) => ({ name }))];
+const viewOf = (name) => views.find((v) => v.name === name);
+const OLD_NAMES = { 'North America': 'Americas', 'Latin America': 'Americas' };
+let active = viewOf(OLD_NAMES[region] || region)?.name || 'Europe';
+const activeCenter = () => {
+  const marker = markers.find((m) => m.name === active);
+  if (marker) return marker.coordinates;
+  const box = viewOf(active)?.box;
+  return box ? [(box[1] + box[3]) / 2, (box[0] + box[2]) / 2] : defaultCenter;
+};
 let center = activeCenter();
 let zoom = 1;
 let closeFrame;
@@ -171,12 +188,16 @@ function redraw() {
   if (frameRequest === undefined) frameRequest = requestAnimationFrame(renderGlobe);
 }
 
-function fit(points, width, height, minWidth) {
+// Every close-up has the Europe map's shape, so the panel keeps its size when you switch area
+const CLOSE_RATIO = 640 / 495;
+function fit(points, width, height, minWidth, padX = 85, padY = 75, centred = false) {
   const xs = points.map(({ x }) => x), ys = points.map(({ y }) => y);
   const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
-  const ratio = width / height;
-  const w = Math.min(width, Math.max(minWidth, right - left + 85, (bottom - top + 75) * ratio));
+  const ratio = CLOSE_RATIO;
+  const w = Math.min(width, height * ratio, Math.max(minWidth, right - left + padX, (bottom - top + padY) * ratio));
   const h = w / ratio;
+  // A whole area stays centred (sea past the map's edge); a fit to boxes stays on the map
+  if (centred) return [(left + right - w) / 2, (top + bottom - h) / 2, w, h];
   return [Math.max(0, Math.min(width - w, (left + right - w) / 2)), Math.max(0, Math.min(height - h, (top + bottom - h) / 2)), w, h];
 }
 
@@ -234,21 +255,32 @@ clearPlace.addEventListener('click', () => {
   inventoryTitle.focus({ preventScroll: true });
 });
 
+// The edge of a [south, west, north, east] area on the world map
+function edge([south, west, north, east]) {
+  const out = [];
+  for (let i = 0; i <= 12; i++) {
+    const lat = south + (north - south) * i / 12, lng = west + (east - west) * i / 12;
+    out.push(worldXY(lat, west), worldXY(lat, east), worldXY(south, lng), worldXY(north, lng));
+  }
+  return out.map(([x, y]) => ({ x, y }));
+}
+
 function renderRegion() {
-  get('[data-map-region]').textContent = active ? active + ' close-up' : 'Close-up';
-  close.setAttribute('aria-label', (active || 'Regional') + ' kit locations');
+  get('[data-map-region]').textContent = active + ' close-up';
+  close.setAttribute('aria-label', active + ' kit locations');
   const regional = regions.get(active) || [];
-  close.toggleAttribute('hidden', !regional.length);
-  get('[data-map-empty]').hidden = !!regional.length;
-  get('[data-close-reset]').hidden = !regional.length;
+  const view = viewOf(active) || { name: active };
   const europe = active === 'Europe';
   const project = europe ? europeXY : worldXY;
   const point = (p) => { const [x, y] = project(p.lat, p.lng); return { ...p, x, y }; };
   const points = regional.map(point);
   const localRoutes = [...routes.values()].filter(({ from, to }) => regionOf(from) === active && regionOf(to) === active)
     .map((route) => ({ ...route, from: point(route.from), to: point(route.to) }));
-  if (points.length) {
-    const frame = fit([...points, ...localRoutes.map((r) => r.to)], europe ? 640 : 1000, europe ? 495 : 435, europe ? 230 : 145);
+  {
+    const spots = [...points, ...localRoutes.map((r) => r.to)];
+    const frame = view.box ? fit([...edge(view.box), ...spots], 1000, 435, 0, 6, 6, true)
+      : spots.length ? fit(spots, europe ? 640 : 1000, europe ? 495 : 435, europe ? 230 : 145)
+      : [0, 0, 640, 495];
     const unit = frame[2] / 640;
     closeFrame = frame;
     closeZoom = 1;
@@ -285,6 +317,12 @@ function renderRegion() {
     node.append(description, count);
     return node;
   });
+  if (!list.length) {
+    const none = document.createElement('p');
+    none.className = 'muted small';
+    none.textContent = 'No boxes in ' + (active === 'Americas' || active === 'Middle East' ? 'the ' : '') + active + ' match these filters.';
+    list.push(none);
+  }
   get('[data-map-places]').replaceChildren(...list);
   get('[data-map-routes]').hidden = !localRoutes.length && ![...routes.values()].some(({ from, to }) => regionOf(from) !== regionOf(to));
 }
@@ -461,10 +499,12 @@ const actions = {
   out: () => magnify(1 / 2)
 };
 for (const control of root.querySelectorAll('[data-map-action]')) control.addEventListener('click', actions[control.dataset.mapAction]);
-for (const marker of markers) {
-  const selected = marker.name === active;
-  const node = button(marker.name + ' ' + marker.count, 'chip kit-region' + (selected ? ' active' : ''), selected, () => selectRegion(marker.name));
-  node.dataset.region = marker.name;
+for (const view of views) {
+  const selected = view.name === active;
+  const count = markers.find((m) => m.name === view.name)?.count;
+  const node = button(view.name + (count ? ' ' + count : ''), 'chip kit-region' + (selected ? ' active' : ''), selected, () => selectRegion(view.name));
+  node.dataset.region = view.name;
+  node.title = count ? count + ' boxes here' : 'No boxes here at the moment';
   get('[data-map-regions]').append(node);
 }
 for (const [status, boxes] of groupBy(rows, (row) => row.status)) {

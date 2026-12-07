@@ -53,6 +53,7 @@ public class BoxesModel(AppDb db) : AppPage(db)
         if (Add && CanSend)
         {
             Stores = await BoxShipping.StoresAsync(Db, Rights);
+            SendEvents = await SendableEventsAsync();
             BoxTypes = await Db.CatalogueItems.AsNoTracking().Where(c => c.Active && BoxShipping.BoxTypes.Contains(c.Category)).OrderBy(c => c.Name).ToListAsync();
         }
         if (BoxId is null) return Page();
@@ -72,13 +73,23 @@ public class BoxesModel(AppDb db) : AppPage(db)
         if (CanSendBox)
         {
             Stores = (await BoxShipping.StoresAsync(Db, Rights)).Where(p => !p.Name.Equals(Box.LocationName, StringComparison.OrdinalIgnoreCase)).ToList();
-            SendEvents = (await Db.Events.AsNoTracking().Include(e => e.Venue).Where(e => BoxShipping.ActiveEvents.Contains(e.Status) && e.EndDate >= TodayUtc)
-                .OrderBy(e => e.StartDate).ToListAsync())
-                .Where(e => MaterialsService.CanChangeEvent(e.Id, Me, Rights) && !(Box.Status == AssetStatus.AtEvent && Box.EventId == e.Id) &&
+            SendEvents = (await SendableEventsAsync()).Where(e => !(Box.Status == AssetStatus.AtEvent && Box.EventId == e.Id) &&
                     !(Box.Status == AssetStatus.Reserved && Box.EventId is not null && Box.EventId != e.Id)).ToList();
+            // The trip planned when the box was added fills in "Where is it going?"
+            if (History.FirstOrDefault(p => p.Status == MovementStatus.Planned && p.ShipmentId == null) is { } plan && BoxShipping.Place(plan) is { } going)
+                PlannedTo = going.EventId is { } id && SendEvents.Any(e => e.Id == id) ? $"event:{id}"
+                    : Stores.Any(p => p.Name.Equals(going.LocationName, StringComparison.OrdinalIgnoreCase)) ? $"store:{Stores.First(p => p.Name.Equals(going.LocationName, StringComparison.OrdinalIgnoreCase)).Name}"
+                    : null;
         }
         return Page();
     }
+
+    public string? PlannedTo { get; private set; }
+
+    private async Task<List<Event>> SendableEventsAsync() =>
+        (await Db.Events.AsNoTracking().Include(e => e.Venue).Where(e => BoxShipping.ActiveEvents.Contains(e.Status) && e.EndDate >= TodayUtc)
+            .OrderBy(e => e.StartDate).ToListAsync())
+        .Where(e => MaterialsService.CanChangeEvent(e.Id, Me, Rights)).ToList();
 
     private async Task LoadMapAsync()
     {
@@ -130,13 +141,15 @@ public class BoxesModel(AppDb db) : AppPage(db)
         string? carrier, string? tracking, DateOnly? eta) =>
         Try(s => s.SendAsync(boxId, to, newName, city, country, carrier, tracking, eta), boxId);
 
-    public async Task<IActionResult> OnPostAddBoxAsync(string? typeId, string? store, string? newName, string? city, string? country, string? notes)
+    public async Task<IActionResult> OnPostAddBoxAsync(string? typeId, string? store, string? newName, string? city, string? country, string? notes,
+        string? to, string? toName, string? toCity, string? toCountry)
     {
         if (!CanSend) return StatusCode(StatusCodes.Status403Forbidden);
         try
         {
-            var box = await new BoxShipping(Db, Me).AddBoxAsync(typeId ?? "", store == "new" ? null : store, store == "new" ? newName : null, city, country, notes);
-            Flash($"Added {box.AssetTag}. Now add what is in it.");
+            var box = await new BoxShipping(Db, Me).AddBoxAsync(typeId ?? "", store == "new" ? null : store, store == "new" ? newName : null, city, country, notes,
+                to, toName, toCity, toCountry);
+            Flash($"Added {box.AssetTag}{(string.IsNullOrEmpty(to) ? "" : ", with its trip planned")}. Now add what is in it.");
             return RedirectToPage(null, null, new { boxId = box.Id }, "box-contents");
         }
         catch (UserError error) { TempData["Problem"] = error.Message; }

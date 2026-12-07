@@ -1,5 +1,6 @@
 @page "/pricing/offers"
 @model NordicEvents.Web.Pages.Pricing.OffersModel
+@using NordicEvents.Web.Pages.Pricing
 @using NordicEvents.Web.Services.Offers
 @{
     ViewData["Title"] = "Products & pricing";
@@ -15,9 +16,10 @@
                 <select name="eventId" required>@foreach (var e in Model.CanCreateFor) { <option value="@e.Id" selected="@(e.Id == Model.EventId)">@e.Name · @Fmt.Range(e.StartDate, e.EndDate)</option> }</select></label>
             <fieldset class="offer-kinds">
                 <legend class="field-label">Design</legend>
+                <label class="offer-kind"><input type="radio" name="kind" value="@OffersModel.FromEventKind" checked required /><span><strong>Event offers</strong><span class="muted small">A4 list of the offers on the event's Pricing & orders tab, with their event prices and codes. It follows them, so nothing is typed twice. One per event: opens it if it is already made</span></span></label>
                 @foreach (var (kind, name, what) in OfferKinds.All)
                 {
-                    <label class="offer-kind"><input type="radio" name="kind" value="@kind" checked="@(kind == OfferKinds.Products)" required /><span><strong>@name</strong><span class="muted small">@what</span></span></label>
+                    <label class="offer-kind"><input type="radio" name="kind" value="@kind" required /><span><strong>@name</strong><span class="muted small">@what</span></span></label>
                 }
             </fieldset>
             <label class="field"><span class="field-label">Name (optional)</span><input name="title" maxlength="120" placeholder="e.g. Test offers · EUR" /></label>
@@ -40,7 +42,7 @@
                     <tr>
                         <td><a class="strong" href="/pricing/offers/@r.Sheet.Id">@r.Sheet.Title</a></td>
                         <td><a href="/events/@r.Event.Id?tab=sales">@r.Event.Name</a></td>
-                        <td>@OfferKinds.Name(r.Sheet.Kind)</td>
+                        <td>@OffersModel.Design(r.Sheet)</td>
                         <td class="small">@Fmt.Date(r.Sheet.UpdatedAt, "d MMM HH:mm")</td>
                         <td><span class="row gap wrap">
                             <a class="btn-ghost small" href="/pricing/offers/@r.Sheet.Id">Open & print</a>
