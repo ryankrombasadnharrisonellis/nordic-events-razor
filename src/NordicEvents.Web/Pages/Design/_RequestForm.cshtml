@@ -1,10 +1,55 @@
 @model NordicEvents.Web.Pages.Design.RequestModel
+@using NordicEvents.Web.Lib
 @using NordicEvents.Web.Services
 @{ var j = Model.Job; }
+@if (j is not null)
+{
+    @* The request itself: what the designer is being asked for, pictures first and large *@
+    <section class="card design-view">
+        <div class="design-view-media@(Model.Attachments.Count > 1 ? " many" : "")">
+            @if (Model.Attachments.Count > 0)
+            {
+                @foreach (var picture in Model.Attachments)
+                {
+                    <figure>
+                        <a href="/design/picture/@picture.Id" target="_blank" rel="noopener" title="Open full size"><img src="/design/picture/@picture.Id" alt="@picture.Name" /></a>
+                        <figcaption class="row gap small">
+                            <span class="muted grow">@picture.Name</span>
+                            <a href="/design/picture/@picture.Id?download=true">Download</a>
+                        </figcaption>
+                    </figure>
+                }
+            }
+            else if (j.CatalogueItem is { ImageUrl: not null } item)
+            {
+                <figure>
+                    <partial name="/Pages/Catalogue/_Thumb.cshtml" model='(item, "lg")' />
+                    <figcaption class="small muted">Picture from the catalogue. No pictures added to this request yet.</figcaption>
+                </figure>
+            }
+            else
+            {
+                <div class="design-view-empty">No pictures yet@(Model.CanEdit ? " - add them under Change this request" : "")</div>
+            }
+        </div>
+        <div class="design-view-text">
+            <h2>The request</h2>
+            @if (!string.IsNullOrWhiteSpace(j.Notes)) { <p class="pre-line design-view-notes">@j.Notes</p> }
+            else { <p class="muted">No notes.</p> }
+            <dl class="facts">
+                <dt>Event</dt><dd>@if (j.Event is { } ev) { <a href="/events/@ev.Id?tab=kit">@ev.Name</a> } else { <text>No event</text> }</dd>
+                @if (j.CatalogueItem is { } ci) { <dt>Catalogue item</dt><dd><a href="/catalogue/@ci.Id">@ci.Name</a></dd> }
+                @if (j.RequestedBy is { } by) { <dt>Asked by</dt><dd>@by.Name</dd> }
+                <dt>Asked on</dt><dd>@Fmt.Date(j.CreatedAt)</dd>
+            </dl>
+        </div>
+    </section>
+}
 @if (Model.CanEdit)
 {
-    <section class="card">
-        <h2>Request details</h2>
+    var editing = j is not null;
+    <details class="card design-edit" open="@(!editing || !ViewData.ModelState.IsValid)">
+        <summary><h2>@(editing ? "Change this request" : "Request details")</h2></summary>
         <form method="post" enctype="multipart/form-data" class="form-grid">
             <div asp-validation-summary="All" class="profile-validation wide" role="alert"></div>
             <input asp-for="NewId" type="hidden" />
@@ -14,47 +59,30 @@
                 @foreach (var e in Model.Events) { <option value="@e.Id">@e.Name</option> }
             </select></label>
             <label class="field wide"><span>Notes (optional)</span><textarea asp-for="Form.Notes" maxlength="5000" rows="3" placeholder="Anything the designer should know"></textarea></label>
-            <label class="field wide"><span>Pictures</span><input asp-for="Pictures" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple />
+            <label class="field wide"><span>@(Model.Attachments.Count > 0 ? "Add pictures" : "Pictures")</span><input asp-for="Pictures" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple />
                 <small class="muted">Up to eight pictures per request, each under 8 MB.</small>
             </label>
             <div class="wide"><button class="btn" type="submit">Save request</button></div>
         </form>
-    </section>
-}
-else if (j is not null)
-{
-    <section class="card">
-        <h2>Request details</h2>
-        @if (j.Event is { } ev) { <dl class="facts"><dt>Event</dt><dd><a href="/events/@ev.Id?tab=kit">@ev.Name</a></dd></dl> }
-        @if (j.Notes is not null) { <p class="pre-line">@j.Notes</p> }
-    </section>
-}
-@if (Model.Attachments.Count > 0)
-{
-    <section class="card">
-        <h2>Pictures</h2>
-        <div class="design-picture-grid">
-            @foreach (var picture in Model.Attachments)
-            {
-                <article>
-                    <a href="/design/picture/@picture.Id"><img src="/design/picture/@picture.Id" alt="@picture.Name" loading="lazy" /></a>
-                    <p class="small">@picture.Name</p>
-                    <div class="row gap wrap">
-                        <a class="btn-ghost small" href="/design/picture/@picture.Id?download=true">Download</a>
-                        @if (Model.CanEdit)
-                        {
-                            <form method="post">
-                                <input type="hidden" name="pictureId" value="@picture.Id" />
-                                <button class="btn-ghost small" name="action" value="picture" type="submit" data-confirm="Remove this picture?">Remove</button>
-                            </form>
-                        }
-                    </div>
-                </article>
-            }
-        </div>
-    </section>
-}
-@if (j is not null && Model.CanEdit)
-{
-    <form method="post" class="delete-bar"><button class="btn-ghost" name="action" value="delete" type="submit" data-confirm="Delete this design request and its pictures?">Delete request</button></form>
+        @if (Model.Attachments.Count > 0)
+        {
+            <h3>Pictures on this request</h3>
+            <ul class="image-thumbs">
+                @foreach (var picture in Model.Attachments)
+                {
+                    <li>
+                        <img src="/design/picture/@picture.Id" alt="@picture.Name" loading="lazy" />
+                        <form method="post">
+                            <input type="hidden" name="pictureId" value="@picture.Id" />
+                            <button class="btn-ghost small" name="action" value="picture" type="submit" data-confirm="Remove this picture?">Remove</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        }
+        @if (editing)
+        {
+            <form method="post" class="delete-bar"><button class="btn-ghost" name="action" value="delete" type="submit" data-confirm="Delete this design request and its pictures?">Delete request</button></form>
+        }
+    </details>
 }

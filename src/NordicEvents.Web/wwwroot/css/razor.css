@@ -211,8 +211,22 @@ a.badge { text-decoration: none; }
 .design-board { grid-auto-columns: minmax(13rem, 1fr); grid-auto-flow: column; max-width: 100%; }
 .design-board .kanban-col { min-width: 0; }
 .design-board .design-pic { flex: 0 0 auto; object-fit: cover; }
-.design-picture-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-4); }
-.design-picture-grid img { width: 100%; height: 11rem; object-fit: contain; background: var(--c-surface-2); border-radius: var(--radius); }
+/* Design request page: the request itself (large pictures, title, notes), then the edit form folded below */
+.design-view { display: grid; grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr); gap: var(--space-5); align-items: start; }
+.design-view-media { display: grid; gap: var(--space-3); }
+.design-view-media.many { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.design-view-media figure { margin: 0; display: grid; gap: var(--space-1); }
+.design-view-media img, .design-view-media .thumb { display: block; width: 100%; height: auto; max-height: 34rem; object-fit: contain; background: var(--c-surface-2); border-radius: var(--radius); }
+.design-view-media.many img { height: 16rem; }
+.design-view-empty { display: grid; place-items: center; min-height: 14rem; padding: var(--space-4); text-align: center; color: var(--c-muted); background: var(--c-surface-2); border-radius: var(--radius); }
+.design-view-text h2 { margin-top: 0; }
+.design-view-notes { font-size: var(--fs-md); margin: 0 0 var(--space-4); }
+.design-edit > summary { cursor: pointer; }
+.design-edit > summary h2 { display: inline; margin: 0; }
+.design-edit[open] > summary { margin-bottom: var(--space-3); }
+.design-edit h3 { margin: var(--space-4) 0 var(--space-2); }
+.design-edit .image-thumbs img { object-fit: contain; }
+@media (max-width: 860px) { .design-view { grid-template-columns: 1fr; } }
 
 .catalogue-pick-bar {
   position: sticky;

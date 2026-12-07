@@ -42,7 +42,7 @@ public class RequestModel(AppDb db) : AppPage(db)
         var rights = await Access.MapAsync(Db, Me);
         if (Id is not null)
         {
-            Job = await Db.DesignJobs.AsNoTracking().Include(j => j.Event).Include(j => j.CatalogueItem).FirstOrDefaultAsync(j => j.Id == Id);
+            Job = await Db.DesignJobs.AsNoTracking().Include(j => j.Event).Include(j => j.CatalogueItem).Include(j => j.RequestedBy).FirstOrDefaultAsync(j => j.Id == Id);
             if (Job is null) return NotFound();
             if (!MaterialsService.CanSeeEvent(Job.EventId, rights)) return StatusCode(403);
             Attachments = await Db.DesignAttachments.AsNoTracking().Where(a => a.JobId == Id).OrderBy(a => a.CreatedAt)
