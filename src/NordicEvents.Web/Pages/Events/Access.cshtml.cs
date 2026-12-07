@@ -19,6 +19,8 @@ public class AccessModel(AppDb db, AccessWriter writer) : AppPage(db)
     public List<User> Choices { get; private set; } = [];
     public List<User> AlwaysFull { get; private set; } = [];
     public List<User> UsualRights { get; private set; } = [];
+    // Tabs each person may edit because they own an open task there: user id → (tab label, task titles)
+    public Dictionary<string, List<(string Tab, List<string> Tasks)>> FromTasks { get; private set; } = [];
 
     private async Task<IActionResult?> LoadAsync()
     {
@@ -35,6 +37,17 @@ public class AccessModel(AppDb db, AccessWriter writer) : AppPage(db)
         Choices = users.Where(u => AccessPresets.NeedsAccess.Contains(u.Role) && u.Id != e.OwnerId && !taken.Contains(u.Id)).ToList();
         AlwaysFull = users.Where(u => Access.FullRoles.Contains(u.Role) || (u.Id == e.OwnerId && u.Role != Role.Viewer)).ToList();
         UsualRights = users.Where(u => !taken.Contains(u.Id) && !AlwaysFull.Any(full => full.Id == u.Id)).ToList();
+        var open = await Db.Tasks.AsNoTracking().Include(t => t.Owners)
+            .Where(t => t.EventId == e.Id && t.Status != NordicEvents.Web.Data.TaskStatus.Done && t.Category != null).ToListAsync();
+        var rowsByUser = Rows.ToDictionary(r => r.UserId);
+        foreach (var u in users.Where(u => !AlwaysFull.Any(f => f.Id == u.Id)))
+        {
+            var mine = open.Where(t => t.Owners.Any(o => o.UserId == u.Id)).ToList();
+            var r = Access.From(u.Role, rowsByUser.GetValueOrDefault(u.Id), taskAreas: mine.Select(t => t.Category));
+            if (r.FromTasks.Count == 0) continue;
+            FromTasks[u.Id] = r.FromTasks.Select(a => (Access.AreaLabel(a),
+                mine.Where(t => Access.TaskTab(t.Category) == a).Select(t => t.Title).ToList())).ToList();
+        }
         return null;
     }
 

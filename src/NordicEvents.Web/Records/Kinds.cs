@@ -62,7 +62,7 @@ public static partial class Kinds
                 },
                 new() { Name = "dueDate", Label = "Due", Type = FieldType.Date },
                 Field.Of<EventPhase>("phase", "When"),
-                new() { Name = "category", Label = "Area", Suggestions = TaskCategories },
+                new() { Name = "category", Label = "Area", Suggestions = TaskCategories, Hint = "Until it's done, the owners can edit the tab this area works on (Hotel → Staff, Catering → Food, Speakers → Agenda & speakers…). Budget stays hidden if it's hidden for them." },
                 new() { Name = "description", Label = "Notes", Type = FieldType.Textarea, Wide = true },
             ];
         },

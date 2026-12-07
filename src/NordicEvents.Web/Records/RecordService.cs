@@ -23,7 +23,7 @@ public class RecordService(AppDb db)
     // ── Who may do what (records.js checkPerms; client lib/plan.js rule) ──
     public static Rule RuleFor(RecordKind kind, CurrentUser me, EventRights rights)
     {
-        if (rights.Full) return Rule.All;
+        if (rights.Full || rights.FromTasks.Contains(kind.Area)) return Rule.All;
         if (rights.Custom)
         {
             if (rights.Edits(kind.Area)) return Rule.All;
@@ -52,7 +52,7 @@ public class RecordService(AppDb db)
 
     private static Perm? PermFor(RecordKind kind, CurrentUser me, EventRights rights)
     {
-        if (rights.Full) return Perm.Everything;
+        if (rights.Full || rights.FromTasks.Contains(kind.Area)) return Perm.Everything;
         if (rights.Custom)
         {
             if (rights.Edits(kind.Area)) return Perm.Everything;
@@ -64,7 +64,7 @@ public class RecordService(AppDb db)
 
     private static void CheckPerms(RecordKind kind, CurrentUser me, EventRights rights, object? existing, IReadOnlyDictionary<string, object?> body, bool creating, bool deleting)
     {
-        if (rights.Full) return;
+        if (rights.Full || rights.FromTasks.Contains(kind.Area)) return;
         // Someone who owns a task can't hand it to somebody else - the event's admin delegates
         var passingOn = kind.Path == "tasks" && !creating && body.TryGetValue("ownerIds", out var o) && o is List<string> ids
             && !ids.ToHashSet().SetEquals(((EventTask)existing!).Owners.Select(x => x.UserId));

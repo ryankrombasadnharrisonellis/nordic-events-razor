@@ -24,6 +24,12 @@ public static class Fmt
     // An undated event's placeholder day (Event.DatesTbcDay) never shows as a date
     public static string Date(DateTime? d, string format = "d MMM yyyy") => d is null ? "-" : Event.IsTbcDay(d.Value) ? "Dates TBC" : d.Value.ToString(format, GB);
     public static string DayMonth(DateTime? d) => Date(d, "d MMM");
+    // "Staff", "Staff and Food", "Staff, Food and Agenda & speakers"
+    public static string List(IEnumerable<string> items)
+    {
+        var l = items.ToList();
+        return l.Count <= 1 ? string.Concat(l) : string.Join(", ", l.Take(l.Count - 1)) + " and " + l[^1];
+    }
 
     public const string DatesTbc = "Dates to be decided";
     public static string Range(DateTime start, DateTime end) =>

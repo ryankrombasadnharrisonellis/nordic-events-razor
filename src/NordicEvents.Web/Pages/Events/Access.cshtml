@@ -55,6 +55,7 @@
                     <div class="grow">
                         <div class="strong">@u.Name <span class="muted small">· @Fmt.Label(u.Role)</span></div>
                         <div class="muted small">@AccessPresets.Summary(areas)</div>
+                        <partial name="_FromTasks" model="Model.FromTasks.GetValueOrDefault(u.Id)" />
                         <div class="access-counts">
                             <span class="badge green">@areas.Values.Count(l => l == Level.Edit) edit</span>
                             <span class="badge blue">@areas.Values.Count(l => l == Level.View) view</span>
@@ -131,12 +132,12 @@
         </div>
         <div>
             <h3>Usual access</h3>
-            <p class="muted small">These people can see the event. Their account role governs what they can change.</p>
+            <p class="muted small">These people can see the event. Their account role governs what they can change, plus the tab each of their open tasks works on.</p>
             @if (Model.UsualRights.Count == 0) { <p class="muted small">No active accounts in this group.</p> }
             <ul class="list">
                 @foreach (var u in Model.UsualRights)
                 {
-                    <li><span class="strong">@u.Name</span><span class="badge blue">@Fmt.Label(u.Role)</span></li>
+                    <li><span class="strong">@u.Name</span><span class="badge blue">@Fmt.Label(u.Role)</span><partial name="_FromTasks" model="Model.FromTasks.GetValueOrDefault(u.Id)" /></li>
                 }
             </ul>
         </div>

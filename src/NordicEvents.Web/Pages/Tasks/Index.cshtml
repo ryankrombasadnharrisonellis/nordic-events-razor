@@ -65,13 +65,13 @@
         <input type="hidden" name="back" value="@back" />
         <strong data-picked-count>Select tasks below to give them an owner</strong>
         <label class="sr-only" for="bulk-mode">How</label>
-        <select id="bulk-mode" name="mode">
+        <select id="bulk-mode" name="mode" data-bulk-mode>
             <option value="add">Add as an owner</option>
             <option value="replace">Make the only owner</option>
             <option value="remove">Take off as owner</option>
         </select>
         <label class="sr-only" for="bulk-person">Person</label>
-        <select id="bulk-person" name="person" required>
+        <select id="bulk-person" name="person" required data-bulk-person>
             <option value="">Choose a person…</option>
             @foreach (var u in Model.People.Where(u => u.Role != Role.Viewer)) { <option value="@u.Id">@u.Name</option> }
             <option value="none">Nobody (remove all owners)</option>
@@ -105,7 +105,7 @@
                     {
                         var t = r.Task;
                         var isDone = t.Status == TaskStatus.Done;
-                        <tr id="t-@t.Id" class="@(isDone ? "row-done" : "")">
+                        <tr id="t-@t.Id" class="@(isDone ? "row-done" : "")" data-owners="@string.Join(' ', t.Owners.Select(o => o.UserId))" data-open="@((!isDone).ToString().ToLowerInvariant())">
                             @if (Model.Assignable)
                             {
                                 <td class="col-pick">@if (r.CanAssign) { <input type="checkbox" name="taskIds" value="@t.Id" form="bulk" data-pick aria-label="Select @t.Title to delegate" title="Select to give it an owner (bar above)" /> }</td>
@@ -134,7 +134,7 @@
                                 {
                                     <span class="strong">@t.Title</span>
                                 }
-                                <div class="muted small">@string.Join(" · ", new[] { t.Category, Fmt.Label(t.Phase) }.Where(s => !string.IsNullOrEmpty(s)))@if (t.Priority is Priority.Urgent or Priority.High && !isDone) { <text> · </text><span class="badge @Fmt.Tone(t.Priority)">@Fmt.Label(t.Priority)</span> }</div>
+                                <div class="muted small">@string.Join(" · ", new[] { t.Category, Fmt.Label(t.Phase) }.Where(s => !string.IsNullOrEmpty(s)))@if (r.Work is { } work) { <text> · </text><a href="/events/@t.EventId?tab=@work.Key">Go to @work.Label →</a> }@if (t.Priority is Priority.Urgent or Priority.High && !isDone) { <text> · </text><span class="badge @Fmt.Tone(t.Priority)">@Fmt.Label(t.Priority)</span> }</div>
                             </td>
                             <td><a href="/events/@t.EventId?tab=tasks">@t.Event.Name</a><div class="muted small">@Fmt.DayMonth(t.Event.StartDate)</div></td>
                             <td>@if (t.DueDate is { } due) { <span class="badge @(NordicEvents.Web.Pages.Tasks.IndexModel.Overdue(t) ? "red" : "grey")">@Fmt.DayMonth(due)</span> } else { <span class="muted small">No date</span> }</td>
@@ -145,6 +145,7 @@
                 </tbody>
             </table>
         </div>
+        <p class="muted center task-empty" data-bulk-none hidden></p>
     }
 </section>
 <p class="muted small">@Model.Shown.Count of @Model.All.Count tasks shown. New events start with their checklist's tasks; an event's Tasks tab can add a checklist later.</p>

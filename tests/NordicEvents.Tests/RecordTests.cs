@@ -87,7 +87,30 @@ public class RecordTests
         Assert.False(RecordService.CanOpen(Kinds.WalkIn, Tom, grant, null)); // attendees hidden
     }
 
-    [Fact] public void PresetsAreRecognisedAndSummarised()
+    [Fact] public void AnOpenTaskLetsItsOwnerEditTheTabItWorksOn()
+    {
+        var hotelKind = Kinds.All.Values.First(k => k.Path == "hotels");
+        // Usual staff rights: only their own hotel row - until they own a Hotel task
+        Assert.NotEqual(Rule.All, RecordService.RuleFor(hotelKind, Tom, Usual(Role.Staff)));
+        var withTask = Access.From(Role.Staff, null, taskAreas: ["Hotel", "Comms", null]);
+        Assert.Equal(Rule.All, RecordService.RuleFor(hotelKind, Tom, withTask));
+        Assert.Equal(["staff"], withTask.FromTasks);
+        // A custom grant with Staff hidden: the task still opens it
+        var hidden = Access.From(Role.Staff, new EventAccess { Areas = "{\"staff\":\"hidden\",\"budget\":\"hidden\"}" }, taskAreas: ["Hotel", "Budget"]);
+        Assert.True(hidden.Edits("staff"));
+        Assert.True(RecordService.MayDelete(hotelKind, Tom, hidden, new Hotel()));
+        // ...but a task never reveals hidden money
+        Assert.False(hidden.Sees("budget"));
+        Assert.False(hidden.Money);
+        Assert.Equal(Rule.None, RecordService.RuleFor(Kinds.BudgetLines, Tom, hidden));
+        // Viewers get nothing from tasks
+        Assert.Empty(Access.From(Role.Viewer, null, taskAreas: ["Hotel"]).FromTasks);
+        // Areas with no tab of their own unlock nothing
+        Assert.Null(Access.TaskTab("Venue"));
+        Assert.Equal("food", Access.TaskTab(" catering "));
+    }
+
+        [Fact] public void PresetsAreRecognisedAndSummarised()
     {
         var team = AccessPresets.Find("team")!;
         var row = new EventAccess { Areas = AccessPresets.ToJson(team.Areas) };

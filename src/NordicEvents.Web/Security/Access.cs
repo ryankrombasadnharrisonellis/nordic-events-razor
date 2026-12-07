@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NordicEvents.Web.Data;
+using TaskStatus = NordicEvents.Web.Data.TaskStatus;
 
 namespace NordicEvents.Web.Security;
 
@@ -15,6 +16,9 @@ public enum Level { Hidden, View, Edit }
 public sealed record EventRights(bool Full, bool Custom, IReadOnlyDictionary<string, Level> Areas, bool Money,
     bool CanEditEvent, bool CanChangeStatus, bool CanManageAccess)
 {
+    // Areas this person may edit only because they own an open task there (see Access.TaskTab)
+    public IReadOnlyCollection<string> FromTasks { get; init; } = [];
+
     public bool Sees(string area) => Areas.TryGetValue(area, out var l) && l != Level.Hidden;
     public bool Edits(string area) => Areas.TryGetValue(area, out var l) && l == Level.Edit;
 }
@@ -60,31 +64,63 @@ public static class Access
         return areas;
     }
 
-    public static EventRights From(Role role, EventAccess? row, bool isOwner = false)
+    // taskAreas: the Area of each open task this person owns on the event. Each one that matches a tab lets them
+    // edit that tab until the task is done, so they can do what the task asks. A task never reveals hidden money.
+    public static EventRights From(Role role, EventAccess? row, bool isOwner = false, IEnumerable<string?>? taskAreas = null)
     {
         if (FullRoles.Contains(role) || (isOwner && role != Role.Viewer))
             return new(true, false, All(Level.Edit), true, true, true, true);
-        if (row is null) return new(false, false, All(Level.View), true, false, false, false);
-        var areas = CleanAreas(row.Areas);
-        return new(false, true, areas, areas["budget"] != Level.Hidden, row.CanEditEvent, row.CanChangeStatus, row.CanManageAccess);
+        var areas = row is null ? All(Level.View) : CleanAreas(row.Areas);
+        var money = areas["budget"] != Level.Hidden;
+        var fromTasks = new List<string>();
+        if (CanEdit(role))
+            foreach (var area in (taskAreas ?? []).Select(TaskTab).OfType<string>().Distinct())
+            {
+                if (areas[area] == Level.Edit || (area == "budget" && !money)) continue;
+                areas[area] = Level.Edit;
+                fromTasks.Add(area);
+            }
+        return row is null
+            ? new(false, false, areas, true, false, false, false) { FromTasks = fromTasks }
+            : new(false, true, areas, money, row.CanEditEvent, row.CanChangeStatus, row.CanManageAccess) { FromTasks = fromTasks };
     }
+
+    // Which tab a task's Area works on. Areas with no tab of their own (Venue, On-site, Comms, Marketing) unlock nothing.
+    private static readonly Dictionary<string, string> TabOfTaskArea = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Hotel"] = "staff", ["Travel"] = "staff", ["People"] = "staff",
+        ["Speakers"] = "agenda", ["Catering"] = "food",
+        ["Production"] = "kit", ["Kit"] = "kit", ["Design"] = "kit",
+        ["Budget"] = "budget", ["Finance"] = "budget",
+        ["Delegates"] = "attendees",
+        ["Exhibitors"] = "sales", ["Pricing"] = "sales", ["Sales"] = "sales",
+        ["Post-event"] = "post", ["Follow-up"] = "post", ["Reporting"] = "post",
+    };
+    public static string? TaskTab(string? taskArea) => taskArea is null ? null : TabOfTaskArea.GetValueOrDefault(taskArea.Trim());
+
+    // The Areas of the open tasks this person owns, per event
+    private static IQueryable<EventTask> OpenTasksOf(AppDb db, string userId) =>
+        db.Tasks.Where(t => t.Status != TaskStatus.Done && t.Category != null && t.Owners.Any(o => o.UserId == userId));
 
     public static async Task<EventRights> ForEventAsync(AppDb db, CurrentUser me, string eventId)
     {
         if (FullRoles.Contains(me.Role)) return From(me.Role, null);
         var row = await db.EventAccess.AsNoTracking().FirstOrDefaultAsync(a => a.EventId == eventId && a.UserId == me.Id);
         var owner = await db.Events.Where(e => e.Id == eventId).Select(e => e.OwnerId).FirstOrDefaultAsync();
-        return From(me.Role, row, owner == me.Id);
+        var taskAreas = await OpenTasksOf(db, me.Id).Where(t => t.EventId == eventId).Select(t => t.Category).ToListAsync();
+        return From(me.Role, row, owner == me.Id, taskAreas);
     }
 
     // Rights on every event at once (lists, dashboard)
     public static async Task<Func<string, EventRights>> MapAsync(AppDb db, CurrentUser me)
     {
         if (FullRoles.Contains(me.Role)) { var full = From(me.Role, null); return _ => full; }
-        var rows = await db.EventAccess.AsNoTracking().Where(a => a.UserId == me.Id).ToListAsync();
-        var owned = await db.Events.Where(e => e.OwnerId == me.Id).Select(e => e.Id).ToListAsync();
-        var byEvent = rows.ToDictionary(r => r.EventId, r => From(me.Role, r));
-        foreach (var id in owned) byEvent[id] = From(me.Role, null, isOwner: true);
+        var rows = (await db.EventAccess.AsNoTracking().Where(a => a.UserId == me.Id).ToListAsync()).ToDictionary(r => r.EventId);
+        var owned = (await db.Events.Where(e => e.OwnerId == me.Id).Select(e => e.Id).ToListAsync()).ToHashSet();
+        var taskAreas = (await OpenTasksOf(db, me.Id).Select(t => new { t.EventId, t.Category }).ToListAsync())
+            .GroupBy(t => t.EventId).ToDictionary(g => g.Key, g => g.Select(t => t.Category).ToList());
+        var byEvent = rows.Keys.Concat(owned).Concat(taskAreas.Keys).Distinct().ToDictionary(id => id,
+            id => From(me.Role, rows.GetValueOrDefault(id), owned.Contains(id), taskAreas.GetValueOrDefault(id)));
         var none = From(me.Role, null);
         return id => byEvent.GetValueOrDefault(id, none);
     }

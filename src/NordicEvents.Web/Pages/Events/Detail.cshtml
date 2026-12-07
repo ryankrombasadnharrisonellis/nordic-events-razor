@@ -101,6 +101,10 @@
 {
     <p class="notice access-note">You've been set up on this event by its admin: @(Model.Tabs.Count < DetailModel.AllTabs.Length ? "some tabs are hidden for you" : "you can see every tab")@(Model.Rights.Money ? "" : ", and budget and revenue figures are hidden").</p>
 }
+@if (Model.Rights.FromTasks.Count > 0)
+{
+    <p class="notice access-note">Your open tasks here also let you edit @Fmt.List(Model.Rights.FromTasks.Select(a => Access.AreaLabel(a))) until they're done.</p>
+}
 <nav class="tabs" aria-label="Event sections">
     @foreach (var (key, text) in Model.Tabs)
     {
@@ -249,7 +253,7 @@ else if (Model.Tab == "tasks")
                             {
                                 <span class="@(isDone ? "muted strike" : "strong")">@t.Title</span>
                             }
-                            <div class="muted small">@string.Join(" · ", new[] { t.Category, Fmt.Label(t.Phase) }.Where(s => !string.IsNullOrEmpty(s)))</div>
+                            <div class="muted small">@string.Join(" · ", new[] { t.Category, Fmt.Label(t.Phase) }.Where(s => !string.IsNullOrEmpty(s)))@if (!isDone && Model.Tabs.FirstOrDefault(x => x.Key == Access.TaskTab(t.Category)) is { Key: not null } work) { <text> · </text><a href="@Here(work.Key)">Go to @work.Label →</a> }</div>
                         </div>
                     </div>
                     <span class="row gap wrap">

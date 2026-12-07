@@ -22,7 +22,8 @@ public class IndexModel(AppDb db, TaskService tasks) : AppPage(db)
     [BindProperty(SupportsGet = true)] public string? Area { get; set; }
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }
 
-    public sealed record Row(EventTask Task, bool CanAssign, bool CanTick, bool CanOpen);
+    // Work: the event tab where the task gets done (from its Area), when they can see it
+    public sealed record Row(EventTask Task, bool CanAssign, bool CanTick, bool CanOpen, (string Key, string Label)? Work = null);
     public List<Row> All { get; private set; } = [];
     public List<Row> Shown { get; private set; } = [];
     public List<Event> Events { get; private set; } = [];
@@ -48,7 +49,7 @@ public class IndexModel(AppDb db, TaskService tasks) : AppPage(db)
         {
             var r = rights(t.EventId);
             var (assign, tick) = TaskService.Rights(Me, r, t);
-            return new Row(t, assign, tick, RecordService.CanOpen(Kinds.Tasks, Me, r, t));
+            return new Row(t, assign, tick, RecordService.CanOpen(Kinds.Tasks, Me, r, t), WorkTab(t, r));
         }).ToList();
         Events = list.Select(t => t.Event).DistinctBy(e => e.Id).OrderBy(e => e.StartDate).ToList();
         var everyone = await Db.Users.AsNoTracking().Where(u => u.Active).OrderBy(u => u.Name).ToListAsync();
@@ -69,6 +70,13 @@ public class IndexModel(AppDb db, TaskService tasks) : AppPage(db)
         Shown = CurrentView == "done"
             ? Shown.OrderByDescending(r => r.Task.CompletedAt).ToList()
             : Shown.OrderBy(r => r.Task.DueDate ?? DateTime.MaxValue).ThenBy(r => PriorityOrder(r.Task.Priority)).ToList();
+    }
+
+    private static (string Key, string Label)? WorkTab(EventTask t, EventRights r)
+    {
+        if (t.Status == TaskStatus.Done || Access.TaskTab(t.Category) is not { } area || !r.Sees(area) || (area == "budget" && !r.Money)) return null;
+        var tab = NordicEvents.Web.Pages.Events.DetailModel.AllTabs.First(x => x.Area == area);
+        return (tab.Key, tab.Label);
     }
 
     private static int PriorityOrder(Priority p) => p switch { Priority.Urgent => 0, Priority.High => 1, Priority.Medium => 2, _ => 3 };
