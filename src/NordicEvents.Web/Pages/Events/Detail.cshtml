@@ -399,10 +399,6 @@ else if (Model.Tab == "attendees")
             <input type="hidden" name="view" value="@view" />
             <input class="search grow" type="search" name="q" value="@Model.Q" placeholder="Name, email, clinic or order number" aria-label="Find a delegate" />
             <button class="btn-ghost small" type="submit">Search</button>
-            @if (Model.CanAdd("walk-in"))
-            {
-                <a class="btn-ghost small" href="/events/@e.Id/records/walk-in">+ Walk-in</a>
-            }
             @if (Model.CanAdd("attendees"))
             {
                 <a class="btn small" href="/events/@e.Id/records/attendees">+ Add delegate</a>

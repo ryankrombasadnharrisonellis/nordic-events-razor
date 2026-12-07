@@ -180,9 +180,10 @@ const flash = (page) => page.locator('.flash').innerText();
   assert.equal(await l.page.locator('text=+ Add delegate').count(), 0);
   log('delegates: Laura (finance) can change payment only');
 
-  // Tom adds a walk-in: checked in at once
+  // Tom adds a walk-in: checked in at once (the "+ Walk-in" button is hidden for now; the form still works)
   await t.page.goto(`${R}/events/${ev.id}?tab=attendees`);
-  await t.page.getByRole('link', { name: '+ Walk-in' }).click();
+  assert.equal(await t.page.getByRole('link', { name: '+ Walk-in' }).count(), 0, 'Walk-in button hidden');
+  await t.page.goto(`${R}/events/${ev.id}/records/walk-in`);
   await t.page.fill('#f-firstName', 'Walk'); await t.page.fill('#f-lastName', `In${stamp}`);
   await t.page.getByRole('button', { name: 'Check in' }).click();
   const w = await db.attendee.findFirst({ where: { eventId: ev.id, lastName: `In${stamp}` } });
