@@ -10,7 +10,7 @@ const R = process.env.R || 'http://localhost:5080';
 const log = (...a) => console.log('•', ...a);
 
 const env = fs.readFileSync(path.join(__dirname, '../../.env'), 'utf8');
-process.env.DATABASE_URL = /DATABASE_URL="?([^"\n]+)/.exec(env)[1];
+process.env.DATABASE_URL = process.env.PARITY_DB || /DATABASE_URL="?([^"\n]+)/.exec(env)[1];
 const { PrismaClient } = require(path.join(process.env.HOME, 'Projects/nordic-events/node_modules/@prisma/client'));
 const db = new PrismaClient();
 const started = new Date();
@@ -52,6 +52,7 @@ async function twice(page, selector) {
   await p.goto(`${R}/events/${ev.id}?tab=staff`);
   await p.getByRole('link', { name: '+ Add person' }).click();
   await p.selectOption('#f-personType', 'name');
+  await p.waitForTimeout(300);
   assert.equal(await p.locator('#f-userId').isVisible(), false, 'team member picker hides for "someone else"');
   await p.fill('#f-name', `Guest Check ${stamp}`);
   await p.selectOption('#f-group', 'VIP');

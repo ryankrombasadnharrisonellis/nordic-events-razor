@@ -31,6 +31,7 @@
     var only = filters.FirstOrDefault(f => f.Key == Model.Only);
     var groups = new (string Key, string Title)[] { ("all", "Everyone"), ("STAFF", "Team"), ("SPEAKER", "Speakers"), ("SALES_REP", "Sales reps"), ("other", "VIPs, guests & others") };
     var views = new (string Key, string Title)[] { ("roster", "People"), ("days", "Attendance & dinner"), ("hotels", "Hotels"), ("nights", "Hotel nights"), ("flights", "Flights & trains"), ("travel", "Travel & fees") };
+    if (!views.Any(v => v.Key == view)) view = "roster"; // an old or mistyped link opens People instead of an error
     var rows = e.Staff
         .Where(p => group == "all" || (group == "other" ? p.Group is not (PersonGroup.Staff or PersonGroup.Speaker or PersonGroup.SalesRep) : Fmt.Code(p.Group) == group))
         .Where(p => q.Length == 0 || $"{p.Name} {p.EventRole} {p.BasedIn}".Contains(q, StringComparison.OrdinalIgnoreCase))

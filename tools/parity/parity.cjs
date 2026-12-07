@@ -26,7 +26,7 @@ async function razor(browser, username, viewport = { width: 1280, height: 900 })
 }
 const fs = require('node:fs');
 const path = require('node:path');
-process.env.DATABASE_URL = /DATABASE_URL="?([^"\n]+)/.exec(fs.readFileSync(path.join(__dirname, '../../.env'), 'utf8'))[1];
+process.env.DATABASE_URL = process.env.PARITY_DB || /DATABASE_URL="?([^"\n]+)/.exec(fs.readFileSync(path.join(__dirname, '../../.env'), 'utf8'))[1];
 const { PrismaClient } = require(path.join(process.env.HOME, 'Projects/nordic-events/node_modules/@prisma/client'));
 const db = new PrismaClient();
 const metric = async (page, label) => Number(await page.locator('.dashboard-metric', { hasText: label }).locator('strong').innerText());

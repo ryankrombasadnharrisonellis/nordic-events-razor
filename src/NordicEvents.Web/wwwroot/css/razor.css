@@ -727,3 +727,14 @@ th.check-col, td.check-col { width: 36px; }
 .btn.needs-save, .btn-ghost.needs-save { background: var(--c-amber); border-color: var(--c-amber); color: var(--c-primary-ink); transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
 /* One line under a form section's heading saying what the section is for */
 .form-intro { grid-column: 1 / -1; margin: 0; color: var(--c-muted); font-size: var(--fs-sm); }
+
+/* Phones (7 Dec): nothing may push the page sideways.
+   Screen-reader-only labels inside a scrolling table stay inside it; long event names in dropdowns shrink;
+   the dashboard's task-queue choices wrap onto a second line. */
+.table-wrap { position: relative; }
+.hero-actions, .hero-actions form, .card-head > form { min-width: 0; max-width: 100%; }
+.hero-actions form, .card-head > form { flex-wrap: wrap; }
+.hero-actions select, .card-head > form select { min-width: 0; max-width: 100%; }
+@media (max-width: 600px) {
+  .dashboard-task-card nav.seg { display: flex; flex-wrap: wrap; max-width: 100%; }
+}

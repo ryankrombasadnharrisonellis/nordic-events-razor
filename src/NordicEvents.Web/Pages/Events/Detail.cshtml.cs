@@ -141,7 +141,9 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         Paid = Plan.Overview.Paid;
         Pending = Plan.Overview.Pending;
 
-        // Needs attention: the plan's warnings this person may see, each opening the rows it is about
+        // Needs attention: the plan's warnings this person may see, each opening the rows it is about.
+        // A cancelled event has nothing left to chase (no "loss" or booking reminders).
+        if (e.Status == EventStatus.Cancelled) warnings.Clear();
         foreach (var w in warnings)
         {
             if (w.Tab is not null && (!Rights.Sees(w.Tab) || (w.Tab == "budget" && !Rights.Money))) continue;

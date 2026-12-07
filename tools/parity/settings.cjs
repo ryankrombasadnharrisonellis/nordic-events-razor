@@ -8,7 +8,7 @@ const path = require('node:path');
 const R = process.env.R || 'http://localhost:5080';
 const N = process.env.N || 'http://localhost:3002/api';
 const log = (...a) => console.log('•', ...a);
-process.env.DATABASE_URL = /DATABASE_URL="?([^"\n]+)/.exec(fs.readFileSync(path.join(__dirname, '../../.env'), 'utf8'))[1];
+process.env.DATABASE_URL = process.env.PARITY_DB || /DATABASE_URL="?([^"\n]+)/.exec(fs.readFileSync(path.join(__dirname, '../../.env'), 'utf8'))[1];
 const { PrismaClient } = require(path.join(process.env.HOME, 'Projects/nordic-events/node_modules/@prisma/client'));
 const db = new PrismaClient();
 const started = new Date();
