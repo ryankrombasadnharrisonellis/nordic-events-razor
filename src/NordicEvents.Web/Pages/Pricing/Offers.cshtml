@@ -16,10 +16,9 @@
                 <select name="eventId" required>@foreach (var e in Model.CanCreateFor) { <option value="@e.Id" selected="@(e.Id == Model.EventId)">@e.Name · @Fmt.Range(e.StartDate, e.EndDate)</option> }</select></label>
             <fieldset class="offer-kinds">
                 <legend class="field-label">Design</legend>
-                <label class="offer-kind"><input type="radio" name="kind" value="@OffersModel.FromEventKind" checked required /><span><strong>Event offers</strong><span class="muted small">A4 list of the offers on the event's Pricing & orders tab, with their event prices and codes. It follows them, so nothing is typed twice. One per event: opens it if it is already made</span></span></label>
-                @foreach (var (kind, name, what) in OfferKinds.All)
+                @foreach (var (kind, name, what) in OfferKinds.New)
                 {
-                    <label class="offer-kind"><input type="radio" name="kind" value="@kind" required /><span><strong>@name</strong><span class="muted small">@what</span></span></label>
+                    <label class="offer-kind"><input type="radio" name="kind" value="@kind" checked="@(kind == OfferKinds.Offered[0])" required /><span><strong>@name</strong><span class="muted small">@what</span></span></label>
                 }
             </fieldset>
             <label class="field"><span class="field-label">Name (optional)</span><input name="title" maxlength="120" placeholder="e.g. Test offers · EUR" /></label>

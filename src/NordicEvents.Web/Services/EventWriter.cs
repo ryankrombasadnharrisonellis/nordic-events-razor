@@ -23,8 +23,8 @@ public class EventInput
     public bool IsVirtual { get; set; }
     public string? VenueId { get; set; } // "" none, an id, or NewVenue
     public string? NewVenueName { get; set; }
-    public string? NewVenueCity { get; set; }
-    public string? NewVenueCountry { get; set; }
+    public string? NewVenueCity { get; set; }    // empty = City (the form has one City / Country pair)
+    public string? NewVenueCountry { get; set; } // empty = Country
     public string? NewVenueAddress { get; set; }
     public string? City { get; set; }
     public string? Country { get; set; }
@@ -171,7 +171,10 @@ public class EventWriter(AppDb db)
         {
             if (f.VenueId == EventInput.NewVenue)
             {
-                if (Text(f.NewVenueName) is null || Text(f.NewVenueCity) is null || Text(f.NewVenueCountry) is null) err["VenueId"] = "A new venue needs a name, city and country";
+                // The new venue's city and country are the event's City / Country fields (one pair on the form)
+                if (Text(f.NewVenueName) is null) err["NewVenueName"] = "Give the new venue a name";
+                if ((Text(f.NewVenueCity) ?? Text(f.City)) is null) err["City"] = "Add the new venue's city";
+                if ((Text(f.NewVenueCountry) ?? Text(f.Country)) is null) err["Country"] = "Add the new venue's country";
             }
             else if (!string.IsNullOrEmpty(f.VenueId) && !await db.Venues.AnyAsync(v => v.Id == f.VenueId)) err["VenueId"] = "That venue no longer exists";
         }
@@ -207,7 +210,7 @@ public class EventWriter(AppDb db)
         Venue v;
         if (f.VenueId == EventInput.NewVenue)
         {
-            v = new Venue { Name = Text(f.NewVenueName)!, City = Text(f.NewVenueCity)!, Country = Text(f.NewVenueCountry)!, Address = Text(f.NewVenueAddress) };
+            v = new Venue { Name = Text(f.NewVenueName)!, City = (Text(f.NewVenueCity) ?? Text(f.City))!, Country = (Text(f.NewVenueCountry) ?? Text(f.Country))!, Address = Text(f.NewVenueAddress) };
             db.Venues.Add(v);
         }
         else v = await db.Venues.FirstAsync(x => x.Id == f.VenueId);

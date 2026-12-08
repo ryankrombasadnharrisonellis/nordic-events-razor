@@ -24,6 +24,9 @@ public static class OfferKinds
         (Supplements, "Supplement special offers", "A4 list of every supplement for sale at the event: RRP and event price, filled in from the event's stock"),
     ];
     public static string Name(string kind) => All.FirstOrDefault(k => k.Kind == kind).Name ?? "Offer sheet";
+    // The designs a new sheet can be made from (Ryan, 8 Dec: no Event offers / Product offers sheets; ones already made still open)
+    public static readonly string[] Offered = [Packages, Genetic, Supplements];
+    public static IEnumerable<(string Kind, string Name, string What)> New => All.Where(k => Offered.Contains(k.Kind));
 }
 
 public sealed class OfferSheetContent
@@ -177,16 +180,6 @@ public sealed class OfferAddOn
 
 public static class OfferTemplates
 {
-    // A product list filled in from the event's offers: event prices as set on Pricing & orders, so no single discount
-    public static OfferSheetContent FromEventOffers(Event e)
-    {
-        var c = Products(OfferSheetContent.Currencies.Contains(e.Currency) ? e.Currency : "EUR", e);
-        c.FromEvent = true;
-        c.Discount = 0;
-        c.Intro = "{count} products at special event prices.";
-        return c;
-    }
-
     public static OfferSheetContent Create(string kind, Event e)
     {
         var currency = OfferSheetContent.Currencies.Contains(e.Currency) ? e.Currency : "EUR";

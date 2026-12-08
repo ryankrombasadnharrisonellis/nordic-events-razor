@@ -1,0 +1,104 @@
+@page "/events/{id}/offers"
+@model NordicEvents.Web.Pages.Events.OffersModel
+@using NordicEvents.Web.Services.Offers
+@{
+    var e = Model.Event;
+    var cur = e.Currency;
+    ViewData["Title"] = "Event offers";
+    ViewData["Subtitle"] = $"{e.Name} · tick the products on offer, set one discount, save. Event prices in {cur}, before VAT.";
+    ViewData["Theme"] = EventView.Theme(e);
+    var picked = Model.Picked.ToHashSet();
+    var back = $"/events/{e.Id}?tab=sales";
+}
+@section HeroActions {
+    <a class="btn-ghost" href="@back">Cancel</a>
+}
+<form method="post" class="offers-form" data-offers data-currency="@cur" data-rates="@System.Text.Json.JsonSerializer.Serialize(Model.RateCurrencies.ToDictionary(c => c, c => Model.Products.FirstOrDefault(p => p.Currency == c) is { } p ? Model.Rate(p) : null))">
+    @if (Model.Problems.Count > 0)
+    {
+        <div class="error-box" role="alert">Nothing was saved. @string.Join(" · ", Model.Problems)</div>
+    }
+    <section class="card">
+        <div class="card-head"><h3>For every ticked product</h3></div>
+        <div class="form-grid three">
+            <label class="field"><span class="field-label">Discount off the standard price (%)</span>
+                <input type="number" min="0" max="90" step="1" asp-for="Discount" data-offers-discount />
+                <span class="field-hint">The event price is worked out from this unless you type one on the row</span>
+            </label>
+            <label class="field"><span class="field-label">Promo code</span>
+                <input asp-for="Code" maxlength="40" placeholder="e.g. PRACS27" autocapitalize="characters" data-offers-code />
+                <span class="field-hint">Optional. Shown as an orange flash with the offer</span>
+            </label>
+            <label class="field"><span class="field-label">Valid until</span>
+                <input type="date" asp-for="ValidUntil" asp-format="{0:yyyy-MM-dd}" />
+                <span class="field-hint">@(e.DatesTbc ? "Optional" : "Starts at the last day of the event")</span>
+            </label>
+            @foreach (var c in Model.RateCurrencies)
+            {
+                if (Model.CanSetRates)
+                {
+                    <label class="field"><span class="field-label">Exchange rate: 1 @c = ? @cur</span>
+                        <input type="number" min="0" step="any" name="Rates[@c]" value="@Model.Rates.GetValueOrDefault(c)" placeholder="e.g. @(c == "EUR" && cur == "DKK" ? "7.46" : c == "EUR" && cur == "GBP" ? "0.85" : "1.00")" data-offers-rate="@c" />
+                        <span class="field-hint">Saved in the event's settings</span>
+                    </label>
+                }
+                else if (Model.Rates.GetValueOrDefault(c) is not { Length: > 0 })
+                {
+                    <p class="muted small field">No @c → @cur exchange rate in the event's settings yet, so type the event prices.</p>
+                }
+            }
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-head"><h3>Products</h3><span class="muted small" data-offers-count>@picked.Count ticked</span></div>
+        <div class="toolbar wrap">
+            <input class="search grow" type="search" placeholder="Search product, company, size or code…" aria-label="Search products" data-offers-search />
+            <div class="seg" role="group" aria-label="Show">
+                <button type="button" class="active" data-offers-show="all" aria-pressed="true">All products</button>
+                <button type="button" data-offers-show="ticked" aria-pressed="false">Ticked only</button>
+            </div>
+        </div>
+        @if (Model.Products.Count == 0) { <p class="muted">No products yet. They come from Nordic VMS.</p> }
+        else
+        {
+            <div class="table-wrap dense">
+                <table class="offer-picker">
+                    <thead><tr><th class="check-col"><span class="sr-only">On offer</span></th><th>Product</th><th>Size</th><th class="right">Standard price</th><th class="right">Event price (@cur)</th><th>Code</th></tr></thead>
+                    @foreach (var g in Model.Products.GroupBy(ProductRows.Company))
+                    {
+                        <tbody data-offer-group>
+                            <tr class="table-group"><th colspan="5">@g.Key <span class="muted small">@g.Count() product@(g.Count() == 1 ? "" : "s")</span></th>
+                                <th class="right"><button type="button" class="btn-ghost small" data-offer-all>Tick all</button></th></tr>
+                            @foreach (var p in g)
+                            {
+                                var rate = Model.Rate(p);
+                                <tr data-offer-row data-search="@($"{g.Key} {p.Name} {p.Size} {p.Sku}".ToLowerInvariant())">
+                                    <td class="check-col"><input type="checkbox" name="Picked" value="@p.Id" checked="@picked.Contains(p.Id)" aria-label="Offer @p.Name at the event" /></td>
+                                    <td>@p.Name @if (p.Sku is not null) { <span class="muted small">@p.Sku</span> }</td>
+                                    <td class="small">@(p.Size ?? "")</td>
+                                    <td class="right">@Fmt.Money(p.ListPrice, p.Currency, 2)</td>
+                                    <td class="right"><input type="number" class="offer-price" step="0.01" min="0" name="Prices[@p.Id]" value="@Model.Prices.GetValueOrDefault(p.Id)"
+                                        placeholder="@(rate is null ? "Type a price" : OffersModel.Num(Model.Suggested(p, Model.Discount)))" data-list="@OffersModel.Num(p.ListPrice)" data-cur="@p.Currency"
+                                        aria-label="Event price of @p.Name (@cur)" /></td>
+                                    <td><input class="offer-code" name="Codes[@p.Id]" value="@Model.Codes.GetValueOrDefault(p.Id)" maxlength="40" placeholder="@OffersModel.CleanCode(Model.Code)" aria-label="Promo code for @p.Name" /></td>
+                                </tr>
+                            }
+                        </tbody>
+                    }
+                    <tbody data-offers-none hidden><tr><td colspan="6" class="muted center">No products match.</td></tr></tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <div class="form-bar">
+        <button type="submit" class="btn">Save offers</button>
+        <a class="btn-ghost" href="@back">Cancel</a>
+        <span class="muted small">Unticking a product takes its offer off the event.</span>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/event-offers.js" asp-append-version="true"></script>
+}

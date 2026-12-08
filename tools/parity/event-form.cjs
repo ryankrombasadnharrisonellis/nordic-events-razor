@@ -47,8 +47,7 @@ async function razor(browser, username) {
   await page.locator('[name="Input.LeadBrandId"]').selectOption({ label: 'dnalife' });
   await page.locator('[name="Input.VenueId"]').selectOption({ label: '+ Add a new venue' });
   await page.locator('[name="Input.NewVenueName"]').fill(`Test Hall ${stamp}`);
-  await page.locator('[name="Input.NewVenueCity"]').fill('Aarhus');
-  await page.locator('[name="Input.NewVenueCountry"]').fill('Denmark');
+  await page.locator('[name="Input.City"]').fill('Aarhus'); // a new venue's city and country are the event's City / Country
   await page.locator('[name="Input.Country"]').fill('Denmark');
   await page.locator('[name="Input.Country"]').dispatchEvent('change');
   assert.equal(await page.locator('[name="Input.Timezone"]').inputValue(), 'Europe/Copenhagen');

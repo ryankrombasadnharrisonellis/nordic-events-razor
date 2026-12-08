@@ -90,23 +90,24 @@
             <label class="field wide @Cls("VenueId")" data-venue-field><span class="field-label">Venue</span>
                 <select asp-for="Input.VenueId" data-venue>
                     <option value="">Not decided yet</option>
-                    @foreach (var v in Model.Venues) { <option value="@v.Id" selected="@(f.VenueId == v.Id)">@v.Name · @v.City</option> }
+                    @foreach (var v in Model.Venues) { <option value="@v.Id" selected="@(f.VenueId == v.Id)" data-venue-city="@v.City" data-venue-country="@v.Country">@v.Name · @v.City</option> }
                     <option value="@EventInput.NewVenue" selected="@(f.VenueId == EventInput.NewVenue)">+ Add a new venue</option>
                 </select>
-                @if (Model.Error("VenueId") is { } e4) { <span class="field-error">@e4</span> }
+                @if (Model.Error("VenueId") is { } e4) { <span class="field-error">@e4</span> } else { <span class="field-hint" data-venue-hint>Picking a venue fills in the city and country</span> }
             </label>
-            <fieldset class="wide form-grid new-venue" data-new-venue>
-                <legend class="field-label">New venue</legend>
-                <label class="field"><span class="field-label">Venue name</span><input asp-for="Input.NewVenueName" /></label>
-                <label class="field"><span class="field-label">Address</span><input asp-for="Input.NewVenueAddress" /></label>
-                <label class="field"><span class="field-label">City</span><input asp-for="Input.NewVenueCity" /></label>
-                <label class="field"><span class="field-label">Country</span><input asp-for="Input.NewVenueCountry" list="countries" /></label>
-            </fieldset>
-            <label class="field"><span class="field-label">City</span><input asp-for="Input.City" /><span class="field-hint">Empty = the venue's city</span></label>
-            <label class="field"><span class="field-label">Country</span>
-                <input asp-for="Input.Country" list="countries" data-country />
+            <label class="field @Cls("NewVenueName")" data-new-venue><span class="field-label">Venue name<span class="req" aria-hidden="true"> *</span></span>
+                <input asp-for="Input.NewVenueName" maxlength="120" placeholder="e.g. Bella Center Copenhagen" />
+                @if (Model.Error("NewVenueName") is { } e4a) { <span class="field-error">@e4a</span> }
+            </label>
+            <label class="field" data-new-venue><span class="field-label">Address</span><input asp-for="Input.NewVenueAddress" maxlength="200" placeholder="Street and number" /></label>
+            <label class="field @Cls("City")"><span class="field-label">City<span class="req" aria-hidden="true" data-new-venue> *</span></span>
+                <input asp-for="Input.City" maxlength="80" data-city />
+                @if (Model.Error("City") is { } e4b) { <span class="field-error">@e4b</span> }
+            </label>
+            <label class="field @Cls("Country")"><span class="field-label">Country<span class="req" aria-hidden="true" data-new-venue> *</span></span>
+                <input asp-for="Input.Country" list="countries" maxlength="80" data-country />
                 <datalist id="countries">@foreach (var c in EventOptions.Countries.Keys) { <option value="@c"></option> }</datalist>
-                <span class="field-hint">Empty = the venue's country. Picking one sets the time zone@(Model.Creating ? " and currency" : "").</span>
+                @if (Model.Error("Country") is { } e4c) { <span class="field-error">@e4c</span> } else { <span class="field-hint">Sets the time zone@(Model.Creating ? " and currency" : "")</span> }
             </label>
             <label class="field @Cls("Timezone")"><span class="field-label">Time zone</span>
                 <select asp-for="Input.Timezone" data-zone>

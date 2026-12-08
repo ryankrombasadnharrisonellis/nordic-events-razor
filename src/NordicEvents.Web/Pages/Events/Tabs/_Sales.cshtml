@@ -17,14 +17,7 @@
 }
 <section class="card">
     <div class="card-head"><h3>Event offers</h3>
-        <span class="row gap wrap">
-            @if (NordicEvents.Web.Pages.Pricing.OfferAccess.Edits(Model.Me, Model.Rights))
-            {
-                <form method="post" asp-page="/Pricing/Offers" asp-page-handler="FromEvent" class="inline-form"><input type="hidden" name="eventId" value="@e.Id" /><button type="submit" class="btn-ghost small" title="A printable sheet of these offers. It follows them, so nothing is typed twice">Offer sheet</button></form>
-            }
-            else if (NordicEvents.Web.Pages.Pricing.OfferAccess.Sees(Model.Rights)) { <a class="btn-ghost small" href="/pricing/offers?eventId=@e.Id">Offer sheets</a> }
-            @if (Model.CanAdd("offers")) { <a class="btn small" href="@Model.AddLink("offers")">+ Add offer</a> }
-        </span>
+        @if (Model.CanAdd("offers") && Model.Rights.Money) { <a class="btn small" href="/events/@e.Id/offers">@(e.Offers.Count == 0 ? "+ Add offers" : "Add or change offers")</a> }
     </div>
     <div class="table-wrap">
         <table>
@@ -39,7 +32,7 @@
                         <td>@if (o.PromoCode is not null) { <span class="offer-pill">@o.PromoCode</span> } else { <text>-</text> }</td>
                     </tr>
                 }
-                @if (e.Offers.Count == 0) { <tr><td colspan="4" class="muted center">No event pricing set</td></tr> }
+                @if (e.Offers.Count == 0) { <tr><td colspan="4" class="muted center">No event offers yet</td></tr> }
             </tbody>
         </table>
     </div>

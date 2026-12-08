@@ -1,28 +1,56 @@
-// Event form helpers (the form works without them): show the new-venue fields only when chosen, hide the venue
-// for online events, and let a picked country set the time zone (and the currency for a new event).
+// Event form helpers (the form works without them):
+// - picking a venue fills in its city and country (and so the time zone and, for a new event, the currency)
+// - "+ Add a new venue" shows the venue name and address; its city and country are the City / Country fields
+// - online events hide the venue
+// - a picked country sets the time zone (and the currency for a new event)
 (() => {
   const form = document.querySelector('form.event-form');
   if (!form) return;
   const venue = form.querySelector('[data-venue]');
   const venueField = form.querySelector('[data-venue-field]');
-  const newVenue = form.querySelector('[data-new-venue]');
+  const venueHint = form.querySelector('[data-venue-hint]');
+  const newVenue = [...form.querySelectorAll('[data-new-venue]')];
   const online = form.querySelector('[data-online]');
+  const city = form.querySelector('[data-city]');
   const country = form.querySelector('[data-country]');
   const zone = form.querySelector('[data-zone]');
   const currency = form.querySelector('[data-currency]');
   const map = Object.fromEntries((form.dataset.countries || '').split(';').map((x) => x.split('|')).map(([c, z, cur]) => [c, { z, cur }]));
+
   const sync = () => {
+    const adding = !online.checked && venue.value === '__new';
     venueField.hidden = online.checked;
-    newVenue.hidden = online.checked || venue.value !== '__new';
+    for (const el of newVenue) el.hidden = !adding;
+    if (venueHint) venueHint.hidden = adding;
   };
-  venue.addEventListener('change', sync);
-  online.addEventListener('change', sync);
-  country.addEventListener('change', () => {
-    const d = map[country.value];
+  const fromCountry = () => {
+    const d = map[country.value.trim()];
     if (!d) return;
-    if ([...zone.options].some((o) => o.value === d.z)) zone.value = d.z;
-    if (form.dataset.creating === '1' && [...currency.options].some((o) => o.value === d.cur)) currency.value = d.cur;
+    if ([...zone.options].some((o) => o.value === d.z)) { zone.value = d.z; zone.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (form.dataset.creating === '1' && [...currency.options].some((o) => o.value === d.cur)) { currency.value = d.cur; currency.dispatchEvent(new Event('change', { bubbles: true })); }
+  };
+
+  // What the last picked venue filled in: switching to a new venue clears only that, never something typed
+  let filled = null;
+  const start = venue.selectedOptions[0];
+  if (start?.dataset.venueCity !== undefined && city.value === start.dataset.venueCity && country.value === start.dataset.venueCountry) filled = { city: city.value, country: country.value };
+  venue.addEventListener('change', () => {
+    const picked = venue.selectedOptions[0];
+    if (picked?.dataset.venueCity !== undefined) {
+      city.value = picked.dataset.venueCity || '';
+      country.value = picked.dataset.venueCountry || '';
+      filled = { city: city.value, country: country.value };
+      fromCountry();
+    } else if (venue.value === '__new') {
+      if (filled && city.value === filled.city && country.value === filled.country) { city.value = ''; country.value = ''; }
+      filled = null;
+      sync();
+      form.querySelector('[name="Input.NewVenueName"]')?.focus();
+    }
+    sync();
   });
+  online.addEventListener('change', sync);
+  country.addEventListener('change', fromCountry);
   form.querySelectorAll('.check-chip input').forEach((box) => {
     const paint = () => box.parentElement.classList.toggle('on', box.checked);
     box.addEventListener('change', paint);
