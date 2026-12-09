@@ -893,6 +893,16 @@ public class EventGuide
     public string? UpdatedById { get; set; }
 }
 
+// How to get to one venue, for the guides of every event held there (own schema, see db/2026-12-02-event-guides.sql).
+// No foreign key: a demo reset recreates venues; rows for venues that no longer exist are never read.
+public class VenueGuide
+{
+    public string VenueId { get; set; } = "";
+    public string Content { get; set; } = "{}"; // jsonb, Services/Guides/VenueTravel
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public string? UpdatedById { get; set; }
+}
+
 // A printable offer sheet for one event (own schema, see db/2026-12-02-offer-sheets.sql). Kind = PRODUCTS | PACKAGES | GENETIC | SUPPLEMENTS.
 public class OfferSheet
 {

@@ -38,6 +38,7 @@ public class GuideEditModel(AppDb db, GuideService guides) : AppPage(db)
     public List<GuideBuilder.ProgrammeDay> Days { get; private set; } = [];
     public List<Document> Documents { get; private set; } = [];
     public string? Problem { get; private set; }
+    public GuideFacts Facts { get; private set; } = null!;
     private EventGuide _guide = null!;
 
     private async Task<IActionResult?> LoadAsync()
@@ -57,6 +58,7 @@ public class GuideEditModel(AppDb db, GuideService guides) : AppPage(db)
         await guides.EnsureAsync(e);
         _guide = await Db.EventGuides.AsNoTracking().FirstAsync(g => g.EventId == e.Id && g.Kind == kind);
         Days = GuideBuilder.ProgrammeDays(e, kind);
+        Facts = GuideFacts.For(e, await guides.TravelAsync(e.VenueId));
         // Only files that can be opened: stored attachments, or web links
         var docIds = e.Documents.Select(d => d.Id).ToList();
         var stored = (await Db.DocumentFiles.AsNoTracking().Where(f => docIds.Contains(f.DocumentId)).Select(f => f.DocumentId).ToListAsync()).ToHashSet();

@@ -59,7 +59,7 @@
     <p><strong>The programme, speakers, dates, venue@(Model.Staff ? ", hotels, team and event leads" : "") fill themselves in from the event.</strong>
         Change them on the event's tabs (Agenda & speakers, Staff, Settings). On this page you write everything else.</p>
     <p class="small">The <strong>live preview</strong> beside the form shows your changes as you type. Click any box marked <strong>✎ Edit</strong> in it to jump to that box here. Nothing goes on the guide until you press <strong>Save</strong>. Each step has a <strong>colour</strong> for its section.</p>
-    <p class="muted small">Write <code>{event}</code>, <code>{city}</code> or <code>{venue}</code> and they fill themselves in. Put anything not confirmed yet in [square brackets]: it shows as a grey "To confirm" chip. Emails and web addresses become links. Empty rows are left out.</p>
+    <p class="muted small">Words in braces fill themselves in: <code>{event}</code>, <code>{city}</code>, <code>{venue}</code>, travel words such as <code>{terminal}</code>, <code>{trainTime}</code> or <code>{walk}</code> from the venue's Getting there, <code>{checkout}</code> from Event settings and <code>{briefing}</code> or <code>{staffDinner}</code> from the agenda (<a href="/events/@Model.Event.Id/guides#filled-in">see them all</a>). Put anything not confirmed yet in [square brackets]: it shows as a grey "To confirm" chip. Emails and web addresses become links. Empty rows are left out.</p>
 </section>
 
 <div class="guide-split" data-guide-split>
@@ -244,8 +244,8 @@
             }
         </div>
         <div class="form-grid">
-            <label class="field"><span class="field-label">Emergency number</span><input asp-for="Input.EmergencyNumber" maxlength="20" placeholder="112" /></label>
-            <label class="field"><span class="field-label">Emergency note</span><input asp-for="Input.EmergencyNote" maxlength="300" /></label>
+            <label class="field"><span class="field-label">Emergency number</span><input asp-for="Input.EmergencyNumber" maxlength="20" placeholder="@($"{Model.Facts.Emergency.Number} (worked out from the country)")" /></label>
+            <label class="field"><span class="field-label">Emergency note</span><input asp-for="Input.EmergencyNote" maxlength="300" placeholder="@($"{Model.Facts.Emergency.Note}{(Model.Staff ? " Then call an event lead." : "")}")" /></label>
         </div>
         <label class="field"><span class="field-label">Footer</span><input asp-for="Input.Footer" maxlength="300" /></label>
     </section>

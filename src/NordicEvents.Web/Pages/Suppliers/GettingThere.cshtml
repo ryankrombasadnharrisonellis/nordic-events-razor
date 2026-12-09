@@ -1,0 +1,20 @@
+@page "/venues/{id}/getting-there"
+@model NordicEvents.Web.Pages.Suppliers.GettingThereModel
+@using NordicEvents.Web.Records
+@{
+    ViewData["Title"] = $"Getting there: {Model.V.Name}";
+    ViewData["Subtitle"] = "Written once, used by the delegate guide and staff handbook of every event at this venue";
+}
+@section HeroActions {
+    <a class="btn-ghost" href="@Model.BackUrl">← Back</a>
+}
+<section class="card record-form">
+    @if (Model.Errors.Count > 0) { <div class="error-box" role="alert">Check the highlighted fields: @string.Join(" · ", Model.Errors.Values.Distinct())</div> }
+    <form method="post" novalidate data-record-form>
+        <partial name="~/Pages/Shared/_FieldGrid.cshtml" model="new FieldGrid(GettingThereModel.Fields, GettingThereModel.Fields.Select(f => f.Name).ToHashSet(), Model.Values, Model.Errors)" />
+        <div class="form-bar">
+            <button type="submit" class="btn" data-save>Save</button>
+            <a class="btn-ghost" href="@Model.BackUrl">Cancel</a>
+        </div>
+    </form>
+</section>

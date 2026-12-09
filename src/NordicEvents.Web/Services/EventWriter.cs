@@ -475,4 +475,54 @@ public class EventWriter(AppDb db)
         if (n > 0) await tx.CommitAsync();
         return null;
     }
+
+    // ── Delete ──
+    // What deleting an event would remove, and why it can't be deleted (null = it can). Once boxes or materials have gone
+    // out to an event it can only be cancelled, so they stay tracked until they're back.
+    public sealed record DeleteCheck(string? Blocked, int Delegates, int Paid, int Tasks, int Team, int Sessions, int Materials, int CostLines, int Files);
+
+    public async Task<DeleteCheck> CheckDeleteAsync(string eventId)
+    {
+        string? blocked = null;
+        if (await db.Kit.AnyAsync(k => k.EventId == eventId && MaterialsService.SentStates.Contains(k.Status))
+            || await db.AssetMovements.AnyAsync(m => m.EventId == eventId && m.Status != MovementStatus.Planned)
+            || await db.Shipments.AnyAsync(s => s.EventId == eventId && s.Status != ShipmentStatus.Draft))
+            blocked = "Boxes or materials have already been sent to this event, so it can't be deleted. Cancel it instead: everything stays tracked until it's back.";
+        return new(blocked,
+            await db.Attendees.CountAsync(a => a.EventId == eventId),
+            await db.Attendees.CountAsync(a => a.EventId == eventId && a.Payment == PaymentStatus.Paid),
+            await db.Tasks.CountAsync(t => t.EventId == eventId),
+            await db.EventStaff.CountAsync(p => p.EventId == eventId),
+            await db.Sessions.CountAsync(x => x.EventId == eventId),
+            await db.Kit.CountAsync(k => k.EventId == eventId),
+            await db.BudgetLines.CountAsync(b => b.EventId == eventId),
+            await db.Documents.CountAsync(d => d.EventId == eventId));
+    }
+
+    // Deletes the event and everything planned for it (the database removes its records with it). typedName must be
+    // the event's name, as a last check. Returns why it was refused, or null when it's gone.
+    public async Task<string?> DeleteAsync(string eventId, string? typedName, CurrentUser me)
+    {
+        if (!Access.CanManageEvents(me.Role)) return "Only admins and event managers can delete an event";
+        var e = await db.Events.AsNoTracking().FirstOrDefaultAsync(x => x.Id == eventId);
+        if (e is null) return "Event not found";
+        if (!string.Equals((typedName ?? "").Trim(), e.Name.Trim(), StringComparison.OrdinalIgnoreCase)) return $"Type the event's name exactly to delete it: {e.Name}";
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var check = await CheckDeleteAsync(eventId);
+        if (check.Blocked is not null) return check.Blocked;
+        // Boxes only planned for it go back to the store; waybills never sent go with it
+        await db.Shipments.Where(x => x.EventId == eventId && x.Status == ShipmentStatus.Draft).ExecuteDeleteAsync();
+        await db.AssetMovements.Where(m => m.EventId == eventId && m.Status == MovementStatus.Planned).ExecuteDeleteAsync();
+        await db.Assets.Where(a => a.EventId == eventId && a.Status == AssetStatus.Reserved).ExecuteUpdateAsync(x => x.SetProperty(a => a.Status, AssetStatus.InStorage));
+        // Its guides and offer sheets live in their own schemas, without a link the database follows
+        await db.EventGuides.Where(g => g.EventId == eventId).ExecuteDeleteAsync();
+        await db.OfferSheets.Where(o => o.EventId == eventId).ExecuteDeleteAsync();
+        var n = await db.Events.Where(x => x.Id == eventId).ExecuteDeleteAsync();
+        if (n == 0) return "Event not found";
+        // Kept after the event's own activity has gone with it
+        db.Activities.Add(new Activity { UserId = me.Id, Action = "deleted", Entity = "Event", EntityId = eventId, Summary = $"Deleted the event {e.Name} ({(e.DatesTbc ? "dates TBC" : Fmt.Range(e.StartDate, e.EndDate))}): {check.Delegates} delegates, {check.Tasks} tasks, {check.Team} people, {check.Materials} materials" });
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return null;
+    }
 }

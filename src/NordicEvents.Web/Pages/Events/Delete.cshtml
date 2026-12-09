@@ -1,0 +1,62 @@
+@page "/events/{id}/delete"
+@model NordicEvents.Web.Pages.Events.DeleteModel
+@{
+    var e = Model.Event;
+    var c = Model.Check;
+    ViewData["Title"] = $"Delete {e.Name}";
+    ViewData["Subtitle"] = e.DatesTbc ? "Dates TBC" : Fmt.Range(e.StartDate, e.EndDate);
+    ViewData["Theme"] = EventView.Theme(e);
+    string N(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+    var parts = new List<string>();
+    if (c.Delegates > 0) parts.Add(N(c.Delegates, "delegate", "delegates"));
+    if (c.Tasks > 0) parts.Add(N(c.Tasks, "task", "tasks"));
+    if (c.Team > 0) parts.Add(N(c.Team, "person on Staff & travel", "people on Staff & travel"));
+    if (c.Sessions > 0) parts.Add(N(c.Sessions, "agenda session", "agenda sessions"));
+    if (c.Materials > 0) parts.Add(N(c.Materials, "planned material", "planned materials"));
+    if (c.CostLines > 0) parts.Add(N(c.CostLines, "budget line", "budget lines"));
+    if (c.Files > 0) parts.Add(N(c.Files, "file or note", "files and notes"));
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/events/@e.Id">← Back to the event</a>
+}
+<section class="card record-form">
+    @if (c.Blocked is not null)
+    {
+        <h2>This event can't be deleted</h2>
+        <p>@c.Blocked</p>
+        @if (e.Status != EventStatus.Cancelled)
+        {
+            <form method="post" action="/events/@e.Id?handler=Status" asp-antiforgery="true" class="row gap wrap">
+                <input type="hidden" name="status" value="Cancelled" />
+                <button type="submit" class="btn" data-confirm="Mark @e.Name as cancelled?">Cancel event instead</button>
+                <a class="btn-ghost" href="/events/@e.Id">Keep it as it is</a>
+            </form>
+        }
+        else { <p class="muted">It's already marked as cancelled.</p> }
+    }
+    else
+    {
+        <h2>Delete this event for good?</h2>
+        <p>The event and everything planned for it go: @(parts.Count > 0 ? Fmt.List(parts) : "it has nothing planned yet").
+            Planned materials go back to the store, and its delegate guide and staff handbook links stop working. This can't be undone.</p>
+        @if (c.Paid > 0)
+        {
+            <p class="notice warn">@N(c.Paid, "delegate has", "delegates have") paid. Their orders and payments stay in VMS: refund them there if the event isn't going ahead.</p>
+        }
+        @if (e.Status != EventStatus.Cancelled)
+        {
+            <p class="muted small">If the event isn't going ahead but you want to keep its history, cancel it instead (Change status → Cancelled on the event).</p>
+        }
+        @if (Model.Problem is not null) { <div class="error-box" role="alert">@Model.Problem</div> }
+        <form method="post">
+            <label class="field">
+                <span class="field-label">Type the event's name to confirm: <strong>@e.Name</strong></span>
+                <input asp-for="ConfirmName" autocomplete="off" required />
+            </label>
+            <div class="form-bar">
+                <button type="submit" class="btn danger">Delete event</button>
+                <a class="btn-ghost" href="/events/@e.Id">Keep it</a>
+            </div>
+        </form>
+    }
+</section>

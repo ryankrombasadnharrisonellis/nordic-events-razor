@@ -99,4 +99,82 @@ public class GuideTests
         Assert.DoesNotContain("--headline:#fad860", yellow);
         Assert.Contains("--tint-10:#fefbef", yellow);
     }
+
+    // ── Filled in for you (9 Dec): venue Getting there, event settings, agenda, country ──
+
+    private static GuideFacts Facts(Event e, VenueTravel? t = null) => GuideFacts.For(e, t);
+
+    [Fact] public void TravelWordsFillFromTheVenueOrWaitAsChips()
+    {
+        var e = Conference();
+        Assert.Equal("Take a train to Central Station. It takes [How long].", Facts(e).Fill("Take a train to {station}. It takes {trainTime}."));
+        var t = new VenueTravel { Station = "Copenhagen Central Station", TrainMinutes = 14, WalkMinutes = 8, Terminal = "Terminal 3" };
+        var f = Facts(e, t);
+        Assert.Equal("Take a train to Copenhagen Central Station. It takes 14 minutes.", f.Fill("Take a train to {station}. It takes {trainTime}."));
+        Assert.Equal("About 22 minutes from the airport to the venue.", f.Fill("{doorToDoor}"));
+        Assert.Equal("8 minutes' walk from Copenhagen Central Station.", f.Fill("{fromStation}"));
+        Assert.Equal("{unknown} stays", f.Fill("{unknown} stays"));
+    }
+
+    [Fact] public void EventWordsComeFromSettingsAndTheAgenda()
+    {
+        var e = Conference();
+        e.HotelCheckOutTime = "11:00";
+        e.Sessions.Add(new Session { Title = "Staff dinner", Room = "Restaurant Kanalen", IsPublic = false, Type = SessionType.Meal,
+            StartsAt = new DateTime(2027, 1, 14, 18, 30, 0, DateTimeKind.Utc), EndsAt = new DateTime(2027, 1, 14, 21, 0, 0, DateTimeKind.Utc) });
+        var f = Facts(e);
+        // Staff briefing at 07:00 UTC = 08:00 in Copenhagen; staff there 15 minutes before
+        Assert.Equal("All staff at the venue by 07:45 for the briefing at 08:00.", f.Fill("All staff at the venue by {staffArrive} for the briefing at {briefing}."));
+        Assert.Equal("Check out by 11:00", f.Fill("Check out by {checkout}"));
+        Assert.Equal("Thursday at 19:30, Restaurant Kanalen", f.Fill("{staffDinner}"));
+    }
+
+    [Fact] public void EmergencyNumberFollowsTheCountry()
+    {
+        Assert.Equal("999", GuideFacts.EmergencyFor("United Kingdom").Number);
+        Assert.Equal("112", GuideFacts.EmergencyFor("Denmark").Number);
+        var e = Conference();
+        var staff = GuideBuilder.Build(e, GuideKinds.Staff, GuideTemplates.Create(GuideKinds.Staff, e), new Dictionary<string, User>(),
+            new Dictionary<string, (string, long)>(), _ => "", DateTime.UtcNow);
+        Assert.Equal("112", staff.EmergencyNumber);
+        Assert.EndsWith("Then call an event lead.", staff.EmergencyNote);
+        e.Venue!.Country = "UK";
+        var uk = GuideBuilder.Build(e, GuideKinds.Delegate, GuideTemplates.Create(GuideKinds.Delegate, e), new Dictionary<string, User>(),
+            new Dictionary<string, (string, long)>(), _ => "", DateTime.UtcNow);
+        Assert.Equal("999", uk.EmergencyNumber);
+    }
+
+    [Fact] public void TheGuideFillsItselfInOnceTheDetailsAreAdded()
+    {
+        var e = Conference();
+        e.HotelCheckOutTime = "12:00";
+        e.Sessions.Add(new Session { Title = "Staff dinner", Room = "Kanalen", Type = SessionType.Meal, StartsAt = new DateTime(2027, 1, 14, 18, 0, 0, DateTimeKind.Utc), EndsAt = new DateTime(2027, 1, 14, 20, 0, 0, DateTimeKind.Utc) });
+        var full = new VenueTravel { Airport = "Copenhagen Airport", Terminal = "Terminal 3", Station = "Copenhagen Central Station", TrainMinutes = 14, TrainEvery = "every 10 minutes",
+            Fare = "about DKK 36", TransportApp = "the DOT Tickets app", WalkMinutes = 8, Luggage = "Free cloakroom by the entrance.", Exhibition = "Ground floor foyer", Paying = "Cards everywhere." };
+        foreach (var kind in GuideKinds.All)
+        {
+            var c = GuideTemplates.Create(kind, e);
+            Assert.True(GuideBuilder.Unconfirmed(c, Facts(e)) > GuideBuilder.Unconfirmed(c, Facts(e, full)));
+            // Only the weather is left to write by hand
+            Assert.Equal(1, GuideBuilder.Unconfirmed(c, Facts(e, full)));
+        }
+    }
+
+    [Fact] public void OldGuidesPickUpTheWordsWhereTheChipsWereUntouched()
+    {
+        var old = """
+            {"travelIntro":"The easiest way from the airport is the train to the central station, then a short walk to your hotel. [Door-to-door time]",
+             "journey":[{"label":"Airport","detail":"[Terminal]"},{"label":"Train","detail":"[Minutes · fare]","leg":true},{"label":"Central Station","detail":"{city}"},{"label":"Walk","detail":"[Minutes]","leg":true},{"label":"{venue}","detail":"The venue"}],
+             "glance":[{"k":"Exhibition","v":"[Where the stands are]"},{"k":"Wi-Fi","v":"[Network]"}],
+             "days":[{"date":"2027-01-16","notes":[{"h":"Checking out","b":"Check out of your hotel in the morning and bring your luggage with you. [Luggage storage at the venue]"}]}],
+             "emergencyNumber":"112","emergencyNote":"Free from any phone in the EU. In the UK, call 999."}
+            """;
+        var c = GuideContent.Parse(old);
+        Assert.Equal("The easiest way from the airport is the train to {station}, then a short walk. {doorToDoor}", c.TravelIntro);
+        Assert.Equal("{terminal}", c.Journey[0].Detail);
+        Assert.Equal("{exhibition}", c.Glance[0].V);
+        Assert.Equal("[Network]", c.Glance[1].V); // the team's own chips stay
+        Assert.Equal("Check out of your hotel by {checkout} and bring your luggage with you. {luggage}", c.Days[0].Notes[0].B);
+        Assert.Null(c.EmergencyNumber);
+    }
 }

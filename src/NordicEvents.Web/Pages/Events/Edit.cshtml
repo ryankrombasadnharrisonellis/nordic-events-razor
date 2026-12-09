@@ -220,6 +220,10 @@
         <a class="btn-ghost" href="@(Model.Creating ? "/events" : $"/events/{Model.Id}")">Cancel</a>
     </div>
 </form>
+@if (!Model.Creating && Access.CanManageEvents(Model.Me.Role))
+{
+    <div class="delete-bar"><a class="btn-ghost danger-text" href="/events/@Model.Id/delete">Delete this event</a></div>
+}
 
 @section Scripts {
     <script src="~/js/event-form.js" asp-append-version="true"></script>

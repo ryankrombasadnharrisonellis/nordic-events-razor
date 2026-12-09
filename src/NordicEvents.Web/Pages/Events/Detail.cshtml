@@ -20,6 +20,10 @@
     {
         <a class="btn" href="/events/@e.Id/edit">Edit event</a>
     }
+    @if (Model.CanDelete)
+    {
+        <a class="btn-ghost" href="/events/@e.Id/delete">Delete event</a>
+    }
 }
 @section HeroExtra {
     <div class="event-header-tools">

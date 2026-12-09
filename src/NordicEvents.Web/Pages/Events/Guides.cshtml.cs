@@ -16,6 +16,9 @@ public class GuidesModel(AppDb db, GuideService guides) : AppPage(db)
     public Dictionary<string, EventGuide> Guides { get; private set; } = [];
     public Dictionary<string, string> Editors { get; private set; } = [];
     public bool CanEdit { get; private set; }
+    public GuideFacts Facts { get; private set; } = null!;
+    // The words the two guides use, each with what is behind it now (filled in from the venue, settings or agenda)
+    public List<GuideFacts.Word> Used { get; private set; } = [];
     // The event tab the guides were opened from (?from=agenda), remembered for this event while the guides are open,
     // so "Back" returns there even after a preview, an edit or a link change.
     [BindProperty(SupportsGet = true)] public string? From { get; set; }
@@ -32,6 +35,9 @@ public class GuidesModel(AppDb db, GuideService guides) : AppPage(db)
         if (!rights.Sees("agenda")) return StatusCode(StatusCodes.Status403Forbidden);
         CanEdit = rights.Full && Access.CanEdit(Me.Role);
         Guides = await guides.EnsureAsync(e);
+        Facts = await guides.FactsAsync(e.Id);
+        var text = string.Join("\n", Guides.Values.SelectMany(g => GuideContent.Parse(g.Content).Texts()));
+        Used = Facts.UsedIn(text);
         var cookie = $"guides-from-{e.Id}";
         var tab = DetailModel.AllTabs.FirstOrDefault(t => t.Key == (From ?? Request.Cookies[cookie]));
         if (From is not null) Response.Cookies.Append(cookie, tab.Key ?? "", new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Lax, Secure = Request.IsHttps, Path = $"/events/{e.Id}" });

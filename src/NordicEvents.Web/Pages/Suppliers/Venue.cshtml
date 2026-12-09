@@ -48,6 +48,30 @@
         </section>
         <partial name="_Reviews" model='(Model.Reviews, Model.ReviewEvents, "the venue")' />
     </div>
+    <div class="col-stack">
+    @{
+        var t = Model.Travel;
+        string Mins(int? m) => m is null ? "-" : $"{m} min";
+    }
+    <section class="card" id="getting-there">
+        <div class="card-head"><h3>Getting there</h3>@if (SupplierDirectory.CanEditVenues(Model.Me)) { <a class="btn-ghost small" href="/venues/@v.Id/getting-there">@(t is null ? "Add" : "Edit")</a> }</div>
+        @if (t is null)
+        {
+            <p class="muted">Not added yet. Add the airport, train and walk once and the delegate guide and staff handbook of every event here fill themselves in.</p>
+        }
+        else
+        {
+            <dl class="dl">
+                <dt>Airport</dt><dd>@(string.Join(", ", new[] { t.Airport, t.Terminal }.OfType<string>()) is { Length: > 0 } ap ? ap : "-")</dd>
+                <dt>Train</dt><dd>@Mins(t.TrainMinutes)@(t.Station is null ? "" : $" to {t.Station}")@(t.TrainEvery is null ? "" : $", {t.TrainEvery}")@(t.Fare is null ? "" : $" · {t.Fare}")</dd>
+                <dt>Walk</dt><dd>@Mins(t.WalkMinutes) from the station</dd>
+                <dt>Transport app</dt><dd>@(t.TransportApp ?? "-")</dd>
+                <dt>Stands</dt><dd>@(t.Exhibition ?? "-")</dd>
+                <dt>Luggage</dt><dd>@(t.Luggage ?? "-")</dd>
+                <dt>Paying</dt><dd>@(t.Paying ?? "-")</dd>
+            </dl>
+        }
+    </section>
     <section class="card">
         <div class="card-head"><h3>On the day</h3></div>
         <dl class="dl">
@@ -60,4 +84,5 @@
         </dl>
         @if (v.Notes is not null) { <h4>Notes</h4><p class="pre-line">@v.Notes</p> }
     </section>
+    </div>
 </div>

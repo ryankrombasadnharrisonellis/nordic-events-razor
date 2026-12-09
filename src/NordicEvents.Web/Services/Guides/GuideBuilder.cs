@@ -133,18 +133,19 @@ public static class GuideBuilder
 
     private static string GoogleMaps(string q) => "https://www.google.com/maps/search/?api=1&query=" + Uri.EscapeDataString(q);
 
-    // Fill {event}, {city} and {venue}
-    public static string? Fill(string? text, Event e) => text is null ? null : text
-        .Replace("{event}", e.Name).Replace("{city}", e.City ?? e.Venue?.City ?? "the city").Replace("{venue}", e.Venue?.Name ?? "the venue");
+    // Fill {event}, {city}, {venue} and the other words of GuideFacts (from the venue's Getting there and the agenda)
+    public static string? Fill(string? text, Event e) => GuideFacts.For(e, null).Fill(text);
+    public static string? Fill(string? text, GuideFacts f) => f.Fill(text);
 
-    private static GuideNote Fill(GuideNote n, Event e) => new() { H = Fill(n.H, e), B = Fill(n.B, e), Hot = n.Hot };
+    private static GuideNote Fill(GuideNote n, GuideFacts f) => new() { H = f.Fill(n.H), B = f.Fill(n.B), Hot = n.Hot };
 
     public static GuideView Build(Event e, string kind, GuideContent content, IReadOnlyDictionary<string, User> users,
-        IReadOnlyDictionary<string, (string FileName, long Bytes)> files, Func<Document, string> fileUrl, DateTime nowUtc)
+        IReadOnlyDictionary<string, (string FileName, long Bytes)> files, Func<Document, string> fileUrl, DateTime nowUtc, VenueTravel? travel = null)
     {
+        var fx = GuideFacts.For(e, travel);
         var staff = kind == GuideKinds.Staff;
         var tz = e.Timezone;
-        var days = ProgrammeDays(e, kind, content).Select(d => d with { Eyebrow = Fill(d.Eyebrow, e)!, Headline = Fill(d.Headline, e), Notes = d.Notes.Select(n => Fill(n, e)).ToList() }).ToList();
+        var days = ProgrammeDays(e, kind, content).Select(d => d with { Eyebrow = Fill(d.Eyebrow, fx)!, Headline = Fill(d.Headline, fx), Notes = d.Notes.Select(n => Fill(n, fx)).ToList() }).ToList();
         var conferenceDays = days.Where(d => !d.SetupDay).ToList();
         var first = (staff ? days : conferenceDays).FirstOrDefault()?.Date ?? Tz.DayKey(e.StartDate, tz);
         var last = days.LastOrDefault()?.Date ?? Tz.DayKey(e.EndDate, tz);
@@ -156,8 +157,8 @@ public static class GuideBuilder
         (string, string, bool)? countdown = null;
         var until = (FromKey(first) - FromKey(today)).Days;
         if (e.DatesTbc) countdown = null; // no dates yet: nothing to count down to
-        else if (until > 1) countdown = ($"{until} days", $"until {Fill(content.CountdownLabel, e) ?? "the event"}", false);
-        else if (until == 1) countdown = ("Tomorrow", Fill(content.CountdownLabel, e) ?? "The event starts", false);
+        else if (until > 1) countdown = ($"{until} days", $"until {Fill(content.CountdownLabel, fx) ?? "the event"}", false);
+        else if (until == 1) countdown = ("Tomorrow", Fill(content.CountdownLabel, fx) ?? "The event starts", false);
         else if (string.CompareOrdinal(today, last) <= 0) countdown = ("Today", "See the programme for what's on now", true);
 
         // Team and hotels (staff handbook only)
@@ -174,9 +175,9 @@ public static class GuideBuilder
             }
         foreach (var h in content.Hotels)
         {
-            var name = Fill(h.Name, e)!;
-            var address = Fill(h.Address, e);
-            hotels.Add(new(Fill(h.Who, e), name, address, Fill(h.Note, e), [], GoogleMaps(string.Join(", ", new[] { name, address }.OfType<string>()))));
+            var name = Fill(h.Name, fx)!;
+            var address = Fill(h.Address, fx);
+            hotels.Add(new(Fill(h.Who, fx), name, address, Fill(h.Note, fx), [], GoogleMaps(string.Join(", ", new[] { name, address }.OfType<string>()))));
         }
         var mapLinks = new List<(string, string)>();
         if (venue is not null) mapLinks.Add(("Venue", GoogleMaps(string.Join(", ", new[] { venue.Name, venueAddress }.OfType<string>()))));
@@ -191,7 +192,7 @@ public static class GuideBuilder
         };
         if (staff && e.ExpectedAttendees is > 0) glance.Add(new() { K = "Delegates", V = $"About {e.ExpectedAttendees}" });
         if (staff && hotels.Count > 0 && e.Hotels.Count > 0) glance.Add(new() { K = e.Hotels.Count == 1 ? "Staff hotel" : "Staff hotels", V = e.Hotels.Count == 1 ? e.Hotels[0].Name : $"{e.Hotels.Count} hotels", S = e.Hotels.Count == 1 ? e.Hotels[0].Address : "See Travel & hotels" });
-        glance.AddRange(content.Glance.Select(g => new GuideFact { K = Fill(g.K, e), V = Fill(g.V, e), S = Fill(g.S, e) }));
+        glance.AddRange(content.Glance.Select(g => new GuideFact { K = Fill(g.K, fx), V = Fill(g.V, fx), S = Fill(g.S, fx) }));
 
         // Speakers on the sessions this guide shows, in order of first appearance
         var speakerCards = new List<SpeakerCard>();
@@ -211,7 +212,7 @@ public static class GuideBuilder
 
         // Duties and the team (staff handbook)
         // The jobs on the day, without names against them
-        var duties = content.Duties.Select(d => new GuideDuty { What = Fill(d.What, e), Where = Fill(d.Where, e) }).ToList();
+        var duties = content.Duties.Select(d => new GuideDuty { What = Fill(d.What, fx), Where = Fill(d.Where, fx) }).ToList();
         var allDays = days.Select(d => d.Date).ToList();
         string? DaysOf(EventStaff p)
         {
@@ -235,9 +236,9 @@ public static class GuideBuilder
                 contacts.Add(new() { Name = venue.ContactName ?? venue.Name, Role = $"{venue.Name} · venue contact",
                     Lines = new[] { venue.ContactPhone, venue.ContactEmail }.OfType<string>().Where(x => x.Length > 0).ToList() });
         }
-        contacts.AddRange(content.Contacts.Select(c => new GuideContact { Name = Fill(c.Name, e), Role = Fill(c.Role, e), Lines = c.Lines }));
+        contacts.AddRange(content.Contacts.Select(c => new GuideContact { Name = Fill(c.Name, fx), Role = Fill(c.Role, fx), Lines = c.Lines }));
 
-        var practical = content.Practical.Select(n => Fill(n, e)).ToList();
+        var practical = content.Practical.Select(n => Fill(n, fx)).ToList();
         if (staff && venue?.WifiInfo is { Length: > 0 } wifi && !practical.Any(n => n.H?.Contains("wi-fi", StringComparison.OrdinalIgnoreCase) == true))
             practical.Add(new() { H = "Wi-Fi", B = wifi });
 
@@ -272,20 +273,20 @@ public static class GuideBuilder
         var datesLine = first == last ? a.ToString("dddd d MMMM yyyy", GB) : $"{a.ToString(a.Month == b.Month ? "ddd d" : "ddd d MMMM", GB)} – {b.ToString("ddd d MMMM yyyy", GB)}";
         var accent = e.CoverColour is not null && Regex.IsMatch(e.CoverColour, "^#[0-9a-fA-F]{6}$") ? e.CoverColour : null;
 
-        return new GuideView(kind, e.Name, Fill(content.Theme, e), GuideKinds.Tag(kind), datesLine, venueLine, accent, tabs,
-            e.City is { Length: > 0 } city ? $"Welcome to {city}" : "Welcome", Fill(content.Welcome, e), Fill(content.WelcomeContact, e), countdown,
-            glance, content.KeyTimes.Select(k => new GuideTime { D = Fill(k.D, e), T = k.T, S = Fill(k.S, e), Hot = k.Hot }).ToList(),
-            setupDay is null ? "Set-up" : $"{setupDay.Name} set-up", Fill(content.SetupIntro, e), content.SetupNotes.Select(n => Fill(n, e)).ToList(),
+        return new GuideView(kind, e.Name, Fill(content.Theme, fx), GuideKinds.Tag(kind), datesLine, venueLine, accent, tabs,
+            e.City is { Length: > 0 } city ? $"Welcome to {city}" : "Welcome", Fill(content.Welcome, fx), Fill(content.WelcomeContact, fx), countdown,
+            glance, content.KeyTimes.Select(k => new GuideTime { D = Fill(k.D, fx), T = k.T, S = Fill(k.S, fx), Hot = k.Hot }).ToList(),
+            setupDay is null ? "Set-up" : $"{setupDay.Name} set-up", Fill(content.SetupIntro, fx), content.SetupNotes.Select(n => Fill(n, fx)).ToList(),
             days, $"Times in {Tz.City(tz)} time. Agenda subject to change.",
             speakerCards,
-            Fill(content.RolesIntro, e), duties, content.Expect.Select(n => Fill(n, e)).ToList(), teamCards,
-            Fill(content.TravelIntro, e), content.Journey.Select(j => new GuideStep { Label = Fill(j.Label, e), Detail = Fill(j.Detail, e), Leg = j.Leg }).ToList(),
-            content.FromAirport.Select(x => Fill(x, e)!).ToList(), content.GoingHome.Select(x => Fill(x, e)!).ToList(),
-            staff ? "Where you stay" : hotels.Count == 1 ? "Your hotel" : "Where to stay", hotels, Fill(content.HotelNote, e), mapLinks,
-            Fill(content.PracticalIntro, e), practical,
-            Fill(content.ResourcesIntro, e), resources,
-            contacts, content.EmergencyNumber ?? "112", Fill(content.EmergencyNote, e),
-            Fill(content.Footer, e) ?? $"{e.Name} · {GuideKinds.Name(kind)}", tz, GuideColours.Clean(content.Colours));
+            Fill(content.RolesIntro, fx), duties, content.Expect.Select(n => Fill(n, fx)).ToList(), teamCards,
+            Fill(content.TravelIntro, fx), content.Journey.Select(j => new GuideStep { Label = Fill(j.Label, fx), Detail = Fill(j.Detail, fx), Leg = j.Leg }).ToList(),
+            content.FromAirport.Select(x => Fill(x, fx)!).ToList(), content.GoingHome.Select(x => Fill(x, fx)!).ToList(),
+            staff ? "Where you stay" : hotels.Count == 1 ? "Your hotel" : "Where to stay", hotels, Fill(content.HotelNote, fx), mapLinks,
+            Fill(content.PracticalIntro, fx), practical,
+            Fill(content.ResourcesIntro, fx), resources,
+            contacts, content.EmergencyNumber ?? fx.Emergency.Number, Fill(content.EmergencyNote, fx) ?? (content.EmergencyNumber is null ? fx.Emergency.Note + (staff ? " Then call an event lead." : "") : null),
+            Fill(content.Footer, fx) ?? $"{e.Name} · {GuideKinds.Name(kind)}", tz, GuideColours.Clean(content.Colours));
     }
 
     private static string Ext(string name)
@@ -315,6 +316,6 @@ public static class GuideBuilder
         return new HtmlString(html.Replace("\n", "<br>"));
     }
 
-    // Plain text for the editor preview of what still needs confirming
-    public static int Unconfirmed(GuideContent c) => Bracket.Matches(c.ToJson()).Count;
+    // How many "To confirm" chips the guide shows: [brackets] in its text, and words with nothing behind them yet
+    public static int Unconfirmed(GuideContent c, GuideFacts? f = null) => c.Texts().Sum(t => Bracket.Matches(f?.Fill(t) ?? t).Count);
 }

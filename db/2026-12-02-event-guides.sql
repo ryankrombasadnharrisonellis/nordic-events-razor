@@ -16,4 +16,12 @@ CREATE TABLE IF NOT EXISTS event_guides."EventGuide" (
     UNIQUE ("eventId", kind)
 );
 
+-- How to get to a venue (airport, train, walk, luggage…), written once and used by the guides of every event there (9 Dec).
+CREATE TABLE IF NOT EXISTS event_guides."VenueGuide" (
+    "venueId" text PRIMARY KEY,
+    content jsonb NOT NULL DEFAULT jsonb_build_object(),
+    "updatedAt" timestamp(3) NOT NULL DEFAULT now(),
+    "updatedById" text
+);
+
 COMMIT;

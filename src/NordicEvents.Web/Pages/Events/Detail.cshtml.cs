@@ -210,6 +210,7 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
 
     // ── Details and status ──
     public bool CanEditDetails => Access.CanEdit(Me.Role) && (Rights.Full || Rights.CanEditEvent);
+    public bool CanDelete => Access.CanManageEvents(Me.Role);
     public bool CanChangeStatus => Access.CanEdit(Me.Role) && (Rights.Full || Rights.CanChangeStatus);
 
     public async Task<IActionResult> OnPostStatusAsync(EventStatus status)

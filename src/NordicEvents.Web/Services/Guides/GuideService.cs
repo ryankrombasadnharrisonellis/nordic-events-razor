@@ -84,7 +84,31 @@ public class GuideService(AppDb db)
         var docIds = content.DocumentIds;
         var files = await db.DocumentFiles.AsNoTracking().Where(f => docIds.Contains(f.DocumentId))
             .Select(f => new { f.DocumentId, f.FileName, Bytes = (long)f.Data.Length }).ToListAsync();
-        return GuideBuilder.Build(e, g.Kind, content, users, files.ToDictionary(f => f.DocumentId, f => (f.FileName, f.Bytes)), fileUrl, DateTime.UtcNow);
+        return GuideBuilder.Build(e, g.Kind, content, users, files.ToDictionary(f => f.DocumentId, f => (f.FileName, f.Bytes)), fileUrl, DateTime.UtcNow,
+            await TravelAsync(e.VenueId));
+    }
+
+    // ── Getting there: written once on the venue, used by every guide of every event held there ──
+
+    public async Task<VenueTravel?> TravelAsync(string? venueId) =>
+        venueId is null ? null : await db.VenueGuides.AsNoTracking().Where(v => v.VenueId == venueId).Select(v => v.Content).FirstOrDefaultAsync() is { } json ? VenueTravel.Parse(json) : null;
+
+    // The words an event's guides fill in, with what is behind each one right now
+    public async Task<GuideFacts> FactsAsync(string eventId)
+    {
+        var e = await GuideBuilder.LoadEventAsync(db, eventId) ?? throw new InvalidOperationException("Event not found");
+        return GuideFacts.For(e, await TravelAsync(e.VenueId));
+    }
+
+    public async Task SaveTravelAsync(Venue v, VenueTravel travel, CurrentUser me, string? eventId)
+    {
+        var json = travel.ToJson();
+        var row = await db.VenueGuides.FirstOrDefaultAsync(x => x.VenueId == v.Id);
+        if (row is not null && VenueTravel.Parse(row.Content).ToJson() == json) return;
+        if (row is null) db.VenueGuides.Add(new VenueGuide { VenueId = v.Id, Content = json, UpdatedById = me.Id });
+        else { row.Content = json; row.UpdatedAt = DateTime.UtcNow; row.UpdatedById = me.Id; }
+        db.Activities.Add(new Activity { EventId = eventId, UserId = me.Id, Action = "updated", Entity = "Venue", EntityId = v.Id, Summary = $"Updated how to get to {v.Name} (used by the delegate guide and staff handbook)" });
+        await db.SaveChangesAsync();
     }
 
     // A stored file a guide lists for download (only files picked for that guide)

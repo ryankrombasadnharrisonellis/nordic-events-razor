@@ -746,3 +746,6 @@ th.check-col, td.check-col { width: 36px; }
 .offers-form .form-bar { flex-wrap: wrap; }
 /* Promo code flash: special-offer orange, white capitals (brand rule: never orange text on white) */
 .offer-pill { display: inline-block; background: var(--c-offer); color: var(--paper); font-family: var(--font-head); font-weight: 600; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; padding: 2px 10px; border-radius: var(--radius-pill); white-space: nowrap; }
+
+/* Guides page: the "Filled in for you" list under the two guide cards (9 Dec) */
+.guide-facts { margin-top: var(--space-4); }

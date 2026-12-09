@@ -15,13 +15,13 @@
 @section HeroActions {
     <a class="btn-ghost" href="@Model.BackUrl">@Model.BackLabel</a>
 }
-<p class="muted">The programme, speakers, dates, venue and hotels come straight from this event, so changes on the event's tabs show in the guides straight away (an open guide offers a refresh). The rest is text you write, started from the Copenhagen 2026 guides.</p>
+<p class="muted">The programme, speakers, dates, venue and hotels come straight from this event, so changes on the event's tabs show in the guides straight away (an open guide offers a refresh). Travel details, times and the emergency number fill themselves in too (below). The rest is text you write, started from the Copenhagen 2026 guides.</p>
 <div class="grid-2">
     @foreach (var kind in GuideKinds.All)
     {
         var g = Model.Guides[kind];
         var slug = GuideKinds.Slug(kind);
-        var todo = GuideBuilder.Unconfirmed(GuideContent.Parse(g.Content));
+        var todo = GuideBuilder.Unconfirmed(GuideContent.Parse(g.Content), Model.Facts);
         <section class="card" id="@slug">
             <div class="card-head"><h2>@GuideKinds.Name(kind)</h2><span class="badge @(g.Enabled ? "green" : "grey")">@(g.Enabled ? "Link on" : "Link off")</span></div>
             <p class="muted small">@blurbs[kind]</p>
@@ -63,3 +63,33 @@
         </section>
     }
 </div>
+@{
+    var missing = Model.Used.Count(w => w.Value is null);
+}
+<section class="card guide-facts" id="filled-in">
+    <div class="card-head">
+        <h2>Filled in for you</h2>
+        @if (Model.Used.Count > 0) { <span class="badge @(missing == 0 ? "green" : "amber")">@(missing == 0 ? "All filled in" : $"{missing} still to add")</span> }
+    </div>
+    <p class="muted small">Add these once in their own place and both guides use them. A detail that isn't added yet shows as a "To confirm" chip.</p>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Detail</th><th>In the guides</th><th>Comes from</th></tr></thead>
+            <tbody>
+                @foreach (var w in Model.Used)
+                {
+                    <tr>
+                        <td>@w.Label</td>
+                        <td>@if (w.Value is null) { <span class="badge amber">Not added yet</span> } else { @w.Value }</td>
+                        <td>@if (Model.CanEdit && w.Link is not null) { <a href="@w.Link">@w.Where</a> } else { @w.Where }</td>
+                    </tr>
+                }
+                <tr>
+                    <td>Emergency number</td>
+                    <td>@Model.Facts.Emergency.Number</td>
+                    <td>Worked out from the country@(Model.Facts.Country.Length > 0 ? $" ({Model.Facts.Country})" : "")</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>

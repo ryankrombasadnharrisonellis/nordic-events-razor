@@ -23,7 +23,7 @@ public static class GuideKinds
 }
 
 // The hand-written parts of a guide (stored as JSON). Everything else comes live from the event.
-// Text may use {event}, {city} and {venue}; text in [square brackets] shows as a "To confirm" chip.
+// Text may use the words of GuideFacts ({event}, {venue}, {terminal}, {checkout}…); text in [square brackets] shows as a "To confirm" chip.
 public sealed class GuideContent
 {
     public string? Theme { get; set; }
@@ -75,11 +75,28 @@ public sealed class GuideContent
     public static GuideContent Parse(string? json)
     {
         if (string.IsNullOrWhiteSpace(json)) return new();
-        try { return JsonSerializer.Deserialize<GuideContent>(json, Options) ?? new(); }
+        try { return GuideTemplates.Upgrade(JsonSerializer.Deserialize<GuideContent>(json, Options) ?? new()); }
         catch (JsonException) { return new(); }
     }
 
     public string ToJson() => JsonSerializer.Serialize(this, Options);
+
+    // Every piece of text the team wrote (to count "To confirm" chips and find the words used)
+    public IEnumerable<string> Texts()
+    {
+        IEnumerable<string?> Notes(IEnumerable<GuideNote> ns) => ns.SelectMany(n => new[] { n.H, n.B });
+        IEnumerable<string?> all =
+        [
+            Theme, Welcome, WelcomeContact, CountdownLabel, SetupIntro, RolesIntro, TravelIntro, HotelNote, PracticalIntro, EmergencyNumber, EmergencyNote, ResourcesIntro, Footer,
+            .. Glance.SelectMany(g => new[] { g.K, g.V, g.S }), .. KeyTimes.SelectMany(k => new[] { k.D, k.T, k.S }),
+            .. Notes(SetupNotes), .. Days.SelectMany(d => new[] { d.Eyebrow, d.Headline, d.HeadlineTime }.Concat(Notes(d.Notes))),
+            .. Duties.SelectMany(d => new[] { d.What, d.Where, d.Who }), .. Notes(Expect),
+            .. Journey.SelectMany(j => new[] { j.Label, j.Detail }), .. FromAirport, .. GoingHome,
+            .. Hotels.SelectMany(h => new[] { h.Who, h.Name, h.Address, h.Note }), .. Notes(Practical),
+            .. Contacts.SelectMany(c => new[] { c.Name, c.Role }.Concat(c.Lines)),
+        ];
+        return all.OfType<string>();
+    }
 
     // After a form save: drop empty rows, trim text, keep lists to a sensible size
     public GuideContent Clean()
