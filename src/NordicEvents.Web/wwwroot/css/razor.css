@@ -45,8 +45,22 @@ a.hero-tile { text-decoration: none; }
 .level-pick label.lvl-hidden:has(input:checked) { background: var(--c-grey); border-color: var(--c-grey); }
 .level-pick label.lvl-edit:has(input:checked) { background: var(--c-primary); border-color: var(--c-primary); }
 .level-pick label:has(input:focus-visible) { outline: 2px solid var(--c-primary); outline-offset: 2px; }
-.access-pick { display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-top: var(--space-2); }
-.access-pick-row { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); }
+/* Team access step of New event: one tidy row per person, grouped by login type ("ta-" = team access pick) */
+.ta-group + .ta-group { margin-top: var(--space-5); }
+.ta-group-head { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); }
+.ta-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--c-primary-soft); color: var(--c-primary); font-size: var(--fs-xs); letter-spacing: 0; }
+.ta-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); column-gap: var(--space-6); }
+.ta-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(150px, 200px); align-items: center; gap: var(--space-3); padding: 10px 0; border-bottom: 1px solid var(--c-border); }
+.ta-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.ta-who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ta-row select { width: 100%; }
+.ta-row select:not([data-usual]) { border-color: var(--c-primary); background-color: var(--c-primary-soft); color: var(--c-primary-deep); font-weight: 600; }
+.ta-note { grid-column: 2 / -1; color: var(--c-primary); font-size: var(--fs-xs); margin-top: -4px; }
+.ta-note:empty { display: none; }
+@media (max-width: 560px) {
+  .ta-row { grid-template-columns: auto minmax(0, 1fr); }
+  .ta-row select, .ta-note { grid-column: 2 / -1; }
+}
 /* Record forms */
 .record-form .field[hidden] { display: none; }
 .day-grid { display: flex; flex-wrap: wrap; gap: var(--space-2); }

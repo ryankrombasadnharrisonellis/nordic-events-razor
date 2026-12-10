@@ -3,6 +3,7 @@
 // - "+ Add a new venue" shows the venue name and address; its city and country are the City / Country fields
 // - online events hide the venue
 // - a picked country sets the time zone (and the currency for a new event)
+// - Team access (new event) shows what each picked access means
 (() => {
   const form = document.querySelector('form.event-form');
   if (!form) return;
@@ -54,6 +55,16 @@
   form.querySelectorAll('.check-chip input').forEach((box) => {
     const paint = () => box.parentElement.classList.toggle('on', box.checked);
     box.addEventListener('change', paint);
+    paint();
+  });
+  // Team access (new event): the line under each choice says what it means
+  form.querySelectorAll('[data-access-pick]').forEach((pick) => {
+    const note = pick.closest('li')?.querySelector('[data-access-note]');
+    const paint = () => {
+      if (note) note.textContent = pick.selectedOptions[0]?.dataset.note || '';
+      pick.toggleAttribute('data-usual', pick.value === '');
+    };
+    pick.addEventListener('change', paint);
     paint();
   });
   sync();

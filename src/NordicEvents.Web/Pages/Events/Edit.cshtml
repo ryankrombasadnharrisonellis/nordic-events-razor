@@ -10,9 +10,13 @@
 }
 @section HeroActions {
     <a class="btn-ghost" href="@(Model.Creating ? "/events" : $"/events/{Model.Id}")">Cancel</a>
+    @if (Model.Creating)
+    {
+        <button type="submit" class="btn" form="event-form">Create event</button>
+    }
 }
 
-<form method="post" class="event-form" novalidate data-steps="@(Model.Creating ? "create" : "edit")" data-countries="@countryMap" data-creating="@(Model.Creating ? "1" : "0")">
+<form method="post" id="event-form" class="event-form" novalidate data-steps="@(Model.Creating ? "create" : "edit")" data-countries="@countryMap" data-creating="@(Model.Creating ? "1" : "0")">
     @if (Model.Errors.Count > 0)
     {
         <div class="error-box" role="alert">Check the highlighted fields: @string.Join(" · ", Model.Errors.Values.Distinct())</div>
@@ -133,12 +137,15 @@
             <label class="field @Cls("SetupDate")"><span class="field-label">Setup day</span><input type="date" asp-for="Input.SetupDate" />
                 @if (Model.Error("SetupDate") is { } e7) { <span class="field-error">@e7</span> } else { <span class="field-hint">Hotel nights start here</span> }
             </label>
-            <label class="field @Cls("ShipBy")"><span class="field-label">Materials leave by</span><input type="date" asp-for="Input.ShipBy" />
-                @if (Model.Error("ShipBy") is { } e8) { <span class="field-error">@e8</span> }
-            </label>
-            <label class="field @Cls("ReturnBy")"><span class="field-label">Materials back by</span><input type="date" asp-for="Input.ReturnBy" />
-                @if (Model.Error("ReturnBy") is { } e9) { <span class="field-error">@e9</span> }
-            </label>
+            @if (!Model.Creating)
+            {
+                <label class="field @Cls("ShipBy")"><span class="field-label">Materials leave by</span><input type="date" asp-for="Input.ShipBy" />
+                    @if (Model.Error("ShipBy") is { } e8) { <span class="field-error">@e8</span> }
+                </label>
+                <label class="field @Cls("ReturnBy")"><span class="field-label">Materials back by</span><input type="date" asp-for="Input.ReturnBy" />
+                    @if (Model.Error("ReturnBy") is { } e9) { <span class="field-error">@e9</span> }
+                </label>
+            }
             @if (!Model.Creating)
             {
                 <div class="field wide"><span class="field-label">Tasks</span>
@@ -150,7 +157,7 @@
 
     <section class="card" data-step data-step-title="Team & tasks">
         <div class="card-head"><h3>Team & tasks</h3></div>
-        <p class="step-intro">Who leads the event, which tasks it starts with@(Model.Creating ? " and who else can work on it" : "").</p>
+        <p class="step-intro">Who leads the event@(Model.Creating ? " and which tasks it starts with" : "").</p>
         <div class="form-grid">
             <label class="field @Cls("OwnerId")"><span class="field-label">Event lead</span>
                 <select asp-for="Input.OwnerId">
@@ -169,30 +176,41 @@
                     @if (Model.Error("TemplateId") is { } e10) { <span class="field-error">@e10</span> } else { <span class="field-hint">Steps already in the past are due today, with a note. Without dates the tasks wait for them.</span> }
                 </label>
             }
-            @if (Model.Creating)
-            {
-                <div class="field wide" role="group" aria-labelledby="access-label"><span class="field-label" id="access-label">Team access</span>
-                    <span class="field-hint">Staff, finance and read-only logins keep their usual rights unless you set them up here. Admins and event managers always have full access. Fine-tune it later with Team access on the event.</span>
-                    <div class="access-pick">
-                        @foreach (var u in Model.NeedsAccess)
-                        {
-                            var picked = f.Access.GetValueOrDefault(u.Id) ?? "";
-                            <label class="access-pick-row"><span>@u.Name <span class="muted small">· @Fmt.Label(u.Role)</span></span>
-                                <select name="Input.Access[@u.Id]" aria-label="Access for @u.Name">
-                                    <option value="" selected="@(picked == "")">Usual rights</option>
-                                    @foreach (var p in AccessPresets.All) { <option value="@p.Key" selected="@(picked == p.Key)">@p.Name</option> }
-                                </select>
-                            </label>
-                        }
-                    </div>
-                </div>
-            }
-            else
+            @if (!Model.Creating)
             {
                 <p class="muted small wide">Who else works on the event and what they can see or change: <a href="/events/@Model.Id/access">Team access</a>.</p>
             }
         </div>
     </section>
+
+    @if (Model.Creating && Model.NeedsAccess.Count > 0)
+    {
+        <section class="card" data-step data-step-title="Team access">
+            <div class="card-head"><h3>Team access</h3></div>
+            <p class="step-intro">Staff, finance and read-only logins keep their usual rights (what their login allows on every event) unless you pick something else here. Admins and event managers always have full access. You can change this later with Team access on the event.</p>
+            @foreach (var g in Model.NeedsAccess.GroupBy(u => u.Role).OrderBy(g => Array.IndexOf(AccessPresets.NeedsAccess, g.Key)))
+            {
+                <div class="ta-group" role="group" aria-labelledby="ta-@g.Key">
+                    <h4 id="ta-@g.Key" class="ta-group-head">@(g.Key switch { Role.Viewer => "Read-only", _ => Fmt.Label(g.Key) }) <span class="ta-count">@g.Count()</span></h4>
+                    <ul class="ta-list">
+                        @foreach (var u in g)
+                        {
+                            var picked = f.Access.GetValueOrDefault(u.Id) ?? "";
+                            <li class="ta-row">
+                                <partial name="_Avatar" model="(u.Name, u.AvatarColor, 32)" />
+                                <span class="ta-who"><span class="strong">@u.Name</span>@if (u.JobTitle is not null) { <span class="muted small">@u.JobTitle</span> }</span>
+                                <select name="Input.Access[@u.Id]" aria-label="Access for @u.Name" data-access-pick data-usual="@(picked == "")">
+                                    <option value="" selected="@(picked == "")">Usual rights</option>
+                                    @foreach (var p in AccessPresets.All) { <option value="@p.Key" selected="@(picked == p.Key)" data-note="@p.Note">@p.Name</option> }
+                                </select>
+                                <span class="ta-note" data-access-note>@(AccessPresets.Find(picked)?.Note)</span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+        </section>
+    }
 
     <section class="card" data-step data-step-title="Budget & targets">
         <div class="card-head"><h3>Budget & targets</h3></div>
