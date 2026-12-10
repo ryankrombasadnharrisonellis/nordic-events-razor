@@ -4,7 +4,7 @@ using NordicEvents.Web.Planning;
 
 namespace NordicEvents.Web.Services.Offers;
 
-// The supplement sheet's rows: the event's "Supplements at the event", priced the same way as the event's stock
+// The supplement sheet's rows: the event's Product stock, priced the same way as the event's stock
 // (RRP incl. the event's stock VAT, event price = RRP less the event discount; PlanCalculator.StockCalc)
 public static class SupplementRows
 {

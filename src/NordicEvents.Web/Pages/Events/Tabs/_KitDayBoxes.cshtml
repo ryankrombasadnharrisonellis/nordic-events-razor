@@ -39,7 +39,7 @@
             if (list.Count == 0 && !planning) { continue; }
             <h4>@title <span class="muted small">@list.Count line@(list.Count == 1 ? "" : "s")</span></h4>
             @if (list.Count == 0) { <p class="muted small">Nothing in this box.</p> continue; }
-            <ul class="list">
+            <ul class="list daybox-list">
                 @foreach (var k in list)
                 {
                     <li id="kb-@k.Id"><span>@k.Quantity× @if (Model.CanOpen("kit", k)) { <a href="@Model.EditLink("kit", k.Id)">@NameOf(k)</a> } else { @NameOf(k) }</span>

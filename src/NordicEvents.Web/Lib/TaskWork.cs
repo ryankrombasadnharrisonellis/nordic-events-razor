@@ -34,7 +34,7 @@ public static class TaskWork
         if (Has("final numbers")) return Tab("venue", "Final numbers", anchor: "venue-numbers") ?? Tab("attendees", "Attendees");
         if (Has("hotel")) return Tab("staff", "Hotel nights", "nights");
         if (Has("flight", "train")) return Tab("staff", "Flights & trains", "flights");
-        if (Has("shipping")) return Has("return", "back in") ? Tab("kit", "Dispatch & returns", "boxes") : Tab("kit", "Boxes", "assets");
+        if (Has("shipping")) return Has("return", "back in") ? Tab("kit", "Day boxes", "boxes") : Tab("kit", "Boxes", "assets");
         if (area is "post-event" or "follow-up" && Has("follow up", "follow-up")) return Tab("post", "Sales follow-ups", anchor: "leads");
 
         return area switch

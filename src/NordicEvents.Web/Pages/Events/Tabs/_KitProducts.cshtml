@@ -3,7 +3,7 @@
 @using NordicEvents.Web.Services
 @*
   Event materials → Product stock: the tests and supplements we take to sell (stock lines priced from the VMS
-  products at the event discount), then the catalogue test kits on the list. Same row style as the materials list.
+  products at the event discount), then the demo test kits on the list. Same row style as the materials list.
 *@
 @{
     var e = Model.Event;
@@ -47,6 +47,8 @@ else
                 @if (Model.CanAdd("stock-lines")) { <a class="btn small" href="@Model.AddLink("stock-lines")">+ Add product</a> }
             </span>
         </div>
+        @if (lines.Count > 0)
+        {
         <div class="drops">
             <div class="drop-stat"><span class="drop">@lines.Count</span><span><b>Products</b>@groups.Select(g => $"{g.Rows.Count} {g.Name.ToLowerInvariant()}").DefaultIfEmpty("none yet").Aggregate((a, b) => $"{a} · {b}")</span></div>
             <div class="drop-stat"><span class="drop t60">@units</span><span><b>Units at the event</b>worth @M(Value(lines)) at the event price</span></div>
@@ -54,6 +56,7 @@ else
             else { <div class="drop-stat"><span class="drop t25">0</span><span><b>To pick</b>from the warehouse</span></div> }
             <div class="drop-stat"><span class="drop @(toConfirm > 0 ? "hot" : "t25")">@toConfirm</span><span><b>Still to confirm</b>@(toConfirm > 0 ? "highlighted below" : "all confirmed")</span></div>
         </div>
+        }
         <p class="muted small">Event discount <strong>@Math.Round((e.StockDiscount ?? 0) * 100, 2)%</strong> · VAT on stock <strong>@Math.Round((e.StockVatRate ?? e.VatRate) * 100, 2)%</strong>@if (e.StockCountDate is not null) { <text> · stock counted @Fmt.Date(e.StockCountDate)</text> }@if (e.StockPreviousEvent is not null) { <text> · coming back from @e.StockPreviousEvent</text> }@if (Model.CanEditDetails) { <text> · </text><a href="@Model.SettingsLink">Change</a> }</p>
         @if (groups.Count == 0)
         {
@@ -88,12 +91,16 @@ else
             }
         }
     </section>
+    var addKit = canKit && planning;
+    var addFromCatalogue = canKit && Model.CanChangeMaterials && !sent;
+    if (kits.Count > 0 || addKit || addFromCatalogue)
+    {
     <section class="card kit-card">
         <div class="card-head">
-            <h3>Test kits from the catalogue <span class="muted small">@kits.Count</span></h3>
+            <h3>Test kits <span class="muted small">@kits.Count</span></h3>
             <span class="row gap wrap">
-                @if (canKit && planning) { <a class="btn-ghost small" href="@Model.AddLink("kit", "d.group=" + Uri.EscapeDataString(MaterialsService.ProductSections[0]))">+ Not in the catalogue</a> }
-                @if (canKit && Model.CanChangeMaterials && !sent) { <a class="btn small" href="/events/@e.Id/catalogue">+ Add from catalogue</a> }
+                @if (addKit) { <a class="btn-ghost small" href="@Model.AddLink("kit", "d.group=" + Uri.EscapeDataString(MaterialsService.ProductSections[0]))">+ Not in the catalogue</a> }
+                @if (addFromCatalogue) { <a class="btn small" href="/events/@e.Id/catalogue">+ Add from catalogue</a> }
             </span>
         </div>
         @if (kits.Count == 0) { <div class="kit-empty">No demo test kits on the list. They go in the day boxes with the rest of the materials.</div> }
@@ -103,4 +110,5 @@ else
             <div class="kit">@foreach (var k in kits) { <partial name="~/Pages/Events/Tabs/_KitRow.cshtml" model="(Model, k)" /> }</div>
         }
     </section>
+    }
 }

@@ -88,7 +88,7 @@ else if (supplements)
                 <p class="s-intro">@SupplementRows.Footnote(c.Intro, e, Model.Supplements.Count)</p></div>
         </div>
         @if (!Model.SeesStock) { <p class="s-empty">You can't see this event's stock, so the list is hidden.</p> }
-        else if (Model.Supplements.Count == 0) { <p class="s-empty">No supplements for sale on this event yet. Add them on the event's Event materials tab → Supplements at the event.</p> }
+        else if (Model.Supplements.Count == 0) { <p class="s-empty">No supplements for sale on this event yet. Add them on the event's Event materials tab → Product stock.</p> }
         else
         {
             <table class="s-table">

@@ -133,7 +133,7 @@
     {
         <section class="card" id="supplements" data-step data-step-title="Supplements">
             <div class="card-head"><h2>Supplements</h2><a class="btn-ghost small" href="/events/@e.Id?tab=kit&view=stock">Change products and prices</a></div>
-            <p class="muted small">The list fills itself from this event's <strong>Supplements at the event</strong> (Event materials tab): manufacturer, product, size, RRP including VAT and the event price. The VAT rate and the event discount come from the event's settings, so a change there updates the sheet.</p>
+            <p class="muted small">The list fills itself from this event's <strong>Product stock</strong> (Event materials tab): manufacturer, product, size, RRP including VAT and the event price. The VAT rate and the event discount come from the event's settings, so a change there updates the sheet.</p>
             <p><strong>@Model.SupplementPreview.Count products</strong> on the sheet now@(Model.SupplementPreview.Count > 0 ? $", starting with {string.Join(", ", Model.SupplementPreview.Select(r => r.Manufacturer).Distinct().Take(4))}" : ". Add them on the event first")</p>
             <div class="form-grid">
                 <label class="field"><span class="field-label">QR text</span><input name="Input.OrderTitle" value="@c.OrderTitle" maxlength="120" /></label>

@@ -63,7 +63,7 @@ public sealed class OfferSheetContent
     public string? Training { get; set; }
     public string? MoreLine { get; set; }
 
-    // SUPPLEMENTS: the rows come live from the event's "Supplements at the event"; these set the words around them
+    // SUPPLEMENTS: the rows come live from the event's Product stock; these set the words around them
     public string? OrderTitle { get; set; }         // "Scan to order supplements"
     public string? OrderTitleBold { get; set; }     // "here at the event"
     public string? Footnote { get; set; }           // {vat} {pct} {country} {event} fill themselves in

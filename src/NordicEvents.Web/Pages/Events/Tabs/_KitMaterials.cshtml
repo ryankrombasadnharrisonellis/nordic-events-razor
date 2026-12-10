@@ -45,9 +45,9 @@
         </span>
     </div>
     <div class="drops" data-stay>
-        <a class="drop-stat" href="@Link("all")"><span class="drop">@live.Count</span><span><b>On the list</b>@(Model.Rights.Money ? $"{Fmt.Money(live.Sum(k => k.Cost ?? 0), cur)} incl. VAT" : "to take")</span></a>
-        <a class="drop-stat" href="@Link("order")"><span class="drop @(Count(1) > 0 ? "hot" : "t60")">@Count(1)</span><span><b>To print / order</b>we have fewer than needed</span></a>
-        <a class="drop-stat" href="@Link("ship")"><span class="drop t60">@Count(2)</span><span><b>Ship from the UK</b>@(e.Courier is null ? "no courier yet" : $"with {e.Courier}")</span></a>
+        <a class="drop-stat" href="@Link("all")"><span class="drop">@live.Count</span><span><b>To take</b>@(Model.Rights.Money ? $"{Fmt.Money(live.Sum(k => k.Cost ?? 0), cur)} incl. VAT" : "to take")</span></a>
+        <a class="drop-stat" href="@Link("order")"><span class="drop t60">@Count(1)</span><span><b>To print / order</b>we have fewer than needed</span></a>
+        <a class="drop-stat" href="@Link("ship")"><span class="drop t25">@Count(2)</span><span><b>Ship from the UK</b>@(e.Courier is null ? "no courier yet" : $"with {e.Courier}")</span></a>
         <a class="drop-stat" href="@Link("nowhere")"><span class="drop @(Count(3) > 0 ? "hot" : "t25")">@Count(3)</span><span><b>No location yet</b>find out where these are</span></a>
         <a class="drop-stat" href="@Link("clashes")"><span class="drop @(shortCount > 0 ? "hot" : "t25")">@Count(4)</span><span><b>Booked elsewhere</b>@(shortCount > 0 ? $"{shortCount} short for these dates" : "by another event")</span></a>
     </div>
