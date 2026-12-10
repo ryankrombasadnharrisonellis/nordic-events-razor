@@ -45,12 +45,12 @@ async function fillVisible(page, n) {
   const eventLinks = await page.$$eval('a', (as) => as.filter((a) => /^\/events\/c[a-z0-9]+$/.test(new URL(a.href).pathname) && /Open event/.test(a.textContent)).map((a) => new URL(a.href).pathname));
   const picks = [...new Set(eventLinks)].slice(0, 6);
   const tabs = ['tasks', 'staff', 'agenda', 'food', 'kit', 'budget', 'attendees', 'sales', 'post', 'files'];
-  const sources = [...picks.flatMap((e) => tabs.map((t) => `${e}?tab=${t}`)), '/speakers', '/suppliers', '/suppliers?tab=venues', '/staff', '/catalogue', '/design', '/catalogue/lists', '/checklists', '/events'];
+  const sources = [...picks.flatMap((e) => tabs.map((t) => `${e}?tab=${t}`)), '/speakers', '/suppliers', '/suppliers?tab=venues', '/staff', '/catalogue', '/checklists', '/events'];
   const forms = new Map();
   for (const src of sources) {
     await page.goto(`${BASE}${src}`);
     const links = await page.$$eval('main a[href]', (as, edit) => as.filter((a) => edit
-      ? /\/(records\/[a-zA-Z]+|speakers|suppliers|venues|staff|catalogue|design)\/c[a-z0-9]{20,}(\/edit)?(\?|$)/.test(a.href) && !/^\s*\+/.test(a.textContent)
+      ? /\/(records\/[a-zA-Z]+|speakers|suppliers|venues|staff)\/c[a-z0-9]{20,}(\/edit)?(\?|$)/.test(a.href) && !/^\s*\+/.test(a.textContent)
       : /^\s*\+/.test(a.textContent)).map((a) => [(edit ? 'edit ' : '') + a.textContent.trim().replace(/\s+/g, ' ').slice(0, 40), a.href]), !!process.env.EDIT);
     for (const [text, href] of links) {
       const key = process.env.EDIT ? new URL(href).pathname.replace(/c[a-z0-9]{20,}/g, ':id') : `${text}|${new URL(href).pathname.replace(/c[a-z0-9]{20,}/g, ':id')}`;

@@ -53,8 +53,6 @@ builder.Services.AddRazorPages(o => { o.Conventions.AddPageRoute("/Events/Edit",
     o.Conventions.AddPageRoute("/Suppliers/Edit", "/suppliers/new");
     o.Conventions.AddPageRoute("/Suppliers/Edit", "/venues/new");
     o.Conventions.AddPageRoute("/Suppliers/Edit", "/venues/{id}/edit");
-    o.Conventions.AddPageRoute("/Catalogue/Edit", "/catalogue/new");
-    o.Conventions.AddPageRoute("/Catalogue/ListEdit", "/catalogue/lists/new");
 });
 
 // Behind Railway's proxy: trust X-Forwarded-Proto so the app knows the page is https (secure cookies)

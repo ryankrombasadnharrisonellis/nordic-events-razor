@@ -123,12 +123,12 @@ async function login(browser, username, width = 1280) {
     const person = await db.eventStaff.findFirst({ where: { eventId: ev.id, userId: user.id } });
     assert.ok(person, 'added from step 1'); made.staff.push(person.id);
     log('Add someone: "Add to the event" in the hero on step 1 adds them');
-    for (const url of ['/speakers/new', '/catalogue/new', '/suppliers/new', '/venues/new', '/staff/new', `/events/${ev.id}/edit`, '/events/new']) {
+    for (const url of ['/speakers/new', '/suppliers/new', '/venues/new', '/staff/new', `/events/${ev.id}/edit`, '/events/new']) {
       await p.goto(R + url);
       assert.equal(await p.locator('.hero-actions button[type="submit"]').count(), 1, `${url}: one submit at the top`);
       assert.equal(await p.locator('.form-bar button[type="submit"]').count(), 0, `${url}: none at the bottom`);
     }
-    log('speaker, catalogue item, edit event, new event: Add / Save at the top only');
+    log('speaker, supplier, venue, staff, edit event, new event: Add / Save at the top only');
 
     // ── Staff: only with an open Venue task ──
     const staff = await db.user.findFirst({ where: { role: 'STAFF', active: true, eventAccess: { none: {} } } });

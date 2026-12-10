@@ -5,33 +5,20 @@
     var tab = Model.Current;
     var plan = Model.PlanEvent;
     var planSent = plan is not null && MaterialsService.Sent(plan.Kit); // its materials have gone out: nothing more can be booked
-    var list = Model.ListBeingMade;
-    ViewData["Title"] = plan is not null ? "Add event materials" : list is not null ? "Add items to a packing checklist" : "Catalogue & warehouse";
-    ViewData["Subtitle"] = plan?.Name ?? list?.Name ?? "Browse everything we take to events, pick it for an event, and see where it is.";
+    ViewData["Title"] = plan is not null ? "Add event materials" : "Catalogue";
+    ViewData["Subtitle"] = plan?.Name ?? "Browse everything we take to events, pick it for an event, and see where it is.";
     var pickedId = TempData["CatalogueItem"] as string;
     var pickedMessage = TempData["CatalogueAdded"] as string;
     var pickedProblem = TempData["CatalogueProblem"] as string;
-    var browse = Model.Link(plan: null, list: null);
+    var browse = Model.Link(plan: null);
     var stockTabs = new[] { "banners", "large", "stands", "equipment" };
     var moneyTabs = new[] { "offers", "pricelists" };
-    var stopLabel = plan is not null ? "Stop planning" : "Stop packing";
 }
 @section HeroActions {
     @if (plan is not null)
     {
-        <a class="btn-ghost" href="@browse">← @stopLabel</a>
+        <a class="btn-ghost" href="@browse">← Stop planning</a>
         <a class="btn" href="/events/@plan.Id?tab=kit">View event materials</a>
-    }
-    else if (list is not null)
-    {
-        <a class="btn-ghost" href="@browse">← @stopLabel</a>
-        <a class="btn" href="/catalogue/lists/@list.Id">View checklist</a>
-    }
-    else
-    {
-        <a class="btn-ghost" href="/warehouse">Dispatch & returns</a>
-        <a class="btn-ghost" href="/catalogue/lists">Packing checklists</a>
-        if (Model.CanEdit) { <a class="btn" href="/catalogue/new">+ Add to the catalogue</a> }
     }
 }
 @section HeroExtra {
@@ -45,78 +32,42 @@
         }
     </nav>
 }
-@if (plan is not null || list is not null)
+@if (plan is not null)
 {
-    <div class="catalogue-pick-bar @(plan is not null ? "is-plan" : "is-list")" role="region" aria-label="What you are picking for">
-        <a class="pick-back" href="@browse" title="@stopLabel" aria-label="@stopLabel and go back to the catalogue">←</a>
+    <div class="catalogue-pick-bar is-plan" role="region" aria-label="What you are picking for">
+        <a class="pick-back" href="@browse" title="Stop planning" aria-label="Stop planning and go back to the catalogue">←</a>
         <div class="catalogue-pick-context">
-            <span class="pick-kicker">@(plan is not null ? "Adding to the event's materials" : list!.Event is not null ? $"Packing checklist · {list.Event.Name}" : "Packing checklist")</span>
-            <strong>@(plan?.Name ?? list?.Name)</strong>
+            <span class="pick-kicker">Adding to the event's materials</span>
+            <strong>@plan.Name</strong>
             <span class="small" data-pick-summary>
                 @if (planSent) { <text>Materials already sent · nothing more can be booked for this event</text> }
-                else if (plan is not null) { <text>@Model.PlanItemsOnList @(Model.PlanItemsOnList == 1 ? "item" : "items") on the materials list · stock is booked for the event's dates</text> }
-                else if (list is not null) { <text>@list.Items.Count @(list.Items.Count == 1 ? "item" : "items") · @list.Items.Sum(x => x.Quantity) pieces · stock stays available</text> }
+                else { <text>@Model.PlanItemsOnList @(Model.PlanItemsOnList == 1 ? "item" : "items") on the materials list · stock is booked for the event's dates</text> }
             </span>
         </div>
-        @if (plan is not null)
-        {
-            <form method="get" class="pick-next">
-                <input type="hidden" name="tab" value="@tab.Key" />
-                <input type="hidden" name="for" value="@plan.Id" />
-                <label for="pick-checklist">Packing checklist for this event</label>
-                <select id="pick-checklist" name="use" data-autosubmit required>
-                    <option value="">Choose or start one</option>
-                    <option value="new">+ New packing checklist</option>
-                    @foreach (var l in Model.EventLists) { <option value="@l.Id">@l.Name</option> }
-                </select>
-                <noscript><button type="submit" class="btn-ghost small">Open</button></noscript>
-            </form>
-        }
         <div class="catalogue-pick-actions">
-            <a class="btn small" href="@(plan is not null ? $"/events/{plan.Id}?tab=kit" : $"/catalogue/lists/{list!.Id}")">@(plan is not null ? "View materials" : "View checklist")</a>
-            @if (list is not null) { <a class="btn-ghost small" href="/catalogue/lists">All checklists</a> }
-            <a class="btn-ghost small pick-stop" href="@browse">✕ @stopLabel</a>
+            <a class="btn small" href="/events/@plan.Id?tab=kit">View materials</a>
+            <a class="btn-ghost small pick-stop" href="@browse">✕ Stop planning</a>
         </div>
     </div>
 }
-@if (Model.CanEdit && plan is null && list is null)
+else if (Model.CanEdit && Model.Upcoming.Count > 0)
 {
-    var upcomingIds = Model.Upcoming.Select(e => e.Id).ToHashSet();
     <section class="catalogue-planner" aria-labelledby="planner-title">
         <div class="planner-head">
             <h2 id="planner-title">Plan for an event</h2>
-            <p>Choose the event, then what you are doing. You can stop at any time with <b>← Stop</b>.</p>
+            <p>Choose the event, then add what it needs. Stock is booked for the event's dates. You can stop at any time with <b>← Stop planning</b>.</p>
         </div>
-        <form method="get" class="planner-steps" data-planner>
+        <form method="get" class="planner-steps">
             <input type="hidden" name="tab" value="@tab.Key" />
             <div class="planner-step">
-                <label for="plan-for"><span class="step-no" aria-hidden="true">1</span> Which event?</label>
-                <select id="plan-for" name="for" required>
+                <label for="plan-for">Which event?</label>
+                <select id="plan-for" name="plan" required>
                     <option value="">Choose an event</option>
                     @foreach (var e in Model.Upcoming) { <option value="@e.Id">@e.Name · @Fmt.DayMonth(e.StartDate)</option> }
-                    <option value="none">Not for one event (a general checklist)</option>
-                </select>
-            </div>
-            <div class="planner-step">
-                <label for="plan-use"><span class="step-no" aria-hidden="true">2</span> What are you doing?</label>
-                <select id="plan-use" name="use" required aria-describedby="planner-hint">
-                    <option value="">Choose what to do</option>
-                    <option value="materials" data-needs-event>Add to the event's materials (books stock)</option>
-                    <option value="new">Start a new packing checklist</option>
-                    @if (Model.Lists.Count > 0)
-                    {
-                        <optgroup label="Carry on a packing checklist">
-                            @foreach (var (l, n) in Model.Lists)
-                            {
-                                <option value="@l.Id" data-event="@(l.EventId is not null && upcomingIds.Contains(l.EventId) ? l.EventId : "none")">@l.Name · @n items</option>
-                            }
-                        </optgroup>
-                    }
                 </select>
             </div>
             <button type="submit" class="btn planner-go">Start →</button>
         </form>
-        <p class="planner-hint small" id="planner-hint">Event materials book stock for the event's dates. Packing checklists leave stock available.</p>
     </section>
 }
 <div class="catalogue-tools">
@@ -124,7 +75,6 @@
         <input type="hidden" name="tab" value="@tab.Key" />
         @if (Model.Section is not null) { <input type="hidden" name="section" value="@Model.Section" /> }
         @if (plan is not null) { <input type="hidden" name="plan" value="@plan.Id" /> }
-        @if (list is not null) { <input type="hidden" name="list" value="@list.Id" /> }
         <div class="catalogue-search-row">
             <input class="catalogue-query" type="search" name="q" value="@Model.Q" placeholder="Search @tab.Title.ToLowerInvariant()…" aria-label="Search @tab.Title.ToLowerInvariant()" />
             <button type="submit" class="btn-ghost">Search</button>
@@ -209,7 +159,7 @@
                     > 0 => $"{left} free to send{(plan!.DatesTbc ? "" : " for these dates")}",
                     _ => null,
                 };
-                <article class="cat-card@(c.OnEvent > 0 || (list is not null && c.OnList > 0) ? " on-list" : "")" id="item-@i.Id">
+                <article class="cat-card@(c.OnEvent > 0 ? " on-list" : "")" id="item-@i.Id">
                     <a class="cat-card-img" href="@open" aria-label="Open @i.Name"><partial name="_Thumb" model='(i, "lg")' />@if (i.Image2Url is not null) { <span class="catalogue-sides">2 views</span> }</a>
                     <div class="cat-card-body">
                         <a class="link-like strong" href="@open">@i.Name</a>
@@ -220,17 +170,6 @@
                             @if (stock is not null) { <span class="small @(CatalogueRules.NotCounted(i) ? "text-amber" : "muted")">@stock</span> }
                             @if (Model.InTransit.GetValueOrDefault(i.Id) is > 0 and var moving) { <a class="badge blue" href="/catalogue/@i.Id#whereabouts">@moving in transit</a> }
                         </div>
-                        @if (list is not null)
-                        {
-                            <form method="post" action="@(Model.Link())&amp;handler=AddToList" asp-antiforgery="true" class="cat-add" data-pick-form>
-                                @if (c.OnList > 0) { <span class="badge green">On the list · @c.OnList</span> }
-                                <input type="hidden" name="itemId" value="@i.Id" />
-                                <div class="row gap">
-                                    <input type="number" min="1" max="100000" name="quantity" value="@qty" aria-label="Quantity of @i.Name" class="qty" required />
-                                    <button type="submit" class="btn small">@(c.OnList > 0 ? "Add more" : "Add to checklist")</button>
-                                </div>
-                            </form>
-                        }
                         @if (plan is not null && !planSent)
                         {
                             <form method="post" action="@(Model.Link())&amp;handler=Add" asp-antiforgery="true" class="cat-add" data-pick-form>
@@ -256,7 +195,4 @@
             }
         </div>
     </section>
-}
-@section Scripts {
-    <script src="~/js/catalogue-planner.js" asp-append-version="true"></script>
 }

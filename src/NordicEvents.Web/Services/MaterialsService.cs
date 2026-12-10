@@ -58,19 +58,8 @@ public class MaterialsService(AppDb db)
                 row = new EventKitItem { EventId = eventId, CatalogueItemId = item.Id, Quantity = quantity, DayBox = dayBox, Status = status, SortOrder = await db.Kit.CountAsync(k => k.EventId == eventId) };
                 db.Kit.Add(row);
             }
-            var job = false;
-            if (item.Kind == MaterialKind.Design && !await db.DesignJobs.AnyAsync(j => j.EventId == eventId && j.CatalogueItemId == item.Id))
-            {
-                db.DesignJobs.Add(new DesignJob
-                {
-                    Title = $"{item.Section ?? item.Name} – {e.Name}", Type = "Adapt for this event", EventId = eventId, CatalogueItemId = item.Id, Copies = quantity,
-                    NeededBy = (e.ShipBy ?? e.StartDate).AddDays(-3), RequestedById = me.Id,
-                    Markets = string.Join(" · ", new[] { e.Country, item.Language }.Where(x => !string.IsNullOrEmpty(x))) is { Length: > 0 } m ? m : null,
-                });
-                job = true;
-            }
             await db.SaveChangesAsync();
-            summary = $"Added {quantity}× {item.Name} to the materials list{(job ? " (design request sent)" : "")}";
+            summary = $"Added {quantity}× {item.Name} to the materials list";
             db.Activities.Add(new Activity { EventId = eventId, UserId = me.Id, Action = "created", Entity = "EventKitItem", EntityId = row.Id, Summary = summary });
             await db.SaveChangesAsync();
         });

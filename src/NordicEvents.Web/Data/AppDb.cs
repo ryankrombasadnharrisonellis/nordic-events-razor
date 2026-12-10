@@ -53,10 +53,6 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
     public DbSet<AssetMovement> AssetMovements => Set<AssetMovement>();
     public DbSet<BoxItem> BoxItems => Set<BoxItem>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
-    public DbSet<DesignJob> DesignJobs => Set<DesignJob>();
-    public DbSet<DesignAttachment> DesignAttachments => Set<DesignAttachment>();
-    public DbSet<CatalogueList> CatalogueLists => Set<CatalogueList>();
-    public DbSet<CatalogueListItem> CatalogueListItems => Set<CatalogueListItem>();
 
     // One shared translator: EF Core compares options between DbContexts, and a new instance per request
     // would make it build a new internal service provider every time (it refuses after 20)
@@ -93,7 +89,6 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
         o.MapEnum<MaterialKind>("MaterialKind", nameTranslator: t);
         o.MapEnum<StockMovementType>("StockMovementType", nameTranslator: t);
         o.MapEnum<CatalogueCategory>("CatalogueCategory", nameTranslator: t);
-        o.MapEnum<DesignJobStatus>("DesignJobStatus", nameTranslator: t);
         o.MapEnum<MovementStatus>("MovementStatus", nameTranslator: t);
     }
 
@@ -136,8 +131,6 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
         m.Entity<Asset>().HasMany(x => x.Movements).WithOne(x => x.Asset).HasForeignKey(x => x.AssetId);
         m.Entity<AssetMovement>().Property(x => x.Destination).HasColumnType("jsonb");
         m.Entity<CatalogueItem>().HasOne(x => x.MadeForEvent).WithMany().HasForeignKey(x => x.MadeForEventId);
-        m.Entity<CatalogueList>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.ListId);
-        m.Entity<CatalogueList>().HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById);
         m.Entity<DocumentFile>().HasKey(x => x.DocumentId);
         m.Entity<DocumentFile>().HasOne<Document>().WithOne().HasForeignKey<DocumentFile>(x => x.DocumentId);
         m.Entity<EventGuide>().ToTable("EventGuide", "event_guides");
@@ -148,8 +141,6 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
         m.Entity<Asset>().HasMany(x => x.Items).WithOne(x => x.Asset).HasForeignKey(x => x.AssetId);
         m.Entity<OfferSheet>().Property(x => x.Content).HasColumnType("jsonb");
         m.Entity<EventGuide>().Property(x => x.Content).HasColumnType("jsonb");
-        m.Entity<DesignJob>().HasMany(x => x.Attachments).WithOne().HasForeignKey(x => x.JobId);
-        m.Entity<DesignJob>().HasOne(x => x.RequestedBy).WithMany().HasForeignKey(x => x.RequestedById);
 
         foreach (var entity in m.Model.GetEntityTypes())
         {

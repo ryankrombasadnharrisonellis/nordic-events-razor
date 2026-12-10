@@ -30,7 +30,6 @@ public static class TaskWork
         if (Has("badge")) return Page($"/events/{ev}/badges", "Name badges", r.Sees("attendees"));
         if (Has("joining instructions", "joining link")) return Page($"/events/{ev}/guides", "Delegate guide", r.Sees("agenda"));
         if (Has("brief the team")) return Page($"/events/{ev}/guides", "Staff handbook", r.Sees("agenda"));
-        if (Has("design request")) return Page($"/design?eventId={ev}", "Design requests", r.Sees("kit"));
         // Jobs with a place on a tab
         if (Has("final numbers")) return Tab("venue", "Final numbers", anchor: "venue-numbers") ?? Tab("attendees", "Attendees");
         if (Has("hotel")) return Tab("staff", "Hotel nights", "nights");

@@ -19,13 +19,12 @@
     var sections = new (string Heading, (string Href, string Text, bool Ready)[] Links)[]
     {
         ("Planning", [("/", "Dashboard", true), ("/events", "Events", true), ("/tasks", "Tasks", true), ("/staff", "Staff", true), ("/speakers", "Speakers", true)]),
-        ("Materials", [("/catalogue", "Catalogue & warehouse", true), ("/boxes", "Box tracker", true), ("/shipping", "Shipping", false), ("/design", "Design requests", true)]),
+        ("Materials", [("/catalogue", "Catalogue", true), ("/boxes", "Box tracker", true), ("/shipping", "Shipping", false)]),
         ("Business", [("/pricing", "Products & pricing", true), ("/suppliers", "Suppliers & venues", true), .. (me?.Role == Role.Admin ? new[] { ("/reports", "Reports & ROI", true) } : [])]),
     };
     bool Active(string href) => href switch
     {
         "/" => path == "/",
-        "/catalogue" => Context.Request.Path.StartsWithSegments("/catalogue") || Context.Request.Path.StartsWithSegments("/warehouse"),
         "/pricing" => Context.Request.Path.StartsWithSegments("/pricing"),
         _ => path.StartsWith(href, StringComparison.OrdinalIgnoreCase)
     };

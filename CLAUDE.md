@@ -7,6 +7,10 @@ CLAUDE.md for the product, design rules and branding - they all apply here). Pro
 **Separate projects:** this is not the Nordic Health supplements website or its Razor port
 (`~/Projects/nordic-health-site`, `~/Projects/nordic-health-razor`). Never read from, write to or share code with them.
 
+**Design & Marketing Hub:** the design team's hub (`NordicDesign2/design-marketing-hub`, Gabby's; read-only copy at
+`~/Projects/design-marketing-hub`) owns design requests, catalogue items and codes, stock counts and stock takes,
+packing checklists and warehouse packing / dispatch. Don't rebuild those here, and never change the hub's code.
+
 ## Rules
 - Port whole screens, one increment at a time; update PORTING.md (status + what was verified) after each.
 - Same rules on the server as the Node app: access via `Security/Access.cs` (mirror of `server/lib/access.js`),

@@ -10,21 +10,11 @@
     var picture = SimpleForm.WebLink(side2 ? i.Image2Url : i.ImageUrl);
     var qty = CatalogueRules.DefaultQty(i);
     var side = side2 ? 1 : 0;
-    var artworkOnly = i.StoredAt?.Equals("Artwork only", StringComparison.OrdinalIgnoreCase) == true;
     var notCounted = CatalogueRules.NotCounted(i);
     var market = string.Join(" · ", new[] { i.Language, i.Region }.Where(value => !string.IsNullOrWhiteSpace(value)));
 }
 @section HeroActions {
     <a class="btn-ghost" href="@Model.Back#item-@i.Id">← Back to catalogue</a>
-    @if (Model.CanEdit) { <a class="btn-ghost" href="/catalogue/@i.Id/edit">Edit details</a> }
-    @if (Model.ListBeingMade is not null && i.Active)
-    {
-        <form method="post" action="@Model.ItemUrl(i.Id, side, "AddToList")" asp-antiforgery="true" class="inline-form">
-            <label class="sr-only" for="list-quantity">Quantity</label>
-            <input id="list-quantity" class="qty" type="number" name="quantity" value="@qty" min="1" max="100000" required />
-            <button type="submit" class="btn">Add to checklist</button>
-        </form>
-    }
     @if (Model.PlanEvent is not null && i.Active)
     {
         <form method="post" action="@Model.ItemUrl(i.Id, side, "Add")" asp-antiforgery="true" class="inline-form">
@@ -88,35 +78,7 @@
                     <dt>Owned</dt><dd>@if (notCounted) { <span class="text-amber">Not counted yet</span> } else { @i.StockOnHand }</dd>
                     <dt>Stored at</dt><dd>@(i.StoredAt ?? "Location unrecorded")</dd>
                 </dl>
-                @if (artworkOnly && i.StockOnHand == 0) { <p class="muted small">Only the artwork is recorded. If physical copies exist, record the count and storage location here.</p> }
-                @if (Model.CanEdit)
-                {
-                    <details class="tab-extra">
-                        <summary>Recount</summary>
-                        <form method="post" action="@Model.ItemUrl(i.Id, side, "Stock")" asp-antiforgery="true" class="row gap wrap catalogue-stock-form">
-                            <label class="field"><span>Stock count</span><input type="number" min="0" class="qty" name="stockOnHand" value="@i.StockOnHand" required /></label>
-                            <label class="field"><span>Note (optional)</span><input name="note" maxlength="200" /></label>
-                            <button type="submit" class="btn small">Save count</button>
-                        </form>
-                    </details>
-                    <details class="tab-extra">
-                        <summary>Move stock</summary>
-                        <form method="post" action="@Model.ItemUrl(i.Id, side, "Stock")" asp-antiforgery="true" class="row gap wrap catalogue-stock-form">
-                            <div class="field">
-                                <label for="stock-destination">Destination</label>
-                                <select id="stock-destination" name="storedAt">
-                                    <option value="">Choose a location…</option>
-                                    @foreach (var place in Model.StoragePlaces)
-                                    {
-                                        <option value="@place">@place</option>
-                                    }
-                                </select>
-                            </div>
-                            <label class="field"><span>Or enter a new location</span><input name="newLocation" maxlength="300" /></label>
-                            <button type="submit" class="btn small">Save location</button>
-                        </form>
-                    </details>
-                }
+                <p class="muted small">Recounts and moves are done in the Design &amp; Marketing Hub.</p>
             </section>
         }
         @if (Model.Trackable || Model.InBoxes.Count > 0)
@@ -175,16 +137,6 @@
                 @foreach (var v in Model.Versions) { <li><a href="@Model.ItemUrl(v.Id)">@v.Name</a><span class="muted small">@string.Join(" · ", new[] { v.Sku, v.Language, v.Region ?? v.BrandLabel }.Where(x => !string.IsNullOrEmpty(x)))</span></li> }
             </ul>
         }
-    </section>
-    <section class="card">
-        <div class="card-head"><h3>Design requests</h3><a class="btn-ghost small" href="/design?itemId=@i.Id">Open requests</a></div>
-        @if (Model.Jobs.Count > 0)
-        {
-            <ul class="list compact">
-                @foreach (var j in Model.Jobs) { <li><a href="/design/@j.Id">@j.Title</a>@if (j.Event is { } je) { <span class="muted small">@je.Name</span> }</li> }
-            </ul>
-        }
-        else { <p class="muted small">No design requests for this item.</p> }
     </section>
     @if (Model.HasStock || Model.History.Count > 0)
     {

@@ -449,18 +449,6 @@ tbody tr:hover { background: var(--tint-10); }
 }
 
 /* Warehouse and price sheets */
-.warehouse-summary, .warehouse-shortcuts, .warehouse-jobs { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
-.warehouse-summary { margin-bottom: var(--space-4); }
-.warehouse-metric { display: grid; gap: var(--space-1); padding: var(--space-4) var(--space-5); border: 0; border-top: 3px solid var(--c-primary); border-radius: var(--radius); box-shadow: var(--shadow); background: var(--c-surface); color: var(--c-primary-deep); text-align: left; font-family: var(--font-head); }
-button.warehouse-metric { cursor: pointer; }
-.warehouse-metric[aria-pressed=true], button.warehouse-metric:hover { background: var(--c-primary-soft); }
-.warehouse-metric strong { font-size: var(--fs-2xl); }
-.warehouse-metric.late { border-color: var(--c-red); color: var(--c-red); }
-.warehouse-job { padding: var(--space-4); border-radius: var(--radius-sm); background: var(--c-surface-2); border-left: 3px solid var(--c-primary-mid); }
-.warehouse-job.late { border-left-color: var(--c-red); }
-.warehouse-job h3 { color: var(--c-primary-deep); margin: var(--space-2) 0 var(--space-1); }
-.warehouse-job-details { flex-wrap: wrap; margin: var(--space-3) 0; }
-.warehouse-empty { padding: var(--space-5); background: var(--c-surface-2); border-radius: var(--radius-sm); color: var(--c-muted); }
 .people-workspace { display: grid; gap: var(--space-3); }
 .people-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); gap: var(--space-2); }
 .people-summary button { display: grid; justify-items: start; align-content: start; gap: var(--space-1); text-align: left; font: inherit; font-weight: 600; border: 0; border-radius: var(--radius-sm); padding: var(--space-3); background: var(--c-surface); box-shadow: var(--shadow); color: var(--c-text); cursor: pointer; }
@@ -856,10 +844,6 @@ button.chip:hover { border-color: var(--c-primary); }
 .image-drop { position: relative; display: grid; gap: 2px; justify-items: center; text-align: center; padding: var(--space-4); border: 2px dashed var(--c-border); border-radius: var(--radius); background: var(--c-surface-2); cursor: pointer; }
 .image-drop:hover, .image-drop.over, .image-drop:focus-within { border-color: var(--c-primary); background: var(--c-primary-soft); }
 .image-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.image-thumbs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--space-2); }
-.image-thumbs li { position: relative; display: grid; gap: 2px; justify-items: center; }
-.image-thumbs img { width: 96px; height: 96px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--c-border); background: var(--c-surface); }
-.image-thumbs .badge { position: absolute; top: 4px; left: 4px; }
 .design-pic-wrap { display: grid; gap: 2px; justify-items: center; flex: 0 0 auto; }
 .design-pic { position: relative; flex: 0 0 auto; display: block; width: 64px; height: 64px; padding: 0; border: 1px solid var(--c-border); border-radius: var(--radius-sm); background: var(--c-surface-2); overflow: hidden; font: inherit; }
 .design-pic.xs { width: 36px; height: 36px; }
@@ -1025,7 +1009,6 @@ button.design-pic:hover .design-pic-plus, button.design-pic:focus-visible .desig
 .section-toggle { font: inherit; font-family: var(--font-head); font-weight: 600; color: var(--c-primary-deep); background: none; border: 0; padding: 0; cursor: pointer; }
 .materials-sheet .item-cell { min-width: 220px; }
 .materials-sheet .notes-cell { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cell-input { width: 72px; text-align: right; padding: 4px 6px; }
 .zones-heading { margin: 0 0 4px; font-size: var(--fs-sm); color: var(--c-primary-deep); }
 .materials-sheet td.calc.small { white-space: nowrap; }
 .speaker-photo { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
@@ -1033,33 +1016,6 @@ button.design-pic:hover .design-pic-plus, button.design-pic:focus-visible .desig
 .kit-globe { overflow: hidden; border-radius: 50%; }
 
 /* Printable catalogue lists */
-.list-tools { margin-bottom: var(--space-3); }
-.print-list { background: var(--c-surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: clamp(16px, 4vw, 36px); }
-.print-list-head { display: flex; justify-content: space-between; align-items: start; gap: var(--space-3); flex-wrap: wrap; padding-bottom: var(--space-3); border-bottom: 2px solid var(--c-primary); margin-bottom: var(--space-3); }
-.print-list-head h2 { margin: 0; color: var(--c-primary-deep); font-size: clamp(var(--fs-xl), 3vw, 30px); }
-.print-list-head img { width: 148px; height: auto; }
-.print-list-notes { white-space: pre-line; margin: var(--space-2) 0 0; }
-.print-list-group h3 { font-size: var(--fs-sm); color: var(--c-primary); text-transform: uppercase; letter-spacing: .05em; margin: var(--space-4) 0 var(--space-2); }
-.print-list-table { width: 100%; border-collapse: collapse; }
-.print-list-table th { text-align: left; font-size: var(--fs-xs); color: var(--c-primary-deep); border-bottom: 1px solid var(--c-primary); padding: var(--space-2); }
-.print-list-table td { border-bottom: 1px solid var(--c-border); padding: var(--space-2); vertical-align: middle; }
-.print-list-table tr.ticked td { background: var(--c-green-soft); }
-.print-list-table tr.ticked .strong { text-decoration: line-through; text-decoration-color: var(--c-muted); }
-.print-list-table .tick-col { width: 36px; text-align: center; }
-.print-list-table .tick-col input { width: 20px; height: 20px; }
-.print-list-table input.no-print-input:not(.cell-input) { width: 100%; min-width: 120px; }
-.print-box, .print-only-inline { display: none; }
-.print-list-sign { grid-template-columns: repeat(2, 1fr); }
-@media print {
-  .print-list { box-shadow: none; padding: 0; font-size: 10pt; }
-  .print-list-table .no-print-col, .print-list-table .no-print-input, .print-list-table input[type=checkbox] { display: none !important; }
-  .print-box { display: inline-block; width: 14px; height: 14px; border: 1.5px solid #000; }
-  .print-only-inline { display: inline; }
-  .print-list-table tr { break-inside: avoid; }
-  .print-list-table tr.ticked td { background: none; }
-  .print-list-table tr.ticked .strong { text-decoration: none; }
-  .list-tools { display: none !important; }
-}
 
 /* Small tables scroll sideways inside their card on a phone instead of widening the page */
 @media (max-width: 640px) {

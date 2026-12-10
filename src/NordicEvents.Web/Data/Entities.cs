@@ -664,33 +664,6 @@ public class AssetMovement
     public Shipment? Shipment { get; set; }
 }
 
-// A named list of catalogue items to print and tick off ("Roadshow van - everything"); it books no stock
-public class CatalogueList
-{
-    public string Id { get; set; } = Ids.New();
-    public string Name { get; set; } = "";
-    public string? Notes { get; set; }
-    public string? EventId { get; set; }
-    public string? CreatedById { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
-    public Event? Event { get; set; }
-    public User? CreatedBy { get; set; }
-    public List<CatalogueListItem> Items { get; set; } = [];
-}
-
-public class CatalogueListItem
-{
-    public string Id { get; set; } = Ids.New();
-    public string ListId { get; set; } = "";
-    public string CatalogueItemId { get; set; } = "";
-    public int Quantity { get; set; } = 1;
-    public string? Note { get; set; }
-    public bool Checked { get; set; }
-    public int SortOrder { get; set; }
-    public CatalogueItem? CatalogueItem { get; set; }
-}
-
 public class CateringOrder
 {
     public string Id { get; set; } = Ids.New();
@@ -841,42 +814,6 @@ public class StockMovement
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public Event? Event { get; set; }
     public User? User { get; set; }
-}
-
-// A request to the design team (Design requests board in the Node app): made when a design item goes on an event's list
-public class DesignJob
-{
-    public string Id { get; set; } = Ids.New();
-    public string Title { get; set; } = "";
-    public string Type { get; set; } = "";
-    public DesignJobStatus Status { get; set; } = DesignJobStatus.New;
-    public string? EventId { get; set; }
-    public string? CatalogueItemId { get; set; }
-    public string? Markets { get; set; }
-    public int? Copies { get; set; }
-    public DateTime? NeededBy { get; set; }
-    public string? Notes { get; set; }
-    public string? AssignedTo { get; set; } // designer's name
-    public string? RequestedById { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
-    public Event? Event { get; set; }
-    public CatalogueItem? CatalogueItem { get; set; }
-    public User? RequestedBy { get; set; }
-    public List<DesignAttachment> Attachments { get; set; } = [];
-}
-
-// A picture on a design request, kept in the database
-public class DesignAttachment
-{
-    public string Id { get; set; } = Ids.New();
-    public string JobId { get; set; } = "";
-    public string FileName { get; set; } = "";
-    public string MimeType { get; set; } = "";
-    public int Size { get; set; }
-    public byte[] Data { get; set; } = [];
-    public string? UploadedById { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
 // The delegate guide or staff handbook of one event (own schema, see db/2026-12-02-event-guides.sql).

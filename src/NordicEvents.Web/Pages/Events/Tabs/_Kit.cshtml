@@ -19,7 +19,6 @@
     var locations = Kinds.Locations(e.City);
     var statuses = Enum.GetValues<KitStatus>().Select(s => new Opt(Fmt.Code(s), Fmt.Label(s))).ToList();
 }
-<div class="toolbar"><a class="btn-ghost small" href="/design?eventId=@e.Id">Design requests for this event</a></div>
 <nav class="seg sub-views" aria-label="Event materials views" data-stay>
     @foreach (var (key, title) in views)
     {
