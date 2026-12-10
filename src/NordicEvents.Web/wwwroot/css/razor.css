@@ -126,6 +126,7 @@ a.badge { text-decoration: none; }
 .catalogue-search { display: grid; gap: var(--space-2); }
 .catalogue-search-row, .catalogue-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .catalogue-filters select { flex: 1 1 10rem; }
+.catalogue-source { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: calc(-1 * var(--space-2)) 0 var(--space-4); }
 .catalogue-shown { min-width: 5.5rem; text-align: right; }
 .catalogue-search input, .catalogue-search select, .catalogue-search button {
   min-height: 40px;

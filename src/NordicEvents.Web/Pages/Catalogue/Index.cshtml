@@ -111,6 +111,16 @@ else if (Model.CanEdit && Model.Upcoming.Count > 0)
         </div>
     </form>
 </div>
+@if (Model.Hub.On && plan is null)
+{
+    var st = Model.HubStatus;
+    <form method="post" asp-page-handler="Pull" class="catalogue-source small">
+        <span>Items, pictures@(Model.Hub.SignsIn ? " and stock counts" : "") come from the <b>Design &amp; Marketing Hub</b>.</span>
+        @if (st.LastSuccess is { } done) { <span class="muted">Updated @Fmt.DayMonth(done) at @Tz.Time(done, "Europe/London") (UK).</span> }
+        @if (st.Failed) { <span class="badge amber">@st.Message</span> }
+        @if (Model.CanPull) { <button type="submit" class="btn-ghost small">Update now</button> }
+    </form>
+}
 
 @if (Model.Sections.Count > 1)
 {

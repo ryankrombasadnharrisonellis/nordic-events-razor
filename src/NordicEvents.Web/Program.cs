@@ -49,6 +49,11 @@ builder.Services.AddScoped<NordicEvents.Web.Services.TaskService>();
 builder.Services.AddScoped<NordicEvents.Web.Services.MaterialsService>();
 builder.Services.AddScoped<NordicEvents.Web.Records.RecordService>();
 builder.Services.AddScoped<NordicEvents.Web.Services.Guides.GuideService>();
+// Catalogue items, pictures and stock counts come from the Design & Marketing Hub (DESIGN_HUB_URL; Services/DesignHub)
+builder.Services.AddSingleton<NordicEvents.Web.Services.DesignHub.HubPullStatus>();
+builder.Services.AddSingleton<NordicEvents.Web.Services.DesignHub.HubPictures>();
+builder.Services.AddScoped<NordicEvents.Web.Services.DesignHub.HubCatalogueSync>();
+builder.Services.AddHostedService<NordicEvents.Web.Services.DesignHub.HubCataloguePuller>();
 builder.Services.AddRazorPages(o => { o.Conventions.AddPageRoute("/Events/Edit", "/events/new"); o.Conventions.AddPageRoute("/Speakers/Edit", "/speakers/new");
     o.Conventions.AddPageRoute("/Suppliers/Edit", "/suppliers/new");
     o.Conventions.AddPageRoute("/Suppliers/Edit", "/venues/new");
@@ -114,6 +119,15 @@ app.UseAuthorization();
 app.MapStaticAssets().AllowAnonymous(); // styles, logos and scripts load on the sign-in page too
 app.MapGet("/health", () => Results.Json(new { ok = true, service = "nordic-events-razor", time = DateTime.UtcNow })).AllowAnonymous();
 app.MapRazorPages().WithStaticAssets();
+// Catalogue pictures the Design & Marketing Hub keeps inside its files (login required, like every page)
+app.MapGet(NordicEvents.Web.Services.DesignHub.HubPictures.Prefix + "{sku}/{side:int}", async (string sku, int side, NordicEvents.Web.Services.DesignHub.HubPictures pictures, HttpContext http) =>
+{
+    try { await pictures.FillAsync(NordicEvents.Web.Services.DesignHub.HubSettings.FromEnvironment(), http.RequestAborted); }
+    catch (Exception e) when (e is NordicEvents.Web.Services.DesignHub.HubUnavailable or HttpRequestException or TaskCanceledException) { }
+    if (pictures.Get(sku, side) is not { } p) return Results.NotFound();
+    http.Response.Headers.CacheControl = "private, max-age=86400"; // the link changes when the picture does
+    return Results.Bytes(p.Bytes, p.ContentType);
+});
 
 app.Run();
 

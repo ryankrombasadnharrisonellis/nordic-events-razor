@@ -7,7 +7,7 @@
     ViewData["Title"] = i.Name;
     ViewData["Subtitle"] = string.Join(" · ", new[] { i.Sku, i.Section, i.BrandLabel }.Where(x => !string.IsNullOrEmpty(x)));
     var side2 = Model.Side == 1 && i.Image2Url is not null;
-    var picture = SimpleForm.WebLink(side2 ? i.Image2Url : i.ImageUrl);
+    var picture = NordicEvents.Web.Services.DesignHub.HubPictures.Src(side2 ? i.Image2Url : i.ImageUrl);
     var qty = CatalogueRules.DefaultQty(i);
     var side = side2 ? 1 : 0;
     var notCounted = CatalogueRules.NotCounted(i);

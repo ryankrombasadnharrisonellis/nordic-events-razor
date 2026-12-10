@@ -10,6 +10,8 @@ CLAUDE.md for the product, design rules and branding - they all apply here). Pro
 **Design & Marketing Hub:** the design team's hub (`NordicDesign2/design-marketing-hub`, Gabby's; read-only copy at
 `~/Projects/design-marketing-hub`) owns design requests, catalogue items and codes, stock counts and stock takes,
 packing checklists and warehouse packing / dispatch. Don't rebuild those here, and never change the hub's code.
+Our catalogue is **pulled** from the hub (`Services/DesignHub`, env `DESIGN_HUB_URL`, `DESIGN_HUB_EMAIL`, `DESIGN_HUB_PASSWORD`):
+don't edit catalogue items, codes, pictures or stock counts here - the next pull puts the hub's values back.
 
 ## Rules
 - Port whole screens, one increment at a time; update PORTING.md (status + what was verified) after each.

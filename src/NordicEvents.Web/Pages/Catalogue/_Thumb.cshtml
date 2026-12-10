@@ -1,6 +1,6 @@
 @model (NordicEvents.Web.Data.CatalogueItem Item, string Size)
-@* Thumbnail linked from the design team's catalogue site; site.js swaps in a soft placeholder if it can't load *@
-@if (NordicEvents.Web.Records.SimpleForm.WebLink(Model.Item.ImageUrl) is { } src)
+@* Thumbnail from the Design & Marketing Hub (Services/DesignHub); site.js swaps in a soft placeholder if it can't load *@
+@if (NordicEvents.Web.Services.DesignHub.HubPictures.Src(Model.Item.ImageUrl) is { } src)
 {
     <img class="thumb @Model.Size" src="@src" alt="" loading="lazy" />
 }

@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using NordicEvents.Web.Data;
 using NordicEvents.Web.Lib;
 using NordicEvents.Web.Records;
+using NordicEvents.Web.Security;
 using NordicEvents.Web.Services;
+using NordicEvents.Web.Services.DesignHub;
 
 namespace NordicEvents.Web.Pages.Catalogue;
 
@@ -12,7 +14,7 @@ namespace NordicEvents.Web.Pages.Catalogue;
 // material, search and filters, cards grouped by section (past-event items by event). ?plan=<eventId> turns on
 // planning mode (+ Add on each card, free-for-these-dates warnings). Items, codes and stock counts are kept in the
 // Design & Marketing Hub; this page only books them for events.
-public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
+public class IndexModel(AppDb db, MaterialsService materials, HubCatalogueSync hub, HubPullStatus hubStatus) : AppPage(db)
 {
     [BindProperty(SupportsGet = true)] public string? Tab { get; set; }
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }
@@ -41,6 +43,10 @@ public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
     public Event? PlanEvent { get; private set; }
     public int PlanItemsOnList { get; private set; }
     public List<Event> Upcoming { get; private set; } = [];
+    // Where the catalogue comes from: the Design & Marketing Hub, pulled on a timer and on demand
+    public HubSettings Hub { get; } = HubSettings.FromEnvironment();
+    public HubPullStatus HubStatus => hubStatus;
+    public bool CanPull => Hub.On && Access.CanManageEvents(Me.Role);
 
     public async Task<IActionResult> OnGetAsync()
     {
@@ -52,7 +58,7 @@ public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
         InTransit = await BoxShipping.InTransitCountsAsync(Db);
         InTab = all.Where(Current.Has).ToList();
         Sections = InTab.GroupBy(SectionName).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new SectionTile(g.Key, g.Count(), g.FirstOrDefault(i => ProfilePhoto.WebLink(i.ImageUrl) is not null) ?? g.First())).ToList();
+            .Select(g => new SectionTile(g.Key, g.Count(), g.FirstOrDefault(i => HubPictures.Src(i.ImageUrl) is not null) ?? g.First())).ToList();
         var committed = await MaterialBookings.CommitmentsAsync(Db);
         var words = (Q ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var cards = InTab.Where(i =>
@@ -126,6 +132,14 @@ public class IndexModel(AppDb db, MaterialsService materials) : AppPage(db)
         try { TempData["CatalogueAdded"] = await materials.AddFromCatalogueAsync(e.Id, itemId, quantity, null, toOrder, false, Me) + "."; }
         catch (UserError ex) { TempData["CatalogueProblem"] = ex.Message; }
         return BackToItem(itemId);
+    }
+
+    public async Task<IActionResult> OnPostPullAsync(CancellationToken token)
+    {
+        if (!CanPull) return StatusCode(StatusCodes.Status403Forbidden);
+        try { TempData["Flash"] = (await hub.PullAsync(Hub, Me.Id, true, token)).Summary + "."; }
+        catch (HubUnavailable ex) { TempData["Flash"] = ex.Message; }
+        return Redirect(Link());
     }
 
     private RedirectResult BackToItem(string itemId)
