@@ -57,15 +57,5 @@
     box.addEventListener('change', paint);
     paint();
   });
-  // Team access (new event): the line under each choice says what it means
-  form.querySelectorAll('[data-access-pick]').forEach((pick) => {
-    const note = pick.closest('li')?.querySelector('[data-access-note]');
-    const paint = () => {
-      if (note) note.textContent = pick.selectedOptions[0]?.dataset.note || '';
-      pick.toggleAttribute('data-usual', pick.value === '');
-    };
-    pick.addEventListener('change', paint);
-    paint();
-  });
   sync();
 })();

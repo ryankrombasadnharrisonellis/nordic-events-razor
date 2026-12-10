@@ -156,21 +156,17 @@ const metric = async (page, label) => Number(await page.locator('.dashboard-metr
     await page.context().close();
   }
 
-  // Custom access: niamh on PRACS has attendees and budget hidden
+  // Who sees what: one table by login type (no per-event set-ups). niamh (staff) sees every PRACS tab, money included
   {
     const { page } = await razor(browser, 'niamh');
     await page.goto(`${R}/events/pracs-2027?tab=attendees`);
     const tabs = await page.locator('nav.tabs .tab').allInnerTexts();
-    assert.ok(!tabs.some((t) => /Attendees/.test(t)), 'no attendees tab');
-    assert.equal(await page.locator('table').count(), 0, 'attendee data not on the page');
-    assert.ok(!(await page.content()).includes('Budget</dt>'));
-    assert.ok(!tabs.some((t) => /Budget/.test(t)), 'no budget tab');
-    assert.equal(await page.locator('.hero-tile', { hasText: 'result' }).count(), 0, 'no result tile');
-    log('niamh: attendees tab hidden and not sent, no budget; tabs =', tabs.filter((t) => !/coming/.test(t)).join(', '));
-    await page.goto(`${R}/events?view=all`);
-    const pracsBudget = await page.locator('tr', { hasText: 'PRACS' }).locator('td').last().innerText();
-    assert.equal(pracsBudget.trim(), '-');
-    log('niamh: PRACS budget blank on the events list');
+    assert.ok(tabs.some((t) => /Attendees/.test(t)) && tabs.some((t) => /Budget/.test(t)), 'staff see attendees and budget');
+    assert.equal((await page.goto(`${R}/events/pracs-2027/access`)).status(), 404, 'no per-event access page any more');
+    await page.goto(`${R}/access`);
+    assert.equal(await page.locator('table.who-sees-what').first().locator('tbody tr').count(), 11, 'one row per event tab');
+    assert.match(await page.locator('table.who-sees-what th.mine').first().innerText(), /Team member \(you\)/);
+    log('niamh: every PRACS tab; /access shows the table with her column marked');
     await page.context().close();
   }
 

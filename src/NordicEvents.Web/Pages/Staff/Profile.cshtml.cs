@@ -16,7 +16,7 @@ namespace NordicEvents.Web.Pages.Staff;
 // form instead of a bare 400 error page. The browser normally shrinks it first (site.js, input[data-photo]).
 [RequestFormLimits(MultipartBodyLengthLimit = 25 * 1024 * 1024)]
 [RequestSizeLimit(26 * 1024 * 1024)]
-public class ProfileModel(AppDb db, AccessWriter writer) : AppPage(db)
+public class ProfileModel(AppDb db) : AppPage(db)
 {
     public sealed class Input
     {
@@ -43,18 +43,10 @@ public class ProfileModel(AppDb db, AccessWriter writer) : AppPage(db)
     public bool Editing { get; private set; }
     public IReadOnlyList<(Event Event, AttendanceStatus Status, string? Role)> Events { get; private set; } = [];
 
-    // Access panel (admins only, Ryan 3 Dec): the login type, logging in as the person, and what the person can do on
-    // each event (the same EventAccess rows as each event's Team access page).
+    // Access panel (admins only, Ryan 3 Dec): the login type and logging in as the person. What each login type can do
+    // is one table for every event (Security/Access.cs WhoSeesWhat, shown on /access).
     public bool CanChangeRole => Person is not null && Me.Role == Role.Admin && Person.Id != Me.Id;
     public bool CanLogInAs => Person is not null && Person.Id != Me.Id && ExampleAccounts.MayLogInAs(User);
-    public bool CanSetAccess => Person is not null && Me.Role == Role.Admin;
-    public bool NeedsEventAccess => Person is not null && AccessPresets.NeedsAccess.Contains(Person.Role);
-    public sealed record AccessRow(Event Event, bool OnTeam, bool Owner, EventAccess? Grant)
-    {
-        public AccessPreset? Preset => Grant is null ? null : AccessPresets.Of(Grant);
-        public string Current => Owner ? "owner" : Grant is null ? "usual" : Preset?.Key ?? "custom";
-    }
-    public List<AccessRow> AccessRows { get; private set; } = [];
     public static readonly Role[] RoleOrder = [Role.Staff, Role.Finance, Role.Viewer, Role.EventManager, Role.Admin];
 
     public async Task<IActionResult> OnGetAsync(string id, bool edit)
@@ -71,24 +63,7 @@ public class ProfileModel(AppDb db, AccessWriter writer) : AppPage(db)
         Editing = edit;
         Populate();
         await LoadEventsAsync();
-        await LoadAccessAsync();
         return Page();
-    }
-
-    // Current and upcoming events, plus any past event where the person still has custom access
-    private async Task LoadAccessAsync()
-    {
-        if (!CanSetAccess || !NeedsEventAccess) return;
-        var id = Person!.Id;
-        var today = TodayUtc;
-        var grants = await Db.EventAccess.AsNoTracking().Where(a => a.UserId == id).ToDictionaryAsync(a => a.EventId);
-        var grantIds = grants.Keys.ToList();
-        var events = await Db.Events.AsNoTracking()
-            .Where(e => e.Status != EventStatus.Cancelled && (e.EndDate >= today || grantIds.Contains(e.Id)))
-            .OrderBy(e => e.StartDate).ToListAsync();
-        var eventIds = events.Select(e => e.Id).ToList();
-        var onTeam = (await Db.EventStaff.AsNoTracking().Where(s => s.UserId == id && eventIds.Contains(s.EventId)).Select(s => s.EventId).ToListAsync()).ToHashSet();
-        AccessRows = events.Select(e => new AccessRow(e, onTeam.Contains(e.Id), e.OwnerId == id, grants.GetValueOrDefault(e.Id))).ToList();
     }
 
     private IActionResult BackToAccess(string message, bool problem = false)
@@ -113,56 +88,6 @@ public class ProfileModel(AppDb db, AccessWriter writer) : AppPage(db)
             Summary = $"Changed {Person.Name}'s login from {IndexModel.Logins[was].Text} to {IndexModel.Logins[role].Text}" });
         await Db.SaveChangesAsync();
         return BackToAccess($"{Person.Name} is now {(role is Role.Admin or Role.EventManager ? "an" : "a")} {IndexModel.Logins[role].Text.ToLowerInvariant()}. It applies straight away.");
-    }
-
-    // One event: "usual" takes custom access away, a preset key sets it
-    public async Task<IActionResult> OnPostEventAccessAsync(string id, string eventId, string access)
-    {
-        var stop = await LoadForAccessAsync(id);
-        if (stop is not null) return stop;
-        var ev = await Db.Events.AsNoTracking().FirstOrDefaultAsync(e => e.Id == eventId && e.Status != EventStatus.Cancelled);
-        if (ev is null) return NotFound();
-        if (ev.OwnerId == id) return BackToAccess($"{Person!.Name} owns {ev.Name} and already has full access.");
-        if (access == "custom") return BackToAccess("Nothing to change.");
-        var (problem, message) = await ApplyAsync(ev.Id, access);
-        return problem is null ? BackToAccess($"{ev.Name}: {message}") : BackToAccess(problem, problem: true);
-    }
-
-    // Every current and upcoming event at once (events they own keep full access)
-    public async Task<IActionResult> OnPostAllEventsAsync(string id, string access)
-    {
-        var stop = await LoadForAccessAsync(id);
-        if (stop is not null) return stop;
-        if (access != "usual" && AccessPresets.Find(access) is null) return BackToAccess("Choose what they can do.", problem: true);
-        var today = TodayUtc;
-        var events = await Db.Events.AsNoTracking().Where(e => e.Status != EventStatus.Cancelled && e.EndDate >= today && e.OwnerId != id)
-            .Select(e => e.Id).ToListAsync();
-        string? lastProblem = null;
-        foreach (var eventId in events) lastProblem = (await ApplyAsync(eventId, access)).Problem ?? lastProblem;
-        if (lastProblem is not null) return BackToAccess(lastProblem, problem: true);
-        var label = access == "usual" ? "their usual access" : AccessPresets.Find(access)!.Name.ToLowerInvariant();
-        return BackToAccess($"{Person!.Name} now has {label} on {events.Count} current and upcoming {(events.Count == 1 ? "event" : "events")}.");
-    }
-
-    private async Task<IActionResult?> LoadForAccessAsync(string id)
-    {
-        Person = await Db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id && u.Active);
-        if (Person is null) return NotFound();
-        if (!CanSetAccess) return StatusCode(403);
-        if (!NeedsEventAccess) return BackToAccess($"{Person.Name} already has full access to every event.");
-        return null;
-    }
-
-    private async Task<(string? Problem, string Message)> ApplyAsync(string eventId, string access)
-    {
-        if (access == "usual")
-        {
-            var removed = await writer.RemoveAsync(eventId, Person!.Id, Me);
-            return (null, removed ? $"{Person.Name} is back to their usual access." : "Nothing to change.");
-        }
-        if (AccessPresets.Find(access) is not { } preset) return ("Choose what they can do.", "");
-        var (problem, changed) = await writer.SetAsync(eventId, Person!.Id, AccessWriter.Grant.From(preset), Me);
-        return (problem, changed ? $"{Person.Name} now has {preset.Name.ToLowerInvariant()}." : "Nothing to change.");
     }
 
     public async Task<IActionResult> OnPostAsync(string id)
@@ -235,9 +160,7 @@ public class ProfileModel(AppDb db, AccessWriter writer) : AppPage(db)
         var rows = await (from p in Db.EventStaff.AsNoTracking() join e in Db.Events.AsNoTracking() on p.EventId equals e.Id
                           where p.UserId == Person!.Id orderby e.StartDate descending
                           select new { Event = e, p.Status, p.EventRole }).ToListAsync();
-        var eventIds = rows.Select(r => r.Event.Id).ToArray();
-        var grants = await Db.EventAccess.AsNoTracking().Where(a => a.UserId == Me.Id && eventIds.Contains(a.EventId)).ToDictionaryAsync(a => a.EventId);
-        Events = rows.Where(r => Access.From(Me.Role, grants.GetValueOrDefault(r.Event.Id), r.Event.OwnerId == Me.Id).Sees("staff"))
+        Events = rows.Where(r => Access.From(Me.Role, r.Event.OwnerId == Me.Id).Sees("staff"))
             .Select(r => (r.Event, r.Status, (string?)r.EventRole)).ToList();
     }
 

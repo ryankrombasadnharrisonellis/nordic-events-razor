@@ -1,8 +1,8 @@
 // Tasks open where they are done, the Venue tab, Add / Save at the top, calm scrollbars (Ryan, 10 Dec).
 // - A task's title opens the place where its work happens (Venue tab, Hotel nights, badges…) with the task at the top:
 //   Mark done there keeps you there; Back to tasks returns.
-// - Venue tab: change the venue, add a new one, edit the booking (venue part of Event settings); a staff login can do
-//   it only while they own an open Venue task, and never reaches the rest of Event settings.
+// - Venue tab: change the venue, add a new one, edit the booking (venue part of Event settings); a staff login only
+//   sees it (who sees what, 10 Dec: tasks no longer unlock tabs).
 // - Step-by-step forms: the Add button is in the hero from step 1 and adds the record; amber once something changes.
 // - Phone width: the Venue tab doesn't scroll sideways. Consoles clean. Everything made here is removed again.
 // Run with the Razor app on :5080:  cd tools/parity && CHANNEL=chrome node venue-tasks.cjs
@@ -130,20 +130,16 @@ async function login(browser, username, width = 1280) {
     }
     log('speaker, supplier, venue, staff, edit event, new event: Add / Save at the top only');
 
-    // ── Staff: only with an open Venue task ──
-    const staff = await db.user.findFirst({ where: { role: 'STAFF', active: true, eventAccess: { none: {} } } });
+    // ── Staff: see the Venue tab, never change it (who sees what), even with an open Venue task ──
+    const staff = await db.user.findFirst({ where: { role: 'STAFF', active: true, id: { not: ev.ownerId ?? '' } } });
     const s = await login(browser, staff.username);
     const booking = `${R}/events/${ev.id}/settings?section=venue`;
-    assert.equal((await s.page.goto(booking)).status(), 403, 'usual staff: no venue booking');
-    await s.page.goto(`${R}/events/${ev.id}?tab=venue`);
-    assert.equal(await s.page.locator('.venue-pick').count(), 0, 'no venue picker');
     const vt = await db.task.create({ data: { eventId: ev.id, title: 'Confirm the room layout (check)', category: 'Venue', owners: { create: { userId: staff.id } } } });
     made.tasks.push(vt.id);
-    assert.equal((await s.page.goto(booking)).status(), 200, 'with a Venue task: booking opens');
-    assert.equal((await s.page.goto(`${R}/events/${ev.id}/settings`)).status(), 403, 'but not the rest of Event settings');
+    assert.equal((await s.page.goto(booking)).status(), 403, 'staff: no venue booking');
     await s.page.goto(`${R}/events/${ev.id}?tab=venue`);
-    await s.page.locator('.venue-pick').waitFor();
-    log(`${staff.username}: venue booking only while they own an open Venue task, never the rest of the settings`);
+    assert.equal(await s.page.locator('.venue-pick').count(), 0, 'no venue picker');
+    log(`${staff.username}: sees the Venue tab, can't change it, even with an open Venue task`);
 
     // ── Phone: no sideways scroll ──
     const m = await login(browser, 'demo', 390);

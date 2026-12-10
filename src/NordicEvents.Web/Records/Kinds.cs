@@ -44,7 +44,6 @@ public static partial class Kinds
         Key = "tasks", Path = "tasks", Noun = "task", Entity = typeof(EventTask), EntityName = "Task", Tab = "tasks", Anchor = "task",
         Title = "Add a task", EditTitle = _ => "Task", SubmitLabel = "Add task", DeleteLabel = "Delete task", DeleteQuestion = "Delete this task?",
         Perms = { [Role.Staff] = OwnTasks, [Role.Finance] = OwnTasks },
-        OwnRule = OwnTasks,
         Fields = c =>
         {
             var current = (c.Row as EventTask)?.Owners.Select(o => o.UserId).ToHashSet() ?? [];
@@ -216,7 +215,6 @@ public static partial class Kinds
     {
         Key = "budget-lines", Path = "budget-lines", Noun = "budget line", Entity = typeof(BudgetLine), EntityName = "BudgetLine", Tab = "budget", Anchor = "b",
         Title = "Add a cost line", EditTitle = r => ((BudgetLine)r).Description, SubmitLabel = "Add line",
-        Perms = { [Role.Finance] = Perm.Everything },
         Fields = c =>
         {
             var finance = IsFinance(c.Me);

@@ -61,9 +61,9 @@ public class SettingsModel(AppDb db) : AppPage(db)
         Event = e;
         Id = e.Id;
         var r = await Access.ForEventAsync(Db, Me, e.Id);
-        var all = Access.CanEdit(Me.Role) && (r.Full || r.CanEditEvent);
+        var all = Access.CanEdit(Me.Role) && r.Full;
         VenueOnly = Section == "venue" && !e.IsVirtual && (all || (Access.CanEdit(Me.Role) && r.Edits("venue")));
-        FinanceOnly = !all && !VenueOnly && Me.Role == Role.Finance && (!r.Custom || r.Edits("budget"));
+        FinanceOnly = !all && !VenueOnly && Me.Role == Role.Finance && r.Edits("budget");
         if (!all && !FinanceOnly && !VenueOnly) return StatusCode(StatusCodes.Status403Forbidden);
 
         var cur = e.Currency;

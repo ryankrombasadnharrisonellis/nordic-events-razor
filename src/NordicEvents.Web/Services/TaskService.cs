@@ -14,9 +14,9 @@ public class TaskService(AppDb db)
     // canAssign = pick the owners and change anything; canTick = mark it done
     public static (bool CanAssign, bool CanTick) Rights(CurrentUser me, EventRights r, EventTask t)
     {
-        var canAssign = r.Full || (r.Custom && r.Edits("tasks"));
+        var canAssign = r.Full || (Access.CanEdit(me.Role) && r.Edits("tasks"));
         var mine = t.Owners.Any(o => o.UserId == me.Id);
-        var canTick = canAssign || (mine && (r.Custom ? r.Sees("tasks") : me.Role is Role.Staff or Role.Finance));
+        var canTick = canAssign || (mine && Access.CanEdit(me.Role) && r.Sees("tasks"));
         return (canAssign, canTick);
     }
 
@@ -92,7 +92,7 @@ public class TaskService(AppDb db)
     // so adding the same checklist twice adds nothing the second time)
     public async Task<ChecklistResult> ApplyChecklistAsync(string eventId, string templateId, IEnumerable<string>? ownerIds, CurrentUser me, EventRights rights)
     {
-        if (!(rights.Full || (rights.Custom && rights.Edits("tasks")))) throw new NotAllowed("Only people who can edit tasks on this event can add a checklist");
+        if (!(rights.Full || rights.Edits("tasks"))) throw new NotAllowed("Only people who can edit tasks on this event can add a checklist");
         var e = await db.Events.AsNoTracking().FirstOrDefaultAsync(x => x.Id == eventId) ?? throw new UserError("Event not found");
         var template = await db.ChecklistTemplates.AsNoTracking().Include(t => t.Items).FirstOrDefaultAsync(t => t.Id == templateId) ?? throw new UserError("Pick a checklist");
         // Owners of the new tasks: as picked (several allowed), else the event's owner

@@ -33,43 +33,56 @@ public class TimeZoneTests
 
 public class AccessTests
 {
+    private static EventRights With(params (string Area, Level Level)[] areas) =>
+        new(false, Access.Areas.ToDictionary(a => a.Key, a => areas.FirstOrDefault(x => x.Area == a.Key) is { Area: not null } x ? x.Level : Level.View));
+
     [Fact] public void AdminsAndManagersHaveFullAccess()
     {
-        Assert.True(Access.From(Role.Admin, null).Full);
-        Assert.True(Access.From(Role.EventManager, new EventAccess { Areas = """{"budget":"hidden"}""" }).Money);
+        Assert.True(Access.From(Role.Admin).Full);
+        Assert.True(Access.From(Role.EventManager).Money);
     }
 
-    [Fact] public void OwnerHasFullAccessUnlessViewer()
+    [Fact] public void EventLeadHasFullAccessUnlessViewer()
     {
-        Assert.True(Access.From(Role.Staff, null, isOwner: true).Full);
-        Assert.False(Access.From(Role.Viewer, null, isOwner: true).Full);
+        Assert.True(Access.From(Role.Staff, isOwner: true).Full);
+        Assert.False(Access.From(Role.Viewer, isOwner: true).Full);
     }
 
-    [Fact] public void CustomGrantHidesAreasAndMoney()
+    // One table, like the Design & Marketing Hub's: every role that isn't full is in it, with a level for every tab
+    [Fact] public void TheTableCoversEveryRoleAndTab()
     {
-        var r = Access.From(Role.Staff, new EventAccess { Areas = """{"attendees":"hidden","budget":"hidden","tasks":"edit","bogus":"edit"}""" });
-        Assert.True(r.Custom);
-        Assert.False(r.Sees("attendees"));
-        Assert.False(r.Money);
-        Assert.True(r.Edits("tasks"));
-        Assert.True(r.Sees("food")); // missing areas are view-only
-        Assert.False(r.Edits("food"));
-        Assert.False(r.Areas.ContainsKey("bogus"));
+        Assert.Equal(Enum.GetValues<Role>().Except(Access.FullRoles).Order(), WhoSeesWhat.Listed.Order());
+        foreach (var role in WhoSeesWhat.Listed)
+            Assert.Equal(Access.Areas.Select(a => a.Key).Order(), WhoSeesWhat.Tabs[role].Keys.Order());
     }
 
-    [Fact] public void BrokenJsonFallsBackToViewOnly() =>
-        Assert.All(Access.CleanAreas("not json").Values, l => Assert.Equal(Level.View, l));
+    [Fact] public void ViewersChangeNothing() =>
+        Assert.All(WhoSeesWhat.Tabs[Role.Viewer].Values, c => Assert.NotEqual(Level.Edit, c.Level));
+
+    [Fact] public void RightsComeFromTheTable()
+    {
+        Assert.True(Access.From(Role.Staff).Edits("kit"));
+        Assert.False(Access.From(Role.Staff).Edits("budget"));
+        Assert.True(Access.From(Role.Finance).Edits("budget"));
+        Assert.False(Access.From(Role.Finance).Edits("kit"));
+    }
+
+    [Fact] public void MoneyFollowsTheBudgetTab()
+    {
+        Assert.False(With(("budget", Level.Hidden)).Money);
+        Assert.True(With().Money);
+    }
 
     [Fact] public void OnlyAdminsSeeReports() =>
         Assert.Equal([Role.Admin], Enum.GetValues<Role>().Where(Access.CanSeeReports));
 
-    [Fact] public void MarkingBadgesNeedsAttendeesEditOnACustomGrant()
+    [Fact] public void StaffMarkBadgesWhereTheySeeAttendees()
     {
         var staff = new CurrentUser("u", "Tom", Role.Staff, null);
-        Assert.True(Access.CanMarkBadges(staff, Access.From(Role.Staff, null)));
-        Assert.False(Access.CanMarkBadges(staff, Access.From(Role.Staff, new EventAccess { Areas = """{"attendees":"view"}""" })));
+        Assert.True(Access.CanMarkBadges(staff, Access.From(Role.Staff)));
+        Assert.False(Access.CanMarkBadges(staff, With(("attendees", Level.Hidden))));
         var finance = new CurrentUser("f", "Laura", Role.Finance, null);
-        Assert.False(Access.CanMarkBadges(finance, Access.From(Role.Finance, null)));
+        Assert.False(Access.CanMarkBadges(finance, Access.From(Role.Finance)));
     }
 }
 

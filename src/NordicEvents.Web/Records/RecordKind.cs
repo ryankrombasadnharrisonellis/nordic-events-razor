@@ -106,7 +106,6 @@ public sealed class RecordKind
     public required string Tab { get; init; } // the event tab it lives on
     public required Func<RecordCtx, IReadOnlyList<Field>> Fields { get; init; }
     public Dictionary<Role, Perm> Perms { get; init; } = [];
-    public Perm? OwnRule { get; init; } // what "view" on a custom grant still allows (own tasks, own row)
     public Func<SaveCtx, Task>? Prepare { get; init; }
     public Func<SaveCtx, Task<bool>>? AfterSave { get; init; } // true when it changed something
     public Func<SaveCtx, Task>? BeforeDelete { get; init; }
@@ -131,7 +130,7 @@ public sealed class RecordKind
     public string? Note { get; init; }
     public string Anchor { get; init; } = "r"; // row anchor on the tab: #{Anchor}-{id}
 
-    public string Area => Access.AreaOf(Path);
+    public string Area => Tab; // the event tab it sits on = its row in WhoSeesWhat
     public string Things => Noun == "person" ? "people" : Noun + "s";
 }
 

@@ -10,7 +10,7 @@ namespace NordicEvents.Web.Services;
 public class MaterialsService(AppDb db)
 {
     // Who may: anyone but viewers, and on a custom grant only with Event materials: edit (records.js kit + requireArea)
-    public static bool MayChange(CurrentUser me, EventRights r) => Access.CanEdit(me.Role) && (!r.Custom || r.Edits("kit"));
+    public static bool MayChange(CurrentUser me, EventRights r) => Access.CanEdit(me.Role) && r.Edits("kit");
 
     // Tests and supplements live under Event materials → Product stock (Ryan, 10 Dec): catalogue test kits and lines
     // put in a "Test kits" / "Supplements for sale" section. Stands, banners, print and kit stay under Materials.

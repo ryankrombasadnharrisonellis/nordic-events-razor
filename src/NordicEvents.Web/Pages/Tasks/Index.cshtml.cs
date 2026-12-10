@@ -56,7 +56,7 @@ public class IndexModel(AppDb db, TaskService tasks) : AppPage(db)
         People = everyone.Where(u => u.Role != Role.Viewer || All.Any(r => Owns(r.Task, u.Id))).ToList();
         // Where a new task can go from here: open events where they pick task owners (others add tasks on the event's Tasks tab)
         var open = await Db.Events.AsNoTracking().Where(e => e.Status != EventStatus.Cancelled && e.Status != EventStatus.Closed).OrderBy(e => e.StartDate).ToListAsync();
-        AddTo = open.Where(e => rights(e.Id) is var r && (r.Full || (r.Custom && r.Edits("tasks")))).ToList();
+        AddTo = open.Where(e => rights(e.Id) is var r && (r.Full || (Access.CanEdit(Me.Role) && r.Edits("tasks")))).ToList();
         Areas = Kinds.TaskAreas.Concat(list.Select(t => t.Category).OfType<string>()).Distinct().Where(a => list.Any(t => t.Category == a)).ToList();
         Counts = Views.ToDictionary(v => v.Key, v => All.Count(r => InView(v.Key, r.Task)));
 

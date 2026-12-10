@@ -154,7 +154,7 @@ public static partial class Kinds
         Subtitle = c => c.Row is EventStaff p ? string.Join(" · ", new[] { GroupLabel(p.Group), p.EventRole }.Where(x => !string.IsNullOrEmpty(x))) : "Team, speakers, VIPs, guests and sales reps",
         DeleteLabel = "Remove from event", DeleteQuestion = "Take this person off the event completely? To keep them on the list but out of every count and cost, set their status to Declined instead.",
         Duplicate = "That person is already on this event",
-        Perms = { [Role.Staff] = OwnRow }, OwnRule = OwnRow,
+        Perms = { [Role.Staff] = OwnRow },
         Fields = StaffFields,
         Defaults = c => new()
         {
@@ -172,7 +172,7 @@ public static partial class Kinds
     {
         Key = "hotel-stay", Path = "staff", Noun = "hotel stay", Entity = typeof(EventStaff), EntityName = "EventStaff", Tab = "staff", Anchor = "p", NoDelete = true,
         Title = "Hotel stay", EditTitle = r => $"Hotel stay · {((EventStaff)r).Name}",
-        Perms = { [Role.Staff] = OwnRow }, OwnRule = OwnRow,
+        Perms = { [Role.Staff] = OwnRow },
         Fields = c => StaffFields(c).Where(f => StayFields.Contains(f.Name)).ToList(),
         Prepare = PrepareStaff,
         Describe = (r, _) => Task.FromResult(((EventStaff)r).Name),
@@ -340,7 +340,6 @@ public static partial class Kinds
         Title = "Add something to print or buy", SubmitLabel = "Add to the list", DeleteLabel = "Remove from the list",
         EditTitle = r => ((EventKitItem)r).CatalogueItem?.Name ?? ((EventKitItem)r).ItemName ?? "Item",
         Subtitle = c => c.Row is EventKitItem k ? k.CatalogueItem?.Sku ?? "Not in the catalogue" : "Not in the catalogue - e.g. a handout to print, tape, a blender. For catalogue items use + Add from catalogue",
-        Perms = { [Role.Staff] = Perm.Everything },
         Fields = c =>
         {
             var k = c.Row as EventKitItem;
@@ -396,7 +395,6 @@ public static partial class Kinds
         Title = "Add stock to sell", EditTitle = r => ((StockLine)r).Product?.Name ?? "Stock line", SubmitLabel = "Add to the list",
         Subtitle = c => c.Row is StockLine sl ? string.Join(" · ", new[] { sl.Product?.Manufacturer, sl.Product?.Size }.Where(x => !string.IsNullOrEmpty(x))) : "Prices come from the product in VMS",
         Duplicate = "That product is already on the stock list - edit the existing line",
-        Perms = { [Role.Staff] = Perm.Everything },
         Fields = c =>
         {
             var onList = c.Event.StockLines.Select(x => x.ProductId).ToHashSet();
@@ -505,13 +503,10 @@ public static partial class Kinds
     };
 
     // ── Post-event ──
-    private static Dictionary<Role, Perm> TeamAndFinance() => new() { [Role.Staff] = Perm.Everything, [Role.Finance] = Perm.Everything };
-
     public static readonly RecordKind Leads = new()
     {
         Key = "leads", Path = "leads", Noun = "lead", Entity = typeof(Lead), EntityName = "Lead", Tab = "post", Anchor = "l",
         Title = "Add a follow-up contact", EditTitle = r => ((Lead)r).Name, Subtitle = _ => "Someone from the event you plan to contact", SubmitLabel = "Add contact", DeleteLabel = "Remove contact",
-        Perms = TeamAndFinance(),
         Fields = c =>
         [
             new() { Name = "name", Label = "Name", Required = true },

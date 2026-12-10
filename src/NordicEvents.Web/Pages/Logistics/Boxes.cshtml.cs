@@ -28,7 +28,7 @@ public class BoxesModel(AppDb db) : AppPage(db)
     public List<Event> Events { get; private set; } = [];
     public bool CanSend => Access.CanEdit(Me.Role);
     public bool CanSendBox { get; private set; }
-    public Func<string, EventRights> Rights { get; private set; } = _ => Access.From(Role.Viewer, null);
+    public Func<string, EventRights> Rights { get; private set; } = _ => Access.From(Role.Viewer);
     [BindProperty(SupportsGet = true)] public bool Moving { get; set; }
     [BindProperty(SupportsGet = true)] public bool Add { get; set; }
     public int MovingCount { get; private set; }

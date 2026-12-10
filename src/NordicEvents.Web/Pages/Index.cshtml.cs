@@ -83,7 +83,7 @@ public class IndexModel(AppDb db) : AppPage(db)
         // Account access history is available only in the admin log.
         var recent = await Db.Activities.Where(a => a.Entity != "Account").Include(a => a.User).Include(a => a.Event)
             .OrderByDescending(a => a.CreatedAt).AsNoTracking().Take(40).ToListAsync();
-        Activity = recent.Where(a => a.EventId is null || !rights(a.EventId).Custom || rights(a.EventId).Areas.Values.All(l => l != Level.Hidden))
+        Activity = recent.Where(a => a.EventId is null || rights(a.EventId).Areas.Values.All(l => l != Level.Hidden))
             .Take(8).ToList();
     }
 }

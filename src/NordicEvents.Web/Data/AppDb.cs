@@ -18,7 +18,6 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
     public DbSet<EventBrand> EventBrands => Set<EventBrand>();
     public DbSet<EventTask> Tasks => Set<EventTask>();
     public DbSet<TaskOwner> TaskOwners => Set<TaskOwner>();
-    public DbSet<EventAccess> EventAccess => Set<EventAccess>();
     public DbSet<EventStaff> EventStaff => Set<EventStaff>();
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<Attendee> Attendees => Set<Attendee>();
@@ -116,11 +115,9 @@ public class AppDb(DbContextOptions<AppDb> options, IHttpContextAccessor? reques
         m.Entity<Event>().HasOne(x => x.Venue).WithMany().HasForeignKey(x => x.VenueId);
         m.Entity<SessionSpeaker>().HasKey(x => new { x.SessionId, x.SpeakerId });
         m.Entity<ChecklistTemplate>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.TemplateId);
-        m.Entity<EventAccess>().Property(x => x.Areas).HasColumnType("jsonb");
         m.Entity<Attendee>().Property(x => x.Days).HasColumnType("jsonb");
         // Made by the database (random, opaque): left out of inserts
         m.Entity<Attendee>().Property(x => x.BadgeCode).HasDefaultValueSql("upper(substr(replace((gen_random_uuid())::text, '-'::text, ''::text), 1, 12))");
-        m.Entity<EventAccess>().HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
         m.Entity<EventStaff>().Property(x => x.Days).HasColumnType("jsonb");
         m.Entity<EventStaff>().Property(x => x.Nights).HasColumnType("jsonb");
         m.Entity<Event>().Property(x => x.FxRates).HasColumnType("jsonb");

@@ -32,13 +32,13 @@ public static class ExampleAccounts
     // shows a "Back to …" bar, and every change made is logged as done by the admin. Not affected by the examples switch.
     public static bool MayLogInAs(ClaimsPrincipal p) => CurrentUser.From(p).Role == Role.Admin || SwitchedFrom(p) is not null;
 
-    // What each role can do by default, in one line (custom access on an event is listed under it)
+    // What each role can do, in one line (the whole table is on /access; events they lead are listed under it)
     public static string RoleSummary(Role role) => role switch
     {
         Role.Admin => "Everything on every event, plus the activity log",
-        Role.EventManager => "Full access to every event: plan, change and choose who has access",
-        Role.Staff => "Sees every event; changes their own tasks, own travel row, materials and walk-ins",
-        Role.Finance => "Sees every event; changes the money: budgets, rates and payments",
+        Role.EventManager => "Full access to every event: plan, change and give out tasks",
+        Role.Staff => "Sees every event; changes materials, post-event and notes, plus their own tasks, travel and walk-ins",
+        Role.Finance => "Sees every event; changes the money (budgets, rates, payments), post-event and notes",
         Role.Viewer => "Sees every event, changes nothing",
         _ => "",
     };
@@ -48,16 +48,12 @@ public static class ExampleAccounts
         var users = (await db.Users.AsNoTracking().Where(u => u.Active && u.Email.ToLower().EndsWith("@nordic.demo")).ToListAsync())
             .OrderBy(u => u.Role).ThenBy(u => u.Name).ToList();
         var ids = users.Select(u => u.Id).ToList();
-        var grants = await db.EventAccess.AsNoTracking().Where(a => ids.Contains(a.UserId))
-            .Join(db.Events.AsNoTracking(), a => a.EventId, e => e.Id, (a, e) => new { Access = a, e.Name }).ToListAsync();
         var owned = await db.Events.AsNoTracking().Where(e => e.OwnerId != null && ids.Contains(e.OwnerId) && e.Status != EventStatus.Cancelled)
             .Select(e => new { e.OwnerId, e.Name }).ToListAsync();
         return users.Select(u =>
         {
-            var events = grants.Where(g => g.Access.UserId == u.Id).OrderBy(g => g.Name).Select(g =>
-                $"{g.Name}: {AccessPresets.Of(g.Access)?.Name ?? AccessPresets.Summary(Access.CleanAreas(g.Access.Areas))}").ToList();
-            if (u.Role is not (Role.Admin or Role.EventManager))
-                events.AddRange(owned.Where(o => o.OwnerId == u.Id).Select(o => $"{o.Name}: event owner (full access)"));
+            var events = u.Role is Role.Admin or Role.EventManager ? [] :
+                owned.Where(o => o.OwnerId == u.Id).OrderBy(o => o.Name).Select(o => $"{o.Name}: event lead (full access)").ToList();
             return new Example(u.Id, u.Name, u.Role, u.JobTitle, u.AvatarColor, RoleSummary(u.Role), events);
         }).ToList();
     }

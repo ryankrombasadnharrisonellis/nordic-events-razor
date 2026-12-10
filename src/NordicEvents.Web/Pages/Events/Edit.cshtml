@@ -173,41 +173,8 @@
                     @if (Model.Error("TemplateId") is { } e10) { <span class="field-error">@e10</span> } else { <span class="field-hint">Steps already in the past are due today, with a note. Without dates the tasks wait for them.</span> }
                 </label>
             }
-            @if (!Model.Creating)
-            {
-                <p class="muted small wide">Who else works on the event and what they can see or change: <a href="/events/@Model.Id/access">Team access</a>.</p>
-            }
         </div>
     </section>
-
-    @if (Model.Creating && Model.NeedsAccess.Count > 0)
-    {
-        <section class="card" data-step data-step-title="Team access">
-            <div class="card-head"><h3>Team access</h3></div>
-            <p class="step-intro">Staff, finance and read-only logins keep their usual rights (what their login allows on every event) unless you pick something else here. Admins and event managers always have full access. You can change this later with Team access on the event.</p>
-            @foreach (var g in Model.NeedsAccess.GroupBy(u => u.Role).OrderBy(g => Array.IndexOf(AccessPresets.NeedsAccess, g.Key)))
-            {
-                <div class="ta-group" role="group" aria-labelledby="ta-@g.Key">
-                    <h4 id="ta-@g.Key" class="ta-group-head">@(g.Key switch { Role.Viewer => "Read-only", _ => Fmt.Label(g.Key) }) <span class="ta-count">@g.Count()</span></h4>
-                    <ul class="ta-list">
-                        @foreach (var u in g)
-                        {
-                            var picked = f.Access.GetValueOrDefault(u.Id) ?? "";
-                            <li class="ta-row">
-                                <partial name="_Avatar" model="(u.Name, u.AvatarColor, 32)" />
-                                <span class="ta-who"><span class="strong">@u.Name</span>@if (u.JobTitle is not null) { <span class="muted small">@u.JobTitle</span> }</span>
-                                <select name="Input.Access[@u.Id]" aria-label="Access for @u.Name" data-access-pick data-usual="@(picked == "")">
-                                    <option value="" selected="@(picked == "")">Usual rights</option>
-                                    @foreach (var p in AccessPresets.All) { <option value="@p.Key" selected="@(picked == p.Key)" data-note="@p.Note">@p.Name</option> }
-                                </select>
-                                <span class="ta-note" data-access-note>@(AccessPresets.Find(picked)?.Note)</span>
-                            </li>
-                        }
-                    </ul>
-                </div>
-            }
-        </section>
-    }
 
     <section class="card" data-step data-step-title="Budget & targets">
         <div class="card-head"><h3>Budget & targets</h3></div>

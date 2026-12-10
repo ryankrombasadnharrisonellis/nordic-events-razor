@@ -45,7 +45,6 @@ public class EventInput
     public string? CoverColour { get; set; }
     public bool ShiftTasks { get; set; } = true; // edit: move open task dates with the event
     public bool StartAsIdea { get; set; }
-    public Dictionary<string, string> Access { get; set; } = []; // create: userId → access preset key ("" = usual rights)
 
     public const string NewVenue = "__new";
 
@@ -276,23 +275,6 @@ public class EventWriter(AppDb db)
             Stay = unknown ? null : local ? StayType.OwnHome : StayType.Hotel, Nights = e.DatesTbc ? "{}" : JsonMap(PlanCalculator.EventNights(e), local ? "NO" : "TBC"),
             TravelMode = unknown ? null : local ? TravelMode.Local : TravelMode.Tbc, Rooms = local || unknown ? 0 : 1,
         });
-
-        // Other people the admin set up on the event, with what they may see and change (never the owner: they lead it)
-        var picked = f.Access.Where(a => a.Key != ownerId && AccessPresets.Find(a.Value) is not null).ToList();
-        if (picked.Count > 0)
-        {
-            var ids = picked.Select(a => a.Key).ToList();
-            var allowed = await db.Users.Where(u => ids.Contains(u.Id) && AccessPresets.NeedsAccess.Contains(u.Role)).Select(u => u.Id).ToListAsync();
-            foreach (var (userId, key) in picked.Where(a => allowed.Contains(a.Key)))
-            {
-                var p = AccessPresets.Find(key)!;
-                db.EventAccess.Add(new EventAccess
-                {
-                    EventId = e.Id, UserId = userId, Areas = AccessPresets.ToJson(p.Areas),
-                    CanEditEvent = p.CanEditEvent, CanChangeStatus = p.CanChangeStatus, CanManageAccess = p.CanManageAccess,
-                });
-            }
-        }
 
         int taskCount = 0, lateCount = 0;
         if (template is not null)

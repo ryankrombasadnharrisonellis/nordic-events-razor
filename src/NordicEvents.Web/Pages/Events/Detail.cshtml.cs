@@ -197,11 +197,11 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
     }
 
     // ── Settings (packages, VAT & rates, delivery, stock): everything for those who change the details, rates for finance ──
-    public bool CanOpenSettings => CanEditDetails || (Access.CanEdit(Me.Role) && Me.Role == Role.Finance && (!Rights.Custom || Rights.Edits("budget")));
+    public bool CanOpenSettings => CanEditDetails || (Access.CanEdit(Me.Role) && Me.Role == Role.Finance && Rights.Edits("budget"));
     public string SettingsLink => $"/events/{Event.Id}/settings?back={Uri.EscapeDataString(Here)}";
 
     // ── Agenda: mark as final (Node: agendaLocked - details rights, or agenda: edit on a custom grant) ──
-    public bool CanLockAgenda => Access.CanEdit(Me.Role) && (Rights.Full || Rights.CanEditEvent || (Rights.Custom && Rights.Edits("agenda")));
+    public bool CanLockAgenda => Access.CanEdit(Me.Role) && (Rights.Full || Rights.Edits("agenda"));
 
     public async Task<IActionResult> OnPostAgendaLockAsync(bool locked)
     {
@@ -222,7 +222,7 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
 
     // ── Venue tab: which venue, a new one for the directory, and the booking (Event settings, venue part) ──
     // Those who change the event's details, and anyone who edits the Venue area (custom access, or an open Venue task)
-    public bool CanEditVenue => Access.CanEdit(Me.Role) && !Event.IsVirtual && (Rights.Full || Rights.CanEditEvent || Rights.Edits("venue"));
+    public bool CanEditVenue => Access.CanEdit(Me.Role) && !Event.IsVirtual && (Rights.Full || Rights.Edits("venue"));
     public string VenueBookingLink => $"/events/{Event.Id}/settings?section=venue&back={Uri.EscapeDataString(VenueTab)}";
     private string VenueTab => $"/events/{Event.Id}?tab=venue{(WorkingOnId is { } t ? "&task=" + t : "")}";
     private string? WorkingOnId => Request.HasFormContentType ? Request.Form["task"].FirstOrDefault() : TaskId;
@@ -276,9 +276,9 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
             .GroupBy(d => d!, StringComparer.OrdinalIgnoreCase).Select(g => (g.First()!, g.Count())).OrderByDescending(x => x.Item2).ThenBy(x => x.Item1).ToList();
 
     // ── Details and status ──
-    public bool CanEditDetails => Access.CanEdit(Me.Role) && (Rights.Full || Rights.CanEditEvent);
+    public bool CanEditDetails => Access.CanEdit(Me.Role) && Rights.Full;
     public bool CanDelete => Access.CanManageEvents(Me.Role);
-    public bool CanChangeStatus => Access.CanEdit(Me.Role) && (Rights.Full || Rights.CanChangeStatus);
+    public bool CanChangeStatus => Access.CanEdit(Me.Role) && Rights.Full;
 
     public async Task<IActionResult> OnPostStatusAsync(EventStatus status)
     {
@@ -369,7 +369,7 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
     }
 
     public bool CanTick(EventTask t) => TaskService.Rights(Me, Rights, t).CanTick;
-    public bool CanAssign => Rights.Full || (Rights.Custom && Rights.Edits("tasks"));
+    public bool CanAssign => Rights.Full || (Access.CanEdit(Me.Role) && Rights.Edits("tasks"));
     public List<(string Id, string Name, int Steps)> Checklists { get; private set; } = [];
     public List<User> People { get; private set; } = [];
 
@@ -430,7 +430,7 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
     }
 
     // ── Files & notes ──
-    public bool CanPostNotes => Access.CanEdit(Me.Role) && (!Rights.Custom || Rights.Edits("files"));
+    public bool CanPostNotes => Access.CanEdit(Me.Role) && Rights.Edits("files");
 
     public async Task<IActionResult> OnPostCommentAsync(string? body, string? formId)
     {
@@ -520,7 +520,7 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
 
     // ── Post-event: lessons learned and reviews (Node: routes/postevent.js) ──
     // Admins / event managers / owner, a custom grant with Post-event "edit", or (no grant) staff and finance
-    public bool CanWritePost => Rights.Full || (Rights.Custom ? Rights.Edits("post") : Me.Role is Role.Staff or Role.Finance);
+    public bool CanWritePost => Access.CanEdit(Me.Role) && Rights.Edits("post");
 
     private static string? Text(string? v) => string.IsNullOrWhiteSpace(v) ? null : (v.Trim().Length > 5000 ? v.Trim()[..5000] : v.Trim());
 

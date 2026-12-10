@@ -26,7 +26,7 @@ public class IndexModel(AppDb db) : AppPage(db)
     public Dictionary<string, int> AttendeeCounts { get; private set; } = [];
     public Dictionary<string, int> KitCounts { get; private set; } = [];
     public Dictionary<string, Tasks> TaskCounts { get; private set; } = [];
-    public Func<string, EventRights> Rights { get; private set; } = _ => Access.From(Role.Viewer, null);
+    public Func<string, EventRights> Rights { get; private set; } = _ => Access.From(Role.Viewer);
 
     public static bool IsPrevious(Event e) => e.Status is EventStatus.Closed or EventStatus.Cancelled;
 

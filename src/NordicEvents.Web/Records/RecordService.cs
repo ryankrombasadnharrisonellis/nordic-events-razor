@@ -20,16 +20,15 @@ public class RecordService(AppDb db)
 
     public static RecordKind? Find(string key) => Kinds.All.GetValueOrDefault(key);
 
-    // ── Who may do what (records.js checkPerms; client lib/plan.js rule) ──
+    // ── Who may do what: the role's level on the record's tab (WhoSeesWhat in Security/Access.cs), and, where the role can
+    // only see the tab, the small extras its record kind allows (Perms: own rows, a few fields, walk-ins) ──
+    private static bool EditsTab(RecordKind kind, CurrentUser me, EventRights rights) =>
+        rights.Full || (rights.Edits(kind.Area) && Access.CanEdit(me.Role));
+
     public static Rule RuleFor(RecordKind kind, CurrentUser me, EventRights rights)
     {
-        if (rights.Full || rights.FromTasks.Contains(kind.Area)) return Rule.All;
-        if (rights.Custom)
-        {
-            if (rights.Edits(kind.Area)) return Rule.All;
-            return rights.Sees(kind.Area) && kind.OwnRule is not null ? Rule.Own : Rule.None;
-        }
-        if (me.Role == Role.Viewer || !kind.Perms.TryGetValue(me.Role, out var p)) return Rule.None;
+        if (EditsTab(kind, me, rights)) return Rule.All;
+        if (!rights.Sees(kind.Area) || me.Role == Role.Viewer || !kind.Perms.TryGetValue(me.Role, out var p)) return Rule.None;
         return p.All ? Rule.All : p.Fields is not null ? Rule.Fields : Rule.Own;
     }
 
@@ -52,34 +51,19 @@ public class RecordService(AppDb db)
 
     private static Perm? PermFor(RecordKind kind, CurrentUser me, EventRights rights)
     {
-        if (rights.Full || rights.FromTasks.Contains(kind.Area)) return Perm.Everything;
-        if (rights.Custom)
-        {
-            if (rights.Edits(kind.Area)) return Perm.Everything;
-            return rights.Sees(kind.Area) ? kind.OwnRule : null;
-        }
-        if (me.Role == Role.Viewer) return null;
+        if (EditsTab(kind, me, rights)) return Perm.Everything;
+        if (!rights.Sees(kind.Area) || me.Role == Role.Viewer) return null;
         return kind.Perms.GetValueOrDefault(me.Role);
     }
 
     private static void CheckPerms(RecordKind kind, CurrentUser me, EventRights rights, object? existing, IReadOnlyDictionary<string, object?> body, bool creating, bool deleting)
     {
-        if (rights.Full || rights.FromTasks.Contains(kind.Area)) return;
-        // Someone who owns a task can't hand it to somebody else - the event's admin delegates
+        if (EditsTab(kind, me, rights)) return;
+        if (!rights.Sees(kind.Area)) throw new NotAllowed($"{Access.AreaLabel(kind.Area)} is hidden for you on this event");
+        // Someone who owns a task can't hand it to somebody else - the event's lead delegates
         var passingOn = kind.Path == "tasks" && !creating && body.TryGetValue("ownerIds", out var o) && o is List<string> ids
             && !ids.ToHashSet().SetEquals(((EventTask)existing!).Owners.Select(x => x.UserId));
         string Verb() => creating ? "add" : deleting ? "remove" : "change";
-        if (rights.Custom)
-        {
-            var level = rights.Areas.GetValueOrDefault(kind.Area, Level.View);
-            if (level == Level.Edit) return;
-            var own = kind.OwnRule;
-            var ok = level == Level.View && own is not null && !deleting && !passingOn
-                && (creating ? own.Create?.Invoke(body, me) ?? false : own.Own?.Invoke(existing!, me) ?? false);
-            if (ok) return;
-            throw new NotAllowed(level == Level.Hidden ? $"{Access.AreaLabel(kind.Area)} is hidden for you on this event"
-                : $"You can see {kind.Things} on this event but not {Verb()} them - ask the event's admin");
-        }
         var no = new NotAllowed($"Your role can't {Verb()} {kind.Things} here - ask an event manager");
         if (me.Role == Role.Viewer || !kind.Perms.TryGetValue(me.Role, out var rule)) throw no;
         if (passingOn && !rule.All && rule.Own is not null) throw no;

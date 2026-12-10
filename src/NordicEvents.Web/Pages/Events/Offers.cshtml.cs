@@ -65,7 +65,7 @@ public class OffersModel(AppDb db) : AppPage(db)
         Products = await ProductRows.AllAsync(Db);
         RateCurrencies = Products.Select(p => p.Currency).Where(c => !string.IsNullOrEmpty(c) && c != e.Currency).Distinct().Order().ToList();
         // Same people as the event settings' "VAT & exchange rates"
-        CanSetRates = (Access.CanEdit(Me.Role) && (_rights.Full || _rights.CanEditEvent)) || (Me.Role == Role.Finance && (!_rights.Custom || _rights.Edits("budget")));
+        CanSetRates = Access.CanEdit(Me.Role) && (_rights.Full || _rights.Edits("budget"));
         Existing = e.Offers.GroupBy(o => o.ProductId).ToDictionary(g => g.Key, g => g.First());
         return null;
     }

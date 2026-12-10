@@ -73,13 +73,13 @@ else if (p is not null)
             </section>
         }
     </div>
-    @if (Model.CanSetAccess || Model.CanChangeRole)
+    @if (Model.Person is not null && Model.Me.Role == Role.Admin)
     {
         var logins = NordicEvents.Web.Pages.Staff.IndexModel.Logins;
         <section class="card staff-access" id="access">
             <div class="card-head"><div><h3>Access</h3><p class="muted small">What @p.Name can see and change in Nordic Events. Changes apply straight away.</p></div></div>
 
-            <h4 class="staff-access-step">1 · Login type</h4>
+            <h4 class="staff-access-step">Login type</h4>
             @if (Model.CanChangeRole)
             {
                 <form method="post" asp-page-handler="Role">
@@ -100,58 +100,7 @@ else if (p is not null)
                 <p><span class="badge @logins[p.Role].Tone">@logins[p.Role].Text</span> <span class="muted small">@ExampleAccounts.RoleSummary(p.Role)@(p.Id == Model.Me.Id ? " · you can't change your own login type" : Model.Me.Role != Role.Admin ? " · only admins change login types" : "")</span></p>
             }
 
-            @if (Model.CanSetAccess)
-            {
-                <h4 class="staff-access-step">2 · Event by event</h4>
-                @if (!Model.NeedsEventAccess)
-                {
-                    <p class="muted">@(p.Role == Role.Admin ? "Admins" : "Event managers") can see and change everything on every event, so there is nothing to set here.</p>
-                }
-                else
-                {
-                    <p class="muted small">"Usual access" means what a @logins[p.Role].Text.ToLowerInvariant() can do anyway: @ExampleAccounts.RoleSummary(p.Role).ToLowerInvariant(). Pick another option to give them more or less on one event.</p>
-                    <form method="post" asp-page-handler="AllEvents" class="toolbar wrap staff-access-all">
-                        <label for="all-access" class="strong">Every current and upcoming event</label>
-                        <select id="all-access" name="access" required>
-                            <option value="usual">Usual access</option>
-                            @foreach (var preset in AccessPresets.All) { <option value="@preset.Key">@preset.Name</option> }
-                        </select>
-                        <button type="submit" class="btn-ghost small" data-confirm="Set this for every current and upcoming event? Any fine-tuned access on those events is replaced.">Apply to all</button>
-                    </form>
-                    <div class="table-wrap">
-                        <table>
-                            <thead><tr><th>Event</th><th>Dates</th><th>Can do</th><th></th></tr></thead>
-                            <tbody>
-                                @foreach (var row in Model.AccessRows)
-                                {
-                                    var ev = row.Event;
-                                    <tr>
-                                        <td><a class="strong" href="/events/@ev.Id">@ev.Name</a>@if (row.OnTeam) { <div class="muted small">On the event team</div> }</td>
-                                        <td class="nowrap">@Fmt.Range(ev.StartDate, ev.EndDate)</td>
-                                        <td>
-                                            @if (row.Owner) { <span class="badge green">Event owner · full access</span> }
-                                            else
-                                            {
-                                                <form method="post" asp-page-handler="EventAccess">
-                                                    <input type="hidden" name="eventId" value="@ev.Id" />
-                                                    <select name="access" data-autosubmit aria-label="What @p.Name can do on @ev.Name">
-                                                        <option value="usual" selected="@(row.Current == "usual")">Usual access</option>
-                                                        @foreach (var preset in AccessPresets.All) { <option value="@preset.Key" selected="@(row.Current == preset.Key)">@preset.Name</option> }
-                                                        @if (row.Current == "custom") { <option value="custom" selected>Fine-tuned: @AccessPresets.Summary(Access.CleanAreas(row.Grant!.Areas))</option> }
-                                                    </select>
-                                                    <noscript><button type="submit" class="btn-ghost small">Save</button></noscript>
-                                                </form>
-                                            }
-                                        </td>
-                                        <td class="right">@if (row.Grant is not null && !row.Owner) { <a class="small" href="/events/@ev.Id/access?open=@p.Id#p-@p.Id">Fine-tune</a> }</td>
-                                    </tr>
-                                }
-                                @if (Model.AccessRows.Count == 0) { <tr><td colspan="4" class="muted center">No current or upcoming events.</td></tr> }
-                            </tbody>
-                        </table>
-                    </div>
-                }
-            }
+            <p class="muted small">The same rules apply on every event: <a href="/access">see who sees what</a>. On an event they lead, they can change everything.</p>
         </section>
     }
     <section class="card">

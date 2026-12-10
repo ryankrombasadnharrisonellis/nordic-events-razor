@@ -44,7 +44,6 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 // Login is required on every page unless the page says [AllowAnonymous]
 builder.Services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddScoped<NordicEvents.Web.Services.EventWriter>();
-builder.Services.AddScoped<NordicEvents.Web.Services.AccessWriter>();
 builder.Services.AddScoped<NordicEvents.Web.Services.TaskService>();
 builder.Services.AddScoped<NordicEvents.Web.Services.MaterialsService>();
 builder.Services.AddScoped<NordicEvents.Web.Records.RecordService>();

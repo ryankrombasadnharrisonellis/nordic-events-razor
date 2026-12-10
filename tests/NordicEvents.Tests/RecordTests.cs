@@ -46,7 +46,7 @@ public class RecordTests
     private static readonly CurrentUser Tom = new("tom", "Tom", Role.Staff, null);
     private static readonly CurrentUser Laura = new("laura", "Laura", Role.Finance, null);
     private static readonly CurrentUser Board = new("viewer", "Board", Role.Viewer, null);
-    private static EventRights Usual(Role r) => Access.From(r, null);
+    private static EventRights Usual(Role r) => Access.From(r);
     private static EventTask TaskOwnedBy(string id) => new() { Owners = [new TaskOwner { UserId = id, User = new User { Id = id } }] };
 
     [Fact] public void StaffWorkOnTheirOwnTasksOnly()
@@ -72,64 +72,35 @@ public class RecordTests
         Assert.False(RecordService.MayDelete(Kinds.Attendees, Laura, Usual(Role.Finance), new Attendee()));
     }
 
-    [Fact] public void ViewersChangeNothingUnlessAGrantSaysSo()
+    [Fact] public void ViewersChangeNothing() =>
+        Assert.All(Kinds.All.Values, k => Assert.Equal(Rule.None, RecordService.RuleFor(k, Board, Usual(Role.Viewer))));
+
+    [Fact] public void AHiddenTabBlocksEvenOwnRows()
     {
-        Assert.Equal(Rule.None, RecordService.RuleFor(Kinds.Tasks, Board, Usual(Role.Viewer)));
-        var grant = Access.From(Role.Viewer, new EventAccess { Areas = "{\"tasks\":\"edit\"}" });
-        Assert.Equal(Rule.All, RecordService.RuleFor(Kinds.Tasks, Board, grant));
+        var hidden = new EventRights(false, Access.Areas.ToDictionary(a => a.Key, a => a.Key == "tasks" ? Level.Hidden : Level.View));
+        Assert.False(RecordService.CanOpen(Kinds.Tasks, Tom, hidden, TaskOwnedBy("tom")));
+        Assert.Equal(Rule.None, RecordService.RuleFor(Kinds.Tasks, Tom, hidden));
     }
 
-    [Fact] public void ViewOnACustomGrantStillAllowsOwnTasks()
+    // The who-sees-what table and the record kinds must say the same thing: "Can change" in the table opens every
+    // record on that tab; a role's extras in a kind's Perms (own rows, a few fields) only apply where the table says
+    // "Can see", and the table names them in its note.
+    [Fact] public void TheTableAndTheRecordRulesAgree()
     {
-        var grant = Access.From(Role.Staff, new EventAccess { Areas = "{\"tasks\":\"view\",\"attendees\":\"hidden\"}" });
-        Assert.True(RecordService.CanOpen(Kinds.Tasks, Tom, grant, TaskOwnedBy("tom")));
-        Assert.False(RecordService.MayDelete(Kinds.Tasks, Tom, grant, TaskOwnedBy("tom"))); // view never removes
-        Assert.False(RecordService.CanOpen(Kinds.WalkIn, Tom, grant, null)); // attendees hidden
-    }
-
-    [Fact] public void AnOpenTaskLetsItsOwnerEditTheTabItWorksOn()
-    {
-        var hotelKind = Kinds.All.Values.First(k => k.Path == "hotels");
-        // Usual staff rights: only their own hotel row - until they own a Hotel task
-        Assert.NotEqual(Rule.All, RecordService.RuleFor(hotelKind, Tom, Usual(Role.Staff)));
-        var withTask = Access.From(Role.Staff, null, taskAreas: ["Hotel", "Comms", null]);
-        Assert.Equal(Rule.All, RecordService.RuleFor(hotelKind, Tom, withTask));
-        Assert.Equal(["staff"], withTask.FromTasks);
-        // A custom grant with Staff hidden: the task still opens it
-        var hidden = Access.From(Role.Staff, new EventAccess { Areas = "{\"staff\":\"hidden\",\"budget\":\"hidden\"}" }, taskAreas: ["Hotel", "Budget"]);
-        Assert.True(hidden.Edits("staff"));
-        Assert.True(RecordService.MayDelete(hotelKind, Tom, hidden, new Hotel()));
-        // ...but a task never reveals hidden money
-        Assert.False(hidden.Sees("budget"));
-        Assert.False(hidden.Money);
-        Assert.Equal(Rule.None, RecordService.RuleFor(Kinds.BudgetLines, Tom, hidden));
-        // Viewers get nothing from tasks
-        Assert.Empty(Access.From(Role.Viewer, null, taskAreas: ["Hotel"]).FromTasks);
-        // Areas with no tab of their own unlock nothing; Venue has its own tab since 10 Dec
-        Assert.Null(Access.TaskTab("Comms"));
-        Assert.Equal("venue", Access.TaskTab("Venue"));
-        Assert.Equal("food", Access.TaskTab(" catering "));
-    }
-
-    [Fact] public void SetUpsSavedBeforeTheVenueTabGiveItTheStaffLevel()
-    {
-        Assert.Equal(Level.Hidden, Access.CleanAreas("{\"staff\":\"hidden\"}")["venue"]);
-        Assert.Equal(Level.Edit, Access.CleanAreas("{\"staff\":\"edit\"}")["venue"]);
-        Assert.Equal(Level.View, Access.CleanAreas("{\"staff\":\"edit\",\"venue\":\"view\"}")["venue"]);
-        // So a "Tasks only" or "Logistics" set-up saved without Venue is still recognised
-        foreach (var key in new[] { "tasks", "logistics", "team" })
+        foreach (var kind in Kinds.All.Values)
         {
-            var before = AccessPresets.Find(key)!.Areas.Where(a => a.Key != "venue").ToDictionary(a => a.Key, a => a.Value.ToString().ToLowerInvariant());
-            Assert.Equal(key, AccessPresets.Of(new EventAccess { Areas = System.Text.Json.JsonSerializer.Serialize(before) })?.Key);
+            Assert.All(kind.Perms.Values, p => Assert.False(p.All, $"{kind.Key}: full change belongs in WhoSeesWhat, not Perms"));
+            foreach (var role in WhoSeesWhat.Listed)
+            {
+                var cell = WhoSeesWhat.Tabs[role][kind.Area];
+                if (cell.Level == Level.Edit)
+                    Assert.Equal(Rule.All, RecordService.RuleFor(kind, new CurrentUser("x", "X", role, null), Usual(role)));
+                if (kind.Perms.ContainsKey(role))
+                {
+                    Assert.Equal(Level.View, cell.Level);
+                    Assert.False(string.IsNullOrEmpty(cell.Also), $"{role} on {kind.Area}: the table should say what they may still do");
+                }
+            }
         }
-    }
-
-        [Fact] public void PresetsAreRecognisedAndSummarised()
-    {
-        var team = AccessPresets.Find("team")!;
-        var row = new EventAccess { Areas = AccessPresets.ToJson(team.Areas) };
-        Assert.Equal("team", AccessPresets.Of(row)?.Key);
-        Assert.Equal("Edits tasks, event materials, files & notes · budget & revenue, pricing & orders hidden", AccessPresets.Summary(team.Areas));
-        Assert.Null(AccessPresets.Of(new EventAccess { Areas = AccessPresets.ToJson(team.Areas), CanChangeStatus = true })); // custom
     }
 }

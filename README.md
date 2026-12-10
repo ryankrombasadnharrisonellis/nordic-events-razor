@@ -38,12 +38,12 @@ DATABASE_URL=<nordic_events_razor url> node prisma/seed.js   # wipes and reloads
 src/NordicEvents.Web/
   Program.cs            auth, database, status pages, /health
   Data/                 AppDb (naming rules, enums, UTC times), entities, Ids (cuid-style)
-  Security/Access.cs    per-event access (hidden / view / edit per tab, money) - same rules as server/lib/access.js
+  Security/Access.cs    who sees what: one table by login type (hidden / can see / can change per event tab, money)
   Lib/                  Fmt (labels, dates, money), Tz (event time zones), AppPage base class, EventView
   Records/              every record inside an event: fields, role / area rules and checks (Kinds*.cs), saving (RecordService)
-  Services/             EventWriter, AccessWriter (team access), TaskService, MaterialBookings (stock by date), MaterialsService, Guides/ (delegate guide & staff handbook)
+  Services/             EventWriter, TaskService, MaterialBookings (stock by date), MaterialsService, Guides/ (delegate guide & staff handbook)
   Pages/                Login, Logout, Index (dashboard), Tasks, Checklists, Staff, Speakers, Events/Index, Events/Detail (+ Tabs/ partials),
-                        Events/Record (add / edit form), Events/Access (team access), Events/Settings, Events/Catalogue (add materials),
+                        Events/Record (add / edit form), Events/Settings, Events/Catalogue (add materials),
                         Events/Badges, Status, Error
   wwwroot/              css (brand tokens + app.css + razor.css), js/site.js, brand/ logos
 tests/NordicEvents.Tests/  xUnit: time zones, access, naming, money, ids, login and anti-forgery

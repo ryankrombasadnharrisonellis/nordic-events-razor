@@ -805,23 +805,6 @@ button.chip:hover { border-color: var(--c-primary); }
 
 /* Event access */
 .access { display: grid; gap: var(--space-3); }
-.access-add { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
-.access-add select { flex: 1 1 180px; }
-.access-empty { padding: var(--space-3); background: var(--c-surface-2); border-radius: var(--radius-sm); }
-.access-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
-.access-row { border: 1px solid var(--c-border); border-radius: var(--radius-sm); background: var(--c-surface); }
-.access-person { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
-.access-person .grow { min-width: 160px; }
-.access-detail { border-top: 1px solid var(--c-border); padding: var(--space-3); background: var(--c-surface-2); }
-.access-grid { width: 100%; }
-.access-grid th { text-transform: none; letter-spacing: 0; font-size: var(--fs-sm); color: var(--c-text); background: none; padding: 6px var(--space-2) 6px 0; white-space: normal; vertical-align: middle; }
-.access-grid th .muted { font-family: var(--font-body, inherit); font-weight: 400; }
-.access-grid td { padding: 6px 0; text-align: right; }
-.access-grid .seg button.lvl-hidden { background: var(--c-grey); border-color: var(--c-grey); }
-.access-grid .seg button.lvl-edit { background: var(--c-primary); border-color: var(--c-primary); }
-.access-ability { display: flex; gap: var(--space-2); align-items: flex-start; margin: var(--space-1) 0; }
-.access-step { margin-top: var(--space-3); }
-.access-note { margin-bottom: var(--space-3); }
 
 /* Tasks */
 .task-tab-head { margin-bottom: var(--space-2); }
@@ -876,8 +859,6 @@ button.design-pic:hover .design-pic-plus, button.design-pic:focus-visible .desig
 @media (max-width: 600px) {
   .roi-row { grid-template-columns: 1fr 88px; }
   .roi-name { grid-column: 1 / -1; }
-  .access-grid td { text-align: left; }
-  .access-grid tr { display: grid; }
 }
 .tick { appearance: none; flex: 0 0 22px; width: 22px; min-width: 22px; height: 22px; margin: 0; border: 2px solid var(--c-border); border-radius: 50%; background: var(--c-surface); cursor: pointer; display: inline-grid; place-content: center; vertical-align: middle; }
 .tick::after { content: "✓"; font: 700 13px var(--font-head); color: var(--c-primary-ink); opacity: 0; }

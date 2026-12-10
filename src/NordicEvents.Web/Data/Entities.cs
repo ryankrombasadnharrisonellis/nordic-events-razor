@@ -187,21 +187,6 @@ public class TaskOwner
     public User User { get; set; } = null!;
 }
 
-public class EventAccess
-{
-    public string Id { get; set; } = Ids.New();
-    public string EventId { get; set; } = "";
-    public string UserId { get; set; } = "";
-    public string Areas { get; set; } = "{}"; // jsonb: { "tasks": "edit" | "view" | "hidden", ... }
-    public bool CanEditEvent { get; set; }
-    public bool CanChangeStatus { get; set; }
-    public bool CanManageAccess { get; set; }
-    public string? Note { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
-    public User? User { get; set; }
-}
-
 public class EventStaff
 {
     public string Id { get; set; } = Ids.New();

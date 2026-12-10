@@ -15,7 +15,8 @@ don't edit catalogue items, codes, pictures or stock counts here - the next pull
 
 ## Rules
 - Port whole screens, one increment at a time; update PORTING.md (status + what was verified) after each.
-- Same rules on the server as the Node app: access via `Security/Access.cs` (mirror of `server/lib/access.js`),
+- Same rules on the server as the Node app, except access: who sees what is one table by login type in
+  `Security/Access.cs` (`WhoSeesWhat`, shown on `/access`; no per-event or per-person set-ups since 10 Dec - change a role there only),
   money hidden when budget is hidden, refused actions → 403, every write logs an `Activity` row, conditional updates
   where two people may act at once.
 - Branding: only the tokens in `wwwroot/css/tokens.css` / `brand-tokens.css`; additions in `razor.css`. Colours from

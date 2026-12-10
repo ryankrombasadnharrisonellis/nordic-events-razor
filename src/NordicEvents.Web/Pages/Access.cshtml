@@ -1,0 +1,79 @@
+@page "/access"
+@model NordicEvents.Web.Pages.AccessModel
+@{
+    ViewData["Title"] = "Who sees what";
+    ViewData["Subtitle"] = "What each login type can see and change. The same rules apply on every event.";
+    var logins = NordicEvents.Web.Pages.Staff.IndexModel.Logins;
+}
+@section HeroActions {
+    <a class="btn-ghost" href="/staff">Staff</a>
+}
+<section class="card">
+    <div class="card-head">
+        <div>
+            <h3>On every event</h3>
+            <p class="muted small">You are logged in as <span class="badge @logins[Model.Me.Role].Tone">@logins[Model.Me.Role].Text</span>. The Overview tab is open to everyone. Budget also covers every cost, price and revenue figure on the other tabs.</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table class="who-sees-what">
+            <thead>
+                <tr>
+                    <th scope="col">Tab</th>
+                    @foreach (var r in NordicEvents.Web.Pages.AccessModel.Columns)
+                    {
+                        <th scope="col" class="@(r == Model.Me.Role ? "mine" : null)">@logins[r].Text@if (r == Model.Me.Role) { <span class="muted small"> (you)</span> }</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var (key, label) in Access.Areas)
+                {
+                    <tr>
+                        <th scope="row">@label</th>
+                        @foreach (var r in NordicEvents.Web.Pages.AccessModel.Columns)
+                        {
+                            var cell = NordicEvents.Web.Pages.AccessModel.CellFor(r, key);
+                            var (text, tone) = NordicEvents.Web.Pages.AccessModel.Badge(cell.Level);
+                            <td class="@(r == Model.Me.Role ? "mine" : null)">
+                                <span class="badge @tone">@text</span>
+                                @if (cell.Also is not null) { <div class="muted small">@cell.Also</div> }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="muted small">On an event they lead, team members and finance can change everything. Read-only logins never change anything.</p>
+</section>
+
+<section class="card">
+    <div class="card-head"><h3>Across the app</h3></div>
+    <div class="table-wrap">
+        <table class="who-sees-what">
+            <thead>
+                <tr>
+                    <th scope="col">What</th>
+                    @foreach (var r in NordicEvents.Web.Pages.AccessModel.Columns)
+                    {
+                        <th scope="col" class="@(r == Model.Me.Role ? "mine" : null)">@logins[r].Text</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var (what, who) in WhoSeesWhat.Abilities)
+                {
+                    <tr>
+                        <th scope="row">@what</th>
+                        @foreach (var r in NordicEvents.Web.Pages.AccessModel.Columns)
+                        {
+                            <td class="@(r == Model.Me.Role ? "mine" : null)">@if (who(r)) { <span class="badge green">Yes</span> } else { <span class="muted">No</span> }</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="muted small">To change what someone can do, an admin changes their login type on their staff page.</p>
+</section>

@@ -44,17 +44,13 @@
                 </details>
             }
         </div>
-        @if ((Model.Rights.CanManageAccess && Access.CanEdit(Model.Me.Role)) || Model.CanOpenSettings || Model.Rights.Sees("agenda"))
+        @if (Model.CanOpenSettings || Model.Rights.Sees("agenda"))
         {
             <nav class="event-header-links" aria-label="Event tools">
                 <span class="event-header-label">Event tools</span>
                 @if (Model.Rights.Sees("agenda"))
                 {
                     <a class="btn-ghost small" href="/events/@e.Id/guides?from=@Model.Tab">Delegate guide & staff handbook</a>
-                }
-                @if (Model.Rights.CanManageAccess && Access.CanEdit(Model.Me.Role))
-                {
-                    <a class="btn-ghost small" href="/events/@e.Id/access">Team access</a>
                 }
                 @if (Model.CanOpenSettings)
                 {
@@ -109,14 +105,6 @@
     </section>
 }
 
-@if (Model.Rights.Custom)
-{
-    <p class="notice access-note">You've been set up on this event by its admin: @(Model.Tabs.Count < DetailModel.AllTabs.Length ? "some tabs are hidden for you" : "you can see every tab")@(Model.Rights.Money ? "" : ", and budget and revenue figures are hidden").</p>
-}
-@if (Model.Rights.FromTasks.Count > 0)
-{
-    <p class="notice access-note">Your open tasks here also let you edit @Fmt.List(Model.Rights.FromTasks.Select(a => Access.AreaLabel(a))) until they're done.</p>
-}
 <nav class="tabs event-tabs" aria-label="Event sections">
     @foreach (var (key, text) in Model.Tabs)
     {
