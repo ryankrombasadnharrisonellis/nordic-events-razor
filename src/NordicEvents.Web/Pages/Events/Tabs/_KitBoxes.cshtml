@@ -1,0 +1,93 @@
+@model NordicEvents.Web.Pages.Events.DetailModel
+@using NordicEvents.Web.Services
+@*
+  Event materials → Boxes: the tagged boxes going to this event, there now, on the way back and home again, with
+  their latest trip. Same boxes as the Box tracker (that's where they're packed, sent and marked arrived).
+*@
+@{
+    var e = Model.Event;
+    string StageOf(Asset a) => a.EventId != e.Id ? "home" : a.Status switch
+    {
+        AssetStatus.AtEvent => "at",
+        AssetStatus.Returning => "back",
+        AssetStatus.Lost => "lost",
+        _ => "going",
+    };
+    var stages = new (string Key, string Title)[] { ("going", "Going to the event"), ("at", "At the event"), ("back", "On the way back"), ("home", "Home again"), ("lost", "Lost") };
+    var groups = stages.Select(s => (s.Key, s.Title, Rows: Model.Assets.Where(a => StageOf(a) == s.Key).ToList())).Where(g => g.Rows.Count > 0).ToList();
+    int N(string key) => Model.Assets.Count(a => StageOf(a) == key);
+    var onTheWay = Model.Assets.Count(a => StageOf(a) == "going" && a.Status == AssetStatus.InTransit);
+}
+<section class="card kit-card">
+    <div class="card-head">
+        <h3>Boxes <span class="muted small">to and from this event</span></h3>
+        <a class="btn small" href="/boxes?eventId=@e.Id">Open in the Box tracker</a>
+    </div>
+    <div class="drops">
+        <div class="drop-stat"><span class="drop">@N("going")</span><span><b>Going there</b>@(onTheWay > 0 ? $"{onTheWay} on the way" : "not sent yet")</span></div>
+        <div class="drop-stat"><span class="drop t60">@N("at")</span><span><b>At the event</b>@(e.City ?? "at the venue")</span></div>
+        <div class="drop-stat"><span class="drop @(N("back") > 0 ? "hot" : "t25")">@N("back")</span><span><b>On the way back</b>to the store</span></div>
+        <div class="drop-stat"><span class="drop t25">@N("home")</span><span><b>Home again</b>back in a store</span></div>
+    </div>
+    @if (groups.Count == 0)
+    {
+        <div class="kit-empty">No boxes for this event yet. Send boxes from the Box tracker and they show here on their way.</div>
+    }
+    else
+    {
+        <div class="kit-head box" aria-hidden="true"><span></span><span>Box</span><span>Where now</span><span>Status</span></div>
+        @foreach (var (key, title, rows) in groups)
+        {
+            <h4 class="kit-sec">@title <small>@rows.Count</small></h4>
+            <div class="kit">
+                @foreach (var a in rows)
+                {
+                    var trip = a.Movements.LastOrDefault();
+                    var tripText = trip is null ? null : string.Join(" · ", new[]
+                    {
+                        $"{trip.FromLocation} → {trip.ToLocation}",
+                        string.Join(" ", new[] { trip.Carrier, trip.TrackingNumber }.Where(x => !string.IsNullOrEmpty(x))),
+                        trip.DeliveredAt is { } d ? $"arrived {Fmt.Date(d)}" : trip.EtaDate is { } eta ? $"due {Fmt.Date(eta)}" : null,
+                    }.Where(x => !string.IsNullOrEmpty(x)));
+                    <div class="kit-row box" id="box-@a.Id">
+                        @if (a.CatalogueItem is { } ci) { <partial name="/Pages/Catalogue/_Thumb.cshtml" model='(ci, "kit-th")' /> } else { <span class="thumb kit-th empty" aria-hidden="true"></span> }
+                        <div class="kit-name">
+                            <a href="/boxes?boxId=@a.Id#box-details"><strong>@a.AssetTag</strong> @a.CatalogueItem?.Name</a>
+                            <small>@(string.IsNullOrEmpty(a.Contents) ? "Nothing packed yet" : a.Contents)</small>
+                            @if (tripText is not null) { <small>@tripText</small> }
+                        </div>
+                        <div class="kit-s">@a.LocationName</div>
+                        <div class="kit-st"><span class="badge @Fmt.Tone(a.Status)">@Fmt.Label(a.Status)</span></div>
+                    </div>
+                }
+            </div>
+        }
+    }
+</section>
+@if (Model.Shipments.Count > 0)
+{
+    <section class="card kit-card">
+        <div class="card-head"><h3>Waybills <span class="muted small">@Model.Shipments.Count</span></h3></div>
+        <div class="kit">
+            @foreach (var s in Model.Shipments)
+            {
+                <div class="kit-row box no-th">
+                    <div class="kit-name"><a href="/shipping/@s.Id"><strong>@s.Number</strong> to @(s.ToCity ?? s.ToName)</a>
+                        <small>@string.Join(" · ", new[] { $"{s.Parcels.Count} box{(s.Parcels.Count == 1 ? "" : "es")}", s.Carrier, s.TrackingNumber, s.DeliverBy is { } by ? $"deliver by {Fmt.Date(by)}" : null }.Where(x => !string.IsNullOrEmpty(x)))</small></div>
+                    <div class="kit-s">@s.FromCity</div>
+                    <div class="kit-st"><span class="badge @Fmt.Tone(s.Status)">@Fmt.Label(s.Status)</span></div>
+                </div>
+            }
+        </div>
+    </section>
+}
+<section class="card">
+    <div class="card-head"><h3>Shipping & delivery</h3>@if (Model.CanEditDetails) { <a class="btn-ghost small" href="@Model.SettingsLink">Edit</a> }</div>
+    <dl class="dl">
+        <dt>Deliver to</dt><dd>@if (e.DeliveryAddress is null) { <span class="muted">Not set</span> } else { @e.DeliveryAddress }</dd>
+        <dt>Contact</dt><dd>@(e.DeliveryContact ?? "-")</dd>
+        <dt>When</dt><dd>@(e.DeliveryInstructions ?? "-")</dd>
+        <dt>Courier</dt><dd>@(e.Courier ?? "-")</dd>
+        <dt>Who packs</dt><dd>@(e.PackedBy ?? "-")</dd>
+    </dl>
+</section>

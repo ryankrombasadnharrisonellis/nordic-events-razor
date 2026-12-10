@@ -68,7 +68,11 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         if (Tab == "tasks" && CanAssign) await LoadChecklistFormAsync();
         if (Tab == "kit")
         {
-            Assets = await Db.Assets.AsNoTracking().Include(a => a.CatalogueItem).Where(a => a.EventId == Event.Id).OrderBy(a => a.AssetTag).ToListAsync();
+            // Boxes going to, at, or back from this event: linked now, or with a trip for it (a box home again isn't linked)
+            var eid = Event.Id;
+            Assets = await Db.Assets.AsNoTracking().Include(a => a.CatalogueItem)
+                .Include(a => a.Movements.Where(m => m.EventId == eid).OrderBy(m => m.CreatedAt))
+                .Where(a => a.EventId == eid || a.Movements.Any(m => m.EventId == eid)).OrderBy(a => a.AssetTag).ToListAsync();
             var rights = await Access.MapAsync(Db, Me);
             Shipments = (await Db.Shipments.AsNoTracking().Include(s => s.Parcels).ThenInclude(p => p.Asset)
                 .Where(s => s.EventId == Event.Id).OrderBy(s => s.Number).ToListAsync())

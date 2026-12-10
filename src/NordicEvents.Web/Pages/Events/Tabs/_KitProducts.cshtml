@@ -1,0 +1,106 @@
+@model NordicEvents.Web.Pages.Events.DetailModel
+@using NordicEvents.Web.Records
+@using NordicEvents.Web.Services
+@*
+  Event materials → Product stock: the tests and supplements we take to sell (stock lines priced from the VMS
+  products at the event discount), then the catalogue test kits on the list. Same row style as the materials list.
+*@
+@{
+    var e = Model.Event;
+    var lines = e.StockLines;
+    var pcur = lines.FirstOrDefault()?.Product?.Currency ?? "EUR";
+    string M(double v) => Fmt.Money((decimal)v, pcur, 2);
+    NordicEvents.Web.Planning.PlanCalculator.StockResult? Calc(StockLine s) => Model.Plan.Stock.GetValueOrDefault(s.Id);
+    var pick = lines.Where(s => s.Source == StockSource.Warehouse && s.ShipFromWarehouse > 0).OrderBy(s => s.Bin).ToList();
+    double Value(IEnumerable<StockLine> list) => list.Sum(s => (Calc(s)?.TotalAtEvent ?? 0) * (Calc(s)?.EventPrice ?? 0));
+    var units = lines.Sum(s => Calc(s)?.TotalAtEvent ?? 0);
+    var toConfirm = lines.Count(s => s.ToConfirm);
+    var canKit = Model.CanAdd("kit");
+    var planning = MaterialsService.StageOf(e.Kit) is MaterialsService.Stage.Planning or MaterialsService.Stage.Empty;
+    var sent = MaterialsService.Sent(e.Kit);
+    var kits = e.Kit.Where(MaterialsService.IsProduct).OrderBy(k => k.SortOrder).ToList();
+    string GroupOf(StockLine s) => s.Product?.Category is { } c && c.Contains("test", StringComparison.OrdinalIgnoreCase) ? "Tests"
+        : s.Product?.Category is { } c2 && c2.Contains("supplement", StringComparison.OrdinalIgnoreCase) ? "Supplements" : "Other products";
+    var groups = new[] { "Tests", "Supplements", "Other products" }
+        .Select(g => (Name: g, Rows: lines.Where(s => GroupOf(s) == g).OrderBy(s => s.Product?.Manufacturer).ThenBy(s => s.Product?.Name).ToList()))
+        .Where(x => x.Rows.Count > 0).ToList();
+    var picklist = Context.Request.Query["pick"].FirstOrDefault() == "1";
+}
+@if (picklist)
+{
+    <section class="card">
+        <div class="card-head"><h3>Pick list · @pick.Count lines</h3><span class="row gap"><a class="btn-ghost small" href="?tab=kit&view=stock">← Back to product stock</a><button type="button" class="btn small" data-print>Print</button></span></div>
+        <p class="muted small">@e.Name · ship from the warehouse, sorted by bin. Lines from the supplier aren't picked.</p>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Bin</th><th>Code</th><th>Product</th><th>Size</th><th class="num">Pick</th><th>✓</th></tr></thead>
+            <tbody>@foreach (var s in pick) { <tr><td><code>@s.Bin</code></td><td><code>@s.Product?.Sku</code></td><td>@s.Product?.Name<div class="muted small">@s.Product?.Manufacturer</div></td><td>@s.Product?.Size</td><td class="num strong">@s.ShipFromWarehouse</td><td class="check-box">☐</td></tr> }</tbody>
+        </table></div>
+    </section>
+}
+else
+{
+    <section class="card kit-card">
+        <div class="card-head">
+            <h3>Product stock <span class="muted small">tests and supplements to sell</span></h3>
+            <span class="row gap wrap">
+                @if (pick.Count > 0) { <a class="btn-ghost small" href="?tab=kit&view=stock&pick=1">Print pick list</a> }
+                @if (Model.CanAdd("stock-lines")) { <a class="btn small" href="@Model.AddLink("stock-lines")">+ Add product</a> }
+            </span>
+        </div>
+        <div class="drops">
+            <div class="drop-stat"><span class="drop">@lines.Count</span><span><b>Products</b>@groups.Select(g => $"{g.Rows.Count} {g.Name.ToLowerInvariant()}").DefaultIfEmpty("none yet").Aggregate((a, b) => $"{a} · {b}")</span></div>
+            <div class="drop-stat"><span class="drop t60">@units</span><span><b>Units at the event</b>worth @M(Value(lines)) at the event price</span></div>
+            @if (pick.Count > 0) { <a class="drop-stat" href="?tab=kit&view=stock&pick=1"><span class="drop t25">@pick.Count</span><span><b>To pick</b>from the warehouse</span></a> }
+            else { <div class="drop-stat"><span class="drop t25">0</span><span><b>To pick</b>from the warehouse</span></div> }
+            <div class="drop-stat"><span class="drop @(toConfirm > 0 ? "hot" : "t25")">@toConfirm</span><span><b>Still to confirm</b>@(toConfirm > 0 ? "highlighted below" : "all confirmed")</span></div>
+        </div>
+        <p class="muted small">Event discount <strong>@Math.Round((e.StockDiscount ?? 0) * 100, 2)%</strong> · VAT on stock <strong>@Math.Round((e.StockVatRate ?? e.VatRate) * 100, 2)%</strong>@if (e.StockCountDate is not null) { <text> · stock counted @Fmt.Date(e.StockCountDate)</text> }@if (e.StockPreviousEvent is not null) { <text> · coming back from @e.StockPreviousEvent</text> }@if (Model.CanEditDetails) { <text> · </text><a href="@Model.SettingsLink">Change</a> }</p>
+        @if (groups.Count == 0)
+        {
+            <div class="kit-empty">No tests or supplements to sell yet.@if (Model.CanAdd("stock-lines")) { <text> </text><a href="@Model.AddLink("stock-lines")">Add the first product</a> }</div>
+        }
+        else
+        {
+            <div class="kit-head prod" aria-hidden="true"><span>Product</span><span>Ship</span><span>At event</span><span>Event price</span><span>Status</span></div>
+            @foreach (var (name, list) in groups)
+            {
+                <h4 class="kit-sec">@name <small>@list.Count</small></h4>
+                <div class="kit">
+                    @foreach (var s in list)
+                    {
+                        var c = Calc(s);
+                        var warehouse = s.Source == StockSource.Warehouse;
+                        var facts = new[] { s.Product?.Manufacturer, s.Product?.Size, s.Product?.Sku,
+                            warehouse ? $"Bin {s.Bin ?? "-"} · {s.InBin ?? 0} in bin{(s.FromPreviousEvent > 0 ? $" · {s.FromPreviousEvent} back from last event" : "")}" : "Direct from the supplier", s.Note }
+                            .Where(x => !string.IsNullOrEmpty(x));
+                        <div class="kit-row prod@(s.ToConfirm ? " confirm" : "")" id="sl-@s.Id">
+                            <div class="kit-name">
+                                @if (Model.CanOpen("stock-lines", s)) { <a href="@Model.EditLink("stock-lines", s.Id)">@s.Product?.Name</a> } else { <span>@s.Product?.Name</span> }
+                                <small>@string.Join(" · ", facts)</small>
+                            </div>
+                            <div class="kit-num"><span class="kit-lbl">Ship </span>@(warehouse ? s.ShipFromWarehouse : s.DirectQty ?? 0)</div>
+                            <div class="kit-num strong"><span class="kit-lbl">At event </span>@(c?.TotalAtEvent ?? 0)</div>
+                            <div class="kit-num"><strong>@M(c?.EventPrice ?? 0)</strong><small>list @M(c?.PriceInclVat ?? 0)</small></div>
+                            <div class="kit-st">@if (s.ToConfirm) { <span class="badge amber">To confirm</span> } else { <span class="badge green">Confirmed</span> }</div>
+                        </div>
+                    }
+                </div>
+            }
+        }
+    </section>
+    <section class="card kit-card">
+        <div class="card-head">
+            <h3>Test kits from the catalogue <span class="muted small">@kits.Count</span></h3>
+            <span class="row gap wrap">
+                @if (canKit && planning) { <a class="btn-ghost small" href="@Model.AddLink("kit", "d.group=" + Uri.EscapeDataString(MaterialsService.ProductSections[0]))">+ Not in the catalogue</a> }
+                @if (canKit && Model.CanChangeMaterials && !sent) { <a class="btn small" href="/events/@e.Id/catalogue">+ Add from catalogue</a> }
+            </span>
+        </div>
+        @if (kits.Count == 0) { <div class="kit-empty">No demo test kits on the list. They go in the day boxes with the rest of the materials.</div> }
+        else
+        {
+            <div class="kit-head" aria-hidden="true"><span></span><span>Item</span><span>Needed</span><span>We have</span><span>Status</span></div>
+            <div class="kit">@foreach (var k in kits) { <partial name="~/Pages/Events/Tabs/_KitRow.cshtml" model="(Model, k)" /> }</div>
+        }
+    </section>
+}

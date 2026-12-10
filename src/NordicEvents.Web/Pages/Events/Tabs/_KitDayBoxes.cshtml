@@ -1,0 +1,102 @@
+@model NordicEvents.Web.Pages.Events.DetailModel
+@using NordicEvents.Web.Records
+@using NordicEvents.Web.Services
+@* Event materials → Day boxes: everything on the list (materials and products) by the box for its day, then dispatch
+   and counting back into the warehouse. *@
+@{
+    var e = Model.Event;
+    string NameOf(EventKitItem k) => k.CatalogueItem?.Name ?? k.ItemName ?? "Item";
+    var canKit = Model.CanAdd("kit");
+    var stage = MaterialsService.StageOf(e.Kit);
+    var planning = stage is MaterialsService.Stage.Planning or MaterialsService.Stage.Empty;
+    var sent = MaterialsService.Sent(e.Kit);
+    var days = Math.Max(Math.Min(7, (int)Math.Round((e.EndDate.Date - e.StartDate.Date).TotalDays) + 1), e.Kit.Select(k => int.TryParse(k.DayBox, out var d) ? d : 0).DefaultIfEmpty(0).Max());
+    var boxes = new List<(string Key, string Title)> { ("pre", "Before the event"), ("", "Whole event") };
+    boxes.AddRange(Enumerable.Range(1, days).Select(i => (i.ToString(), $"Day {i}")));
+    var used = e.Kit.Select(k => k.DayBox ?? "").ToHashSet();
+    var checkIn = Context.Request.Query["checkin"].FirstOrDefault() == "1" && stage == MaterialsService.Stage.Out;
+    var stages = new[] { (MaterialsService.Stage.Planning, "1 · Plan the list"), (MaterialsService.Stage.Out, "2 · Sent to the event"), (MaterialsService.Stage.CheckedIn, "3 · Back in the warehouse") };
+    var outRows = e.Kit.Where(k => MaterialBookings.Out.Contains(k.Status)).ToList();
+    <section class="card">
+        <div class="card-head"><h3>Materials by day box</h3>
+            <span class="row gap wrap">
+                @if (planning && !sent && canKit && Model.CanChangeMaterials) { <a class="btn small" href="/events/@e.Id/catalogue">+ Add from catalogue</a> }
+                @if (planning && canKit) { <a class="btn-ghost small" href="@Model.AddLink("kit")">+ Something to print or buy</a> }
+            </span>
+        </div>
+        <ol class="stages">
+            @foreach (var (st, label) in stages) { <li class="@(st == stage || (st == MaterialsService.Stage.Planning && stage == MaterialsService.Stage.Empty) ? "on" : "")">@label</li> }
+        </ol>
+        <p class="muted small">@(stage switch
+        {
+            MaterialsService.Stage.Out => "Everything is out at the event. When the boxes come home, count what came back into the warehouse - stock updates straight away.",
+            MaterialsService.Stage.CheckedIn => "Everything has been counted back into the warehouse stock. Damaged and missing items came off the stock count.",
+            _ => "Put each item in the box for the day it's needed. Sending it takes the stock out of the warehouse until it comes back.",
+        })</p>
+        @foreach (var (key, title) in boxes.Where(b => planning || used.Contains(b.Key)))
+        {
+            var list = e.Kit.Where(k => (k.DayBox ?? "") == key).ToList();
+            if (list.Count == 0 && !planning) { continue; }
+            <h4>@title <span class="muted small">@list.Count line@(list.Count == 1 ? "" : "s")</span></h4>
+            @if (list.Count == 0) { <p class="muted small">Nothing in this box.</p> continue; }
+            <ul class="list">
+                @foreach (var k in list)
+                {
+                    <li id="kb-@k.Id"><span>@k.Quantity× @if (Model.CanOpen("kit", k)) { <a href="@Model.EditLink("kit", k.Id)">@NameOf(k)</a> } else { @NameOf(k) }</span>
+                        <span class="row gap"><span class="badge @Fmt.Tone(k.Status)">@Fmt.Label(k.Status)</span>
+                            @if (planning) { <partial name="~/Pages/Events/Tabs/_SetCell.cshtml" model='Model.Cell("kit", k, k.Id, "dayBox", k.DayBox ?? "", $"Day box of {NameOf(k)}", "", boxes.Select(b => new Opt(b.Key, b.Title)).ToList())' /> }
+                        </span></li>
+                }
+            </ul>
+        }
+        @if (Model.CanChangeMaterials && planning && e.Kit.Any(k => MaterialBookings.Planned.Contains(k.Status)))
+        {
+            <form method="post" asp-page-handler="Dispatch" class="form-bar">
+                <button type="submit" class="btn" data-confirm="Dispatch everything planned? Stock is taken out of the warehouse.">Dispatch everything planned</button>
+                <span class="muted small">Marks every planned line as shipped and takes the stock out of the warehouse.</span>
+            </form>
+        }
+        @if (Model.CanChangeMaterials && stage == MaterialsService.Stage.Out && !checkIn)
+        {
+            <p><a class="btn" href="?tab=kit&view=boxes&checkin=1">Count what came back to the warehouse</a></p>
+        }
+    </section>
+    @if (checkIn)
+    {
+        <section class="card" id="checkin">
+            <div class="card-head"><h3>Back to the warehouse</h3></div>
+            <p class="muted small">Count what came back to the warehouse. Boxes and kit: how many are back, damaged or missing. Printed and consumable items: how many came back unused. Saving puts them back in the warehouse stock.</p>
+            <form method="post" asp-page-handler="MaterialsCheckIn">
+                <div class="table-wrap dense">
+                    <table>
+                        <thead><tr><th>Item</th><th class="num">Sent</th><th class="num">Back</th><th class="num">Damaged</th><th class="num">Missing</th><th class="num">Unused, back</th><th>Note</th></tr></thead>
+                        <tbody>
+                            @foreach (var k in outRows)
+                            {
+                                var stockLike = k.CatalogueItem is null || k.CatalogueItem.Kind == MaterialKind.Stock;
+                                <tr>
+                                    <td>@NameOf(k)</td>
+                                    <td class="num">@k.Quantity</td>
+                                    @if (stockLike)
+                                    {
+                                        <td class="num"><input type="number" min="0" name="returned_@k.Id" value="@k.Quantity" aria-label="Back in the warehouse: @NameOf(k)" /></td>
+                                        <td class="num"><input type="number" min="0" name="damaged_@k.Id" value="0" aria-label="Damaged: @NameOf(k)" /></td>
+                                        <td class="num"><input type="number" min="0" name="missing_@k.Id" value="0" aria-label="Missing: @NameOf(k)" /></td>
+                                        <td></td>
+                                    }
+                                    else
+                                    {
+                                        <td></td><td></td><td></td>
+                                        <td class="num"><input type="number" min="0" max="@k.Quantity" name="leftover_@k.Id" value="0" aria-label="Unused, back: @NameOf(k)" /></td>
+                                    }
+                                    <td><input name="note_@k.Id" maxlength="500" aria-label="Note: @NameOf(k)" /></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="form-bar"><button type="submit" class="btn">Put back in the warehouse</button><a class="btn-ghost" href="?tab=kit&view=boxes">Cancel</a></div>
+            </form>
+        </section>
+    }
+}

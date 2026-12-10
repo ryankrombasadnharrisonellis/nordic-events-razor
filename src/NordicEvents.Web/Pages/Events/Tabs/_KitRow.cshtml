@@ -1,0 +1,35 @@
+@model (NordicEvents.Web.Pages.Events.DetailModel Page, NordicEvents.Web.Data.EventKitItem Item)
+@using NordicEvents.Web.Records
+@*
+  One line on the event's materials list, laid out like the Design & Marketing Hub's kit list: picture, name with its
+  code / day box / where it is, quantity needed, what we have, status. Click the name for everything else.
+*@
+@{
+    var m = Model.Page;
+    var k = Model.Item;
+    var e = m.Event;
+    var name = k.CatalogueItem?.Name ?? k.ItemName ?? "Item";
+    var calc = m.Plan.Kit.GetValueOrDefault(k.Id);
+    var clash = m.Clashes.GetValueOrDefault(k.Id);
+    var locations = Kinds.Locations(e.City);
+    var statuses = Enum.GetValues<KitStatus>().Select(s => new Opt(Fmt.Code(s), Fmt.Label(s))).ToList();
+    string? box = k.DayBox switch { "pre" => "Before the event", null or "" => null, var d => $"Day {d} box" };
+    var at = locations.FirstOrDefault(l => l.Value == k.CurrentlyAt)?.Label;
+    var facts = new[] { k.CatalogueItem?.Sku ?? "Not in the catalogue", box, at is null ? null : $"At {at}", m.Rights.Money && k.Cost is > 0 ? Fmt.Money(k.Cost, e.Currency) : null }
+        .Where(x => !string.IsNullOrEmpty(x));
+}
+<div class="kit-row@(k.Status == KitStatus.NotNeeded ? " off" : "")@(clash?.Short == true ? " short" : "")" id="k-@k.Id">
+    @if (k.CatalogueItem is { } ci) { <partial name="/Pages/Catalogue/_Thumb.cshtml" model='(ci, "kit-th")' /> } else { <span class="thumb kit-th empty" aria-hidden="true"></span> }
+    <div class="kit-name">
+        @if (m.CanOpen("kit", k)) { <a href="@m.EditLink("kit", k.Id)">@name</a> } else { <span>@name</span> }
+        <small>@string.Join(" · ", facts)</small>
+        @if (clash is not null)
+        {
+            <small class="kit-clash@(clash.Short ? " bad" : "")" title="@string.Join("\n", clash.Holders.Select(h => $"{h.Name}: {h.Qty}"))">@(clash.Owned == 0 ? "No stock count yet - also booked by" : clash.Short ? $"Only {clash.Free} of {clash.Owned} free - also booked by" : "Also booked by") @string.Join(", ", clash.Holders.Select(h => h.Name))</small>
+        }
+    </div>
+    <div class="kit-q"><partial name="~/Pages/Events/Tabs/_SetCell.cshtml" model='m.Cell("kit", k, k.Id, "quantity", k.Quantity.ToString(), $"Quantity needed: {name}", k.Quantity.ToString(), null, 1)' /></div>
+    <div class="kit-s">@if (k.QtyHave is { } have) { <span>Have @have</span> }@if (calc?.ToOrder > 0) { <span class="kit-order">@calc.ToOrder to order</span> }</div>
+    @{ var st = m.Cell("kit", k, k.Id, "status", Fmt.Code(k.Status), $"Status of {name}", Fmt.Label(k.Status), statuses); }
+    <div class="kit-st">@if (st.Editable) { <partial name="~/Pages/Events/Tabs/_SetCell.cshtml" model="st" /> } else { <span class="badge @Fmt.Tone(k.Status)">@Fmt.Label(k.Status)</span> }</div>
+</div>

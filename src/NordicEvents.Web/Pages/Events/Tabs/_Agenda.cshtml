@@ -96,6 +96,7 @@
                         <span class="badge @Fmt.Tone(p.Status)">@Fmt.Label(p.Status)</span>
                     </div>
                     <div class="muted small">@string.Join(" · ", new[] { p.BadgeTitle, p.Speaker?.Organisation, p.BasedIn ?? p.Speaker?.Country }.Where(x => !string.IsNullOrEmpty(x)))</div>
+                    @if (p.Speaker?.Bio is { Length: > 0 } bio) { <p class="small speaker-bio">@bio</p> }
                     <div class="row gap small wrap">
                         <span class="@(p.ContractSigned ? "text-green" : "text-amber")">@Check(p.ContractSigned, "Contract")</span>
                         <span class="@(p.BioReceived ? "text-green" : "text-amber")">@Check(p.BioReceived, "Bio")</span>

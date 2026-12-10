@@ -12,6 +12,13 @@ public class MaterialsService(AppDb db)
     // Who may: anyone but viewers, and on a custom grant only with Event materials: edit (records.js kit + requireArea)
     public static bool MayChange(CurrentUser me, EventRights r) => Access.CanEdit(me.Role) && (!r.Custom || r.Edits("kit"));
 
+    // Tests and supplements live under Event materials → Product stock (Ryan, 10 Dec): catalogue test kits and lines
+    // put in a "Test kits" / "Supplements for sale" section. Stands, banners, print and kit stay under Materials.
+    public static readonly string[] ProductSections = ["Test kits", "Supplements for sale"];
+    public static bool IsProduct(EventKitItem k) =>
+        k.CatalogueItem?.Category == CatalogueCategory.TestKit ||
+        (k.Group is { } g && ProductSections.Any(s => string.Equals(s, g.Trim(), StringComparison.OrdinalIgnoreCase)));
+
     public static bool CanSeeEvent(string? eventId, Func<string, EventRights> rights) =>
         eventId is null || rights(eventId).Sees("kit");
 
