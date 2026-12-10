@@ -28,6 +28,7 @@ public class IndexModel(AppDb db) : AppPage(db)
     public int MyOpenTasks { get; private set; }
     public int BoxesMoving { get; private set; }
     public List<EventTask> QueueTasks { get; private set; } = [];
+    public Dictionary<string, TaskWork.Place?> QueueWork { get; private set; } = []; // where each task gets done
     public int QueueCount { get; private set; }
     public List<Activity> Activity { get; private set; } = [];
 
@@ -74,6 +75,7 @@ public class IndexModel(AppDb db) : AppPage(db)
             events.Where(e => !e.DatesTbc).Select(e => EventCalendar.ToItem(e, Featured?.Id ?? "")), todayDate);
 
         var rights = await Access.MapAsync(Db, Me);
+        QueueWork = QueueTasks.ToDictionary(t => t.Id, t => TaskWork.For(t, t.Event.IsVirtual, rights(t.EventId)));
         var movingEvents = await Db.Assets.Where(a => a.Status == AssetStatus.InTransit || a.Status == AssetStatus.Returning)
             .Select(a => a.EventId).ToListAsync();
         BoxesMoving = movingEvents.Count(id => NordicEvents.Web.Services.MaterialsService.CanSeeEvent(id, rights));

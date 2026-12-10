@@ -7,14 +7,12 @@
 }
 @section HeroActions {
     <a class="btn-ghost" href="@Model.BackUrl">← Back</a>
+    <button type="submit" class="btn" form="getting-there-form" data-save>Save</button>
 }
 <section class="card record-form">
     @if (Model.Errors.Count > 0) { <div class="error-box" role="alert">Check the highlighted fields: @string.Join(" · ", Model.Errors.Values.Distinct())</div> }
-    <form method="post" novalidate data-record-form>
+    <form method="post" id="getting-there-form" novalidate data-record-form>
         <partial name="~/Pages/Shared/_FieldGrid.cshtml" model="new FieldGrid(GettingThereModel.Fields, GettingThereModel.Fields.Select(f => f.Name).ToHashSet(), Model.Values, Model.Errors)" />
-        <div class="form-bar">
-            <button type="submit" class="btn" data-save>Save</button>
-            <a class="btn-ghost" href="@Model.BackUrl">Cancel</a>
-        </div>
+        <div class="form-bar"></div>
     </form>
 </section>

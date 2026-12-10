@@ -10,10 +10,7 @@
 }
 @section HeroActions {
     <a class="btn-ghost" href="@(Model.Creating ? "/events" : $"/events/{Model.Id}")">Cancel</a>
-    @if (Model.Creating)
-    {
-        <button type="submit" class="btn" form="event-form">Create event</button>
-    }
+    <button type="submit" class="btn" form="event-form" data-save>@(Model.Creating ? "Create event" : "Save changes")</button>
 }
 
 <form method="post" id="event-form" class="event-form" novalidate data-steps="@(Model.Creating ? "create" : "edit")" data-countries="@countryMap" data-creating="@(Model.Creating ? "1" : "0")">
@@ -233,10 +230,7 @@
         </div>
     </section>
 
-    <div class="form-bar">
-        <button type="submit" class="btn" data-save>@(Model.Creating ? "Create event" : "Save changes")</button>
-        <a class="btn-ghost" href="@(Model.Creating ? "/events" : $"/events/{Model.Id}")">Cancel</a>
-    </div>
+    <div class="form-bar"></div>
 </form>
 @if (!Model.Creating && Access.CanManageEvents(Model.Me.Role))
 {

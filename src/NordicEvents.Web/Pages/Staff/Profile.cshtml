@@ -8,6 +8,7 @@
 @section HeroActions {
     <a class="btn-ghost" href="/staff">← Staff directory</a>
     @if (Model.CanEdit && !Model.Editing) { <a class="btn" href="/staff/@p!.Id?edit=true">Edit profile</a> }
+    @if (Model.Editing) { <button type="submit" class="btn" form="profile-form" data-save>@(p is null ? "Add staff member" : "Save profile")</button> }
     @if (Model.CanLogInAs && !Model.Editing)
     {
         <form method="post" asp-page="/Account/Switch" class="inline-form">
@@ -21,7 +22,7 @@
 {
     <section class="card record-form">
         <h3>@(p is null ? "New staff member" : "Profile details")</h3>
-        <form method="post" enctype="multipart/form-data">
+        <form method="post" enctype="multipart/form-data" id="profile-form">
             <div asp-validation-summary="All" class="profile-validation" role="alert"></div>
             <div class="form-grid">
                 <label class="field"><span>Full name</span><input asp-for="Form.Name" autocomplete="name" required /></label>
@@ -40,10 +41,6 @@
                 <label class="field"><span>Or use a photo link</span><input asp-for="Form.PhotoUrl" type="url" /></label>
                 @if (p?.PhotoUrl is not null) { <label class="check field wide"><input asp-for="Form.RemovePhoto" /> Remove current photo</label> }
                 <label class="field wide"><span>Planning notes</span><textarea asp-for="Form.Notes" rows="4" maxlength="3000"></textarea><small class="muted">Visible to this person and event managers.</small></label>
-            </div>
-            <div class="form-bar">
-                <button type="submit" class="btn" data-save>@(p is null ? "Add staff member" : "Save profile")</button>
-                <a class="btn-ghost" href="@(p is null ? "/staff" : $"/staff/{p.Id}")">Cancel</a>
             </div>
         </form>
     </section>

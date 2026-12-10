@@ -60,15 +60,15 @@ async function login(browser, username) {
 
     await s.page.goto(`${R}/events/${ev.id}?tab=tasks`);
     const row = s.page.locator(`#task-${task.id}`);
-    await row.getByRole('link', { name: 'Go to Staff →' }).click();
+    await row.getByRole('link', { name: 'Do it in Hotel nights →' }).click();
     await s.page.waitForURL(/tab=staff/);
-    log('event Tasks tab: "Go to Staff →" opens the Staff tab');
+    log('event Tasks tab: "Do it in Hotel nights →" opens the Staff tab');
 
     await s.page.goto(`${R}/tasks?view=mine`);
-    const link = s.page.locator(`#t-${task.id}`).getByRole('link', { name: 'Go to Staff →' });
+    const link = s.page.locator(`#t-${task.id}`).getByRole('link', { name: 'Do it in Hotel nights →' });
     await link.waitFor();
     if (shots) await s.page.locator(`#t-${task.id}`).screenshot({ path: `${shots}/task-access-row.png` });
-    log('Tasks page: "Go to Staff →" on their task');
+    log('Tasks page: "Do it in Hotel nights →" on their task');
 
     // The admin sees it on the event's Team access page
     const a = await login(browser, 'demo');

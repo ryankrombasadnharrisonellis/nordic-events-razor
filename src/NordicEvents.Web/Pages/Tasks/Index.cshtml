@@ -126,7 +126,11 @@
                                 }
                             </td>
                             <td>
-                                @if (r.CanOpen)
+                                @if (r.Work is { } place)
+                                {
+                                    <a class="strong task-title" href="@place.Href" title="Open @place.Label to do this">@t.Title</a>
+                                }
+                                else if (r.CanOpen)
                                 {
                                     <a class="strong task-title" href="/events/@t.EventId/records/tasks/@t.Id?back=@Uri.EscapeDataString(back)">@t.Title</a>
                                 }
@@ -134,7 +138,7 @@
                                 {
                                     <span class="strong">@t.Title</span>
                                 }
-                                <div class="muted small">@string.Join(" · ", new[] { t.Category, Fmt.Label(t.Phase) }.Where(s => !string.IsNullOrEmpty(s)))@if (r.Work is { } work) { <text> · </text><a href="/events/@t.EventId?tab=@work.Key">Go to @work.Label →</a> }@if (t.Priority is Priority.Urgent or Priority.High && !isDone) { <text> · </text><span class="badge @Fmt.Tone(t.Priority)">@Fmt.Label(t.Priority)</span> }</div>
+                                <div class="muted small">@string.Join(" · ", new[] { t.Category, Fmt.Label(t.Phase) }.Where(s => !string.IsNullOrEmpty(s)))@if (r.Work is { } work) { <text> · </text><a href="@work.Href">Do it in @work.Label →</a>if (r.CanOpen) { <text> · </text><a href="/events/@t.EventId/records/tasks/@t.Id?back=@Uri.EscapeDataString(back)">Task details</a> } }@if (t.Priority is Priority.Urgent or Priority.High && !isDone) { <text> · </text><span class="badge @Fmt.Tone(t.Priority)">@Fmt.Label(t.Priority)</span> }</div>
                             </td>
                             <td><a href="/events/@t.EventId?tab=tasks">@t.Event.Name</a><div class="muted small">@Fmt.DayMonth(t.Event.StartDate)</div></td>
                             <td>@if (t.DueDate is { } due) { <span class="badge @(NordicEvents.Web.Pages.Tasks.IndexModel.Overdue(t) ? "red" : "grey")">@Fmt.DayMonth(due)</span> } else { <span class="muted small">No date</span> }</td>

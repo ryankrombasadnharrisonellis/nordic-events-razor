@@ -30,7 +30,7 @@ public static class Access
     // One area per event tab (Overview is always visible). "budget" also covers every cost and revenue figure.
     public static readonly (string Key, string Label)[] Areas =
     [
-        ("tasks", "Tasks"), ("staff", "Staff"), ("agenda", "Agenda & speakers"), ("food", "Food"),
+        ("tasks", "Tasks"), ("venue", "Venue"), ("staff", "Staff"), ("agenda", "Agenda & speakers"), ("food", "Food"),
         ("kit", "Event materials"), ("budget", "Budget & revenue"), ("attendees", "Attendees"),
         ("sales", "Pricing & orders"), ("post", "Post-event"), ("files", "Files & notes"),
     ];
@@ -47,7 +47,8 @@ public static class Access
 
     private static Dictionary<string, Level> All(Level l) => Areas.ToDictionary(a => a.Key, _ => l);
 
-    // Unknown areas dropped, missing ones view-only
+    // Unknown areas dropped, missing ones view-only. Venue got its own tab on 10 Dec 2026: set-ups saved before then
+    // have no "venue", so it follows Staff (the logistics) and "Tasks only" stays hidden, "Logistics" stays editable.
     public static Dictionary<string, Level> CleanAreas(string? json)
     {
         var areas = All(Level.View);
@@ -59,6 +60,7 @@ public static class Access
             foreach (var p in doc.RootElement.EnumerateObject())
                 if (areas.ContainsKey(p.Name) && p.Value.ValueKind == JsonValueKind.String &&
                     Enum.TryParse<Level>(p.Value.GetString(), ignoreCase: true, out var l)) areas[p.Name] = l;
+            if (!doc.RootElement.TryGetProperty("venue", out _)) areas["venue"] = areas["staff"];
         }
         catch (JsonException) { }
         return areas;
@@ -85,9 +87,10 @@ public static class Access
             : new(false, true, areas, money, row.CanEditEvent, row.CanChangeStatus, row.CanManageAccess) { FromTasks = fromTasks };
     }
 
-    // Which tab a task's Area works on. Areas with no tab of their own (Venue, On-site, Comms, Marketing) unlock nothing.
+    // Which tab a task's Area works on. Areas with no tab of their own (On-site, Comms, Marketing) unlock nothing.
     private static readonly Dictionary<string, string> TabOfTaskArea = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["Venue"] = "venue",
         ["Hotel"] = "staff", ["Travel"] = "staff", ["People"] = "staff",
         ["Speakers"] = "agenda", ["Catering"] = "food",
         ["Production"] = "kit", ["Kit"] = "kit", ["Design"] = "kit",
@@ -178,8 +181,8 @@ public static class AccessPresets
     [
         new("team", "Team member (no money)", "Works on tasks, kit and notes. Budget, prices and revenue hidden.",
             Levels(Level.View, ("tasks", Level.Edit), ("kit", Level.Edit), ("files", Level.Edit), ("budget", Level.Hidden), ("sales", Level.Hidden))),
-        new("logistics", "Logistics & travel", "Plans people, hotels, travel, food and kit. No money.",
-            Levels(Level.View, ("tasks", Level.Edit), ("staff", Level.Edit), ("food", Level.Edit), ("kit", Level.Edit), ("files", Level.Edit), ("budget", Level.Hidden), ("sales", Level.Hidden))),
+        new("logistics", "Logistics & travel", "Plans the venue, people, hotels, travel, food and kit. No money.",
+            Levels(Level.View, ("tasks", Level.Edit), ("venue", Level.Edit), ("staff", Level.Edit), ("food", Level.Edit), ("kit", Level.Edit), ("files", Level.Edit), ("budget", Level.Hidden), ("sales", Level.Hidden))),
         new("tasks", "Tasks only", "Sees the tasks and notes, nothing else.", Levels(Level.Hidden, ("tasks", Level.View), ("files", Level.View))),
         new("finance", "Finance", "Budget, prices and payments. Sees the rest.", Levels(Level.View, ("budget", Level.Edit), ("sales", Level.Edit), ("attendees", Level.Edit))),
         new("viewer", "See everything, change nothing", "Read-only, money included.", Levels(Level.View)),

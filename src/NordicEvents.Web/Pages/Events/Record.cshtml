@@ -11,6 +11,10 @@
 }
 @section HeroActions {
     <a class="btn-ghost" href="@Model.ReturnUrl(Model.RowId)">← Back</a>
+    @if (!readOnly)
+    {
+        <button type="submit" class="btn" form="record-form" data-save>@(Model.Creating ? k.SubmitLabel : "Save changes")</button>
+    }
 }
 
 <section class="card record-form">
@@ -26,17 +30,11 @@
     {
         <p class="notice">@k.Note</p>
     }
-    <form method="post" asp-page-handler="Save" novalidate data-record-form data-steps="@(Model.Creating ? "create" : "edit")">
+    <form method="post" asp-page-handler="Save" id="record-form" novalidate data-record-form data-steps="@(Model.Creating ? "create" : "edit")">
         <input type="hidden" name="formId" value="@Model.FormId" />
         <input type="hidden" name="back" value="@Model.Back" />
         <partial name="~/Pages/Shared/_FieldGrid.cshtml" model="new NordicEvents.Web.Records.FieldGrid(Model.Fields, Model.EditableNames, Model.Values, Model.Errors)" />
-        <div class="form-bar">
-            @if (!readOnly)
-            {
-                <button type="submit" class="btn" data-save>@(Model.Creating ? k.SubmitLabel : "Save changes")</button>
-            }
-            <a class="btn-ghost" href="@Model.ReturnUrl(Model.RowId)">Cancel</a>
-        </div>
+        <div class="form-bar"></div>
     </form>
     @if (Model.CanDelete)
     {

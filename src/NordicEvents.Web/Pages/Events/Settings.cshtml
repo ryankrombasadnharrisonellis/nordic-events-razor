@@ -2,12 +2,13 @@
 @model NordicEvents.Web.Pages.Events.SettingsModel
 @{
     var e = Model.Event;
-    ViewData["Title"] = Model.FinanceOnly ? "VAT & exchange rates" : "Event settings";
-    ViewData["Subtitle"] = $"{e.Name} · the numbers the budget, hotels, packages and stock are worked out from";
+    ViewData["Title"] = Model.FinanceOnly ? "VAT & exchange rates" : Model.VenueOnly ? "Venue booking" : "Event settings";
+    ViewData["Subtitle"] = Model.VenueOnly ? $"{e.Name} · the rooms, packages and limits agreed with the venue" : $"{e.Name} · the numbers the budget, hotels, packages and stock are worked out from";
     ViewData["Theme"] = EventView.Theme(e);
 }
 @section HeroActions {
     <a class="btn-ghost" href="@Model.ReturnUrl">← Back</a>
+    <button type="submit" class="btn" form="settings-form">@(Model.VenueOnly ? "Save booking" : "Save settings")</button>
 }
 <section class="card record-form">
     @if (Model.Errors.Count > 0)
@@ -18,13 +19,10 @@
     {
         <p class="notice">Finance can change the rates and VAT settings - ask an event manager for the rest.</p>
     }
-    <form method="post" novalidate data-record-form>
+    <form method="post" id="settings-form" novalidate data-record-form>
         <input type="hidden" name="back" value="@Model.Back" />
         <partial name="~/Pages/Shared/_FieldGrid.cshtml" model="new NordicEvents.Web.Records.FieldGrid(Model.Fields, Model.EditableNames, Model.Values, Model.Errors)" />
-        <div class="form-bar">
-            <button type="submit" class="btn">Save settings</button>
-            <a class="btn-ghost" href="@Model.ReturnUrl">Cancel</a>
-        </div>
+        <div class="form-bar"></div>
     </form>
 </section>
 @section Scripts {

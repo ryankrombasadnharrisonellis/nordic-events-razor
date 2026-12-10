@@ -117,12 +117,13 @@
 {
     <p class="notice access-note">Your open tasks here also let you edit @Fmt.List(Model.Rights.FromTasks.Select(a => Access.AreaLabel(a))) until they're done.</p>
 }
-<nav class="tabs" aria-label="Event sections">
+<nav class="tabs event-tabs" aria-label="Event sections">
     @foreach (var (key, text) in Model.Tabs)
     {
         <a class="tab@(Model.Tab == key ? " active" : "")" href="@Here(key)" aria-current="@(Model.Tab == key ? "page" : null)">@text</a>
     }
 </nav>
+<partial name="_WorkingOn" model="Model" />
 
 @if (Model.Tab == "overview")
 {
@@ -132,7 +133,7 @@
             <dl class="dl">
                 <dt>When</dt>
                 <dd>@if (e.DatesTbc) { @Fmt.DatesTbc } else { <text>@Fmt.Date(Tz.Local(e.StartDate, tz), "ddd d MMM yyyy HH:mm") → @Fmt.Date(Tz.Local(e.EndDate, tz), "ddd d MMM yyyy HH:mm") <span class="muted small">(@Tz.City(tz) time)</span></text> }</dd>
-                <dt>Where</dt><dd>@(EventView.Where(e).Length > 0 ? EventView.Where(e) : "Venue to be set")</dd>
+                <dt>Where</dt><dd>@(EventView.Where(e).Length > 0 ? EventView.Where(e) : "Venue to be set")@if (Model.Tabs.Any(t => t.Key == "venue")) { <text> · </text><a href="@Here("venue")">@(e.Venue is null && Model.CanEditVenue ? "Choose the venue" : "Venue details")</a> }</dd>
                 <dt>Type</dt><dd>@Fmt.Label(e.Type)</dd>
                 <dt>Status</dt><dd><span class="badge @Fmt.Tone(e.Status)">@Fmt.Label(e.Status)</span></dd>
                 <dt>Event lead</dt><dd>@(e.Owner?.Name ?? "-")</dd>
@@ -257,7 +258,12 @@ else if (Model.Tab == "tasks")
                             <span class="done-btn static@(isDone ? " is-done" : "")" title="Only the owner or the event's admin can tick this off">@(isDone ? "✓ Done" : "Not done")</span>
                         }
                         <div>
-                            @if (Model.CanOpen("tasks", t))
+                            @{ var work = TaskWork.For(t, e.IsVirtual, Model.Rights); var canOpen = Model.CanOpen("tasks", t); }
+                            @if (work is not null)
+                            {
+                                <a class="@(isDone ? "muted strike" : "strong")" href="@work.Href" title="Open @work.Label to do this">@t.Title</a>
+                            }
+                            else if (canOpen)
                             {
                                 <a class="@(isDone ? "muted strike" : "strong")" href="/events/@e.Id/records/tasks/@t.Id">@t.Title</a>
                             }
@@ -265,7 +271,7 @@ else if (Model.Tab == "tasks")
                             {
                                 <span class="@(isDone ? "muted strike" : "strong")">@t.Title</span>
                             }
-                            <div class="muted small">@string.Join(" · ", new[] { t.Category, Fmt.Label(t.Phase) }.Where(s => !string.IsNullOrEmpty(s)))@if (!isDone && Model.Tabs.FirstOrDefault(x => x.Key == Access.TaskTab(t.Category)) is { Key: not null } work) { <text> · </text><a href="@Here(work.Key)">Go to @work.Label →</a> }</div>
+                            <div class="muted small">@string.Join(" · ", new[] { t.Category, Fmt.Label(t.Phase) }.Where(s => !string.IsNullOrEmpty(s)))@if (work is not null) { <text> · </text><a href="@work.Href">Do it in @work.Label →</a> }@if (work is not null && canOpen) { <text> · </text><a href="/events/@e.Id/records/tasks/@t.Id">Task details</a> }</div>
                         </div>
                     </div>
                     <span class="row gap wrap">
@@ -282,6 +288,7 @@ else if (Model.Tab == "tasks")
         }
     </section>
 }
+else if (Model.Tab == "venue") { <partial name="~/Pages/Events/Tabs/_Venue.cshtml" model="Model" /> }
 else if (Model.Tab == "staff") { <partial name="~/Pages/Events/Tabs/_Staff.cshtml" model="Model" /> }
 else if (Model.Tab == "agenda") { <partial name="~/Pages/Events/Tabs/_Agenda.cshtml" model="Model" /> }
 else if (Model.Tab == "food") { <partial name="~/Pages/Events/Tabs/_Food.cshtml" model="Model" /> }
@@ -451,4 +458,10 @@ else if (Model.Tab == "attendees")
         </div>
         <p class="muted small">@shown.Count of @Model.Attendees.Count delegates</p>
     </section>
+}
+@section Scripts {
+    @if (Model.Tab == "venue")
+    {
+        <script src="~/js/record-form.js" asp-append-version="true"></script>
+    }
 }

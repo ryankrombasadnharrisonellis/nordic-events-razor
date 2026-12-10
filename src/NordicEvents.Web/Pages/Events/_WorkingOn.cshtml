@@ -1,0 +1,40 @@
+@* The task a tab was opened from (TaskWork): what it asks, Mark done right here, its details and the way back *@
+@model NordicEvents.Web.Pages.Events.DetailModel
+@using TaskStatus = NordicEvents.Web.Data.TaskStatus
+@if (Model.WorkingOn is { } t)
+{
+    var e = Model.Event;
+    var isDone = t.Status == TaskStatus.Done;
+    var late = !isDone && t.DueDate < AppPage.TodayUtc;
+    var here = $"/events/{e.Id}{Context.Request.QueryString}";
+    <section class="task-focus@(isDone ? " is-done" : "")" aria-label="The task you opened">
+        <div class="task-focus-text">
+            <span class="task-focus-label">@(isDone ? "Task done" : "Your task")</span>
+            <strong>@t.Title</strong>
+            <span class="row gap wrap">
+                <span class="badge @(late ? "red" : isDone ? "green" : "grey")">@(isDone ? "Done" : t.DueDate is null ? "No due date" : (late ? "Overdue · " : "Due ") + Fmt.DayMonth(t.DueDate))</span>
+                <partial name="_Owners" model="(t.Owners, Model.Me.Id, 22)" />
+            </span>
+            @if (!string.IsNullOrWhiteSpace(t.Description))
+            {
+                <p class="small">@t.Description</p>
+            }
+        </div>
+        <div class="task-focus-actions">
+            @if (Model.CanTick(t))
+            {
+                <form method="post" asp-page-handler="Task" class="inline-form">
+                    <input type="hidden" name="taskId" value="@t.Id" />
+                    <input type="hidden" name="done" value="@((!isDone).ToString().ToLowerInvariant())" />
+                    <input type="hidden" name="back" value="@here" />
+                    <button type="submit" class="@(isDone ? "btn-ghost" : "btn") small">@(isDone ? "Open it again" : "Mark done")</button>
+                </form>
+            }
+            @if (Model.CanOpen("tasks", t))
+            {
+                <a class="btn-ghost small" href="/events/@e.Id/records/tasks/@t.Id?back=@Uri.EscapeDataString(here)">Task details</a>
+            }
+            <a class="btn-ghost small" href="@(Model.From == "tasks" ? "/tasks" : $"/events/{e.Id}?tab=tasks#task-{t.Id}")">← Back to tasks</a>
+        </div>
+    </section>
+}

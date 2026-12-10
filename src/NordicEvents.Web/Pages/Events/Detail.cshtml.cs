@@ -10,7 +10,7 @@ using TaskStatus = NordicEvents.Web.Data.TaskStatus;
 
 namespace NordicEvents.Web.Pages.Events;
 
-// One event with every tab (the Node app's EventDetail): Overview, Tasks, Staff, Agenda & speakers, Food,
+// One event with every tab (the Node app's EventDetail): Overview, Tasks, Venue, Staff, Agenda & speakers, Food,
 // Event materials, Budget, Attendees, Pricing & orders, Post-event, Files & notes. The plan numbers come from
 // PlanCalculator. What someone may see is decided here: hidden tabs are emptied before the page is built and money is
 // blanked when it's hidden. Records are added / edited on /events/{id}/records/...; small changes (a Yes / No cell,
@@ -25,7 +25,7 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
 {
     public static readonly (string Key, string Label, string? Area)[] AllTabs =
     [
-        ("overview", "Overview", null), ("tasks", "Tasks", "tasks"), ("staff", "Staff", "staff"), ("agenda", "Agenda & speakers", "agenda"),
+        ("overview", "Overview", null), ("tasks", "Tasks", "tasks"), ("venue", "Venue", "venue"), ("staff", "Staff", "staff"), ("agenda", "Agenda & speakers", "agenda"),
         ("food", "Food", "food"), ("kit", "Event materials", "kit"), ("budget", "Budget", "budget"), ("attendees", "Attendees", "attendees"),
         ("sales", "Pricing & orders", "sales"), ("post", "Post-event", "post"), ("files", "Files & notes", "files"),
     ];
@@ -37,6 +37,8 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
     [BindProperty(SupportsGet = true)] public string? Only { get; set; } // a filter from Needs attention (e.g. rooms-to-book, slides, clash)
     [BindProperty(SupportsGet = true)] public string? Day { get; set; }
     [BindProperty(SupportsGet = true)] public string? Ids { get; set; }
+    [BindProperty(SupportsGet = true, Name = "task")] public string? TaskId { get; set; } // opened from a task (TaskWork): shown at the top
+    [BindProperty(SupportsGet = true)] public string? From { get; set; } // "tasks" = opened from the Tasks page
 
     public Event Event { get; private set; } = null!;
     public EventRights Rights { get; private set; } = null!;
@@ -53,6 +55,8 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
     public List<Shipment> Shipments { get; private set; } = [];
     public List<Supplier> Suppliers { get; private set; } = [];
     public Dictionary<string, (string? Photo, string? Color)> StaffPhotos { get; private set; } = [];
+    public List<Venue> Venues { get; private set; } = [];
+    public EventTask? WorkingOn { get; private set; }
 
     // This page as it is now (forms come back here)
     public string Here => Request.Path + Request.QueryString;
@@ -78,6 +82,9 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
                     .Select(u => new { u.Id, u.PhotoUrl, u.AvatarColor }).ToDictionaryAsync(u => u.Id, u => (u.PhotoUrl, u.AvatarColor));
         }
         if (Tab == "post") Suppliers = await Db.Suppliers.AsNoTracking().OrderBy(s => s.Name).ToListAsync();
+        if (Tab == "venue" && CanEditVenue) Venues = await Db.Venues.AsNoTracking().OrderBy(v => v.Name).ToListAsync();
+        // The task this tab was opened from: theirs to tick off here (only one they may see)
+        WorkingOn = Event.Tasks.FirstOrDefault(t => t.Id == TaskId && (Rights.Sees("tasks") || t.Owners.Any(o => o.UserId == Me.Id)));
         return Page();
     }
 
@@ -100,7 +107,8 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         Event = e;
         Id = e.Id;
         Rights = await Access.ForEventAsync(Db, Me, e.Id);
-        Tabs = AllTabs.Where(t => t.Area is null || (Rights.Sees(t.Area) && (t.Area != "budget" || Rights.Money))).Select(t => (t.Key, t.Label)).ToList();
+        Tabs = AllTabs.Where(t => t.Area is null || (Rights.Sees(t.Area) && (t.Area != "budget" || Rights.Money) && (t.Area != "venue" || !e.IsVirtual)))
+            .Select(t => (t.Key, t.Label)).ToList();
         Plan = PlanCalculator.Compute(e, DateTime.UtcNow);
 
         // Catalogue items another event also holds on overlapping dates (Node adds these to the plan's warnings)
@@ -207,6 +215,61 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         }
         return Redirect($"/events/{Event.Id}?tab=agenda");
     }
+
+    // ── Venue tab: which venue, a new one for the directory, and the booking (Event settings, venue part) ──
+    // Those who change the event's details, and anyone who edits the Venue area (custom access, or an open Venue task)
+    public bool CanEditVenue => Access.CanEdit(Me.Role) && !Event.IsVirtual && (Rights.Full || Rights.CanEditEvent || Rights.Edits("venue"));
+    public string VenueBookingLink => $"/events/{Event.Id}/settings?section=venue&back={Uri.EscapeDataString(VenueTab)}";
+    private string VenueTab => $"/events/{Event.Id}?tab=venue{(WorkingOnId is { } t ? "&task=" + t : "")}";
+    private string? WorkingOnId => Request.HasFormContentType ? Request.Form["task"].FirstOrDefault() : TaskId;
+
+    public async Task<IActionResult> OnPostVenueAsync(string? venueId, string? newName, string? newAddress, string? newCity, string? newCountry)
+    {
+        if (!await LoadAsync()) return NotFound();
+        if (!CanEditVenue) return StatusCode(StatusCodes.Status403Forbidden);
+        static string? Text(string? x) => string.IsNullOrWhiteSpace(x) ? null : x.Trim();
+        Venue? v = null;
+        if (venueId == EventInput.NewVenue)
+        {
+            if (Text(newName) is not { } name || Text(newCity) is not { } city || Text(newCountry) is not { } country)
+            {
+                TempData["Problem"] = "Give the new venue a name, city and country.";
+                return Redirect(VenueTab);
+            }
+            if (name.Length > 120 || city.Length > 80 || country.Length > 80 || (newAddress?.Length ?? 0) > 200)
+            {
+                TempData["Problem"] = "That's too long for a venue name, address, city or country.";
+                return Redirect(VenueTab);
+            }
+            v = new Venue { Name = name, City = city, Country = country, Address = Text(newAddress) };
+            Db.Venues.Add(v);
+        }
+        else if (!string.IsNullOrEmpty(venueId) && (v = await Db.Venues.FirstOrDefaultAsync(x => x.Id == venueId)) is null)
+        {
+            TempData["Problem"] = "That venue no longer exists - pick another.";
+            return Redirect(VenueTab);
+        }
+
+        var row = await Db.Events.FirstAsync(x => x.Id == Event.Id);
+        if (row.VenueId == v?.Id) { Flash("Nothing to change."); return Redirect(VenueTab); }
+        var countryBefore = row.Country;
+        row.VenueId = v?.Id;
+        if (v is not null) { row.City = v.City; row.Country = v.Country; }
+        row.UpdatedAt = DateTime.UtcNow;
+        Db.Activities.Add(new Activity { EventId = Event.Id, UserId = Me.Id, Action = "updated", Entity = "Event", EntityId = Event.Id,
+            Summary = v is null ? "Venue set back to not decided" : $"Venue: {v.Name}, {v.City}" });
+        await Db.SaveChangesAsync();
+        Flash(v is null ? "Venue set back to not decided."
+            : v.Country != countryBefore && !string.IsNullOrEmpty(countryBefore) ? $"Venue saved: {v.Name}. It is in {v.Country} - check the event's time zone with Edit event."
+            : $"Venue saved: {v.Name}.");
+        return Redirect(VenueTab);
+    }
+
+    // What the venue needs to know: people per day and dietary needs (for "Send final numbers…")
+    public List<(string Need, int Count)> DietaryNeeds() =>
+        Attendees.Where(a => !NotComing(a)).Select(a => a.Dietary).Concat(Event.Staff.Where(p => p.Status != AttendanceStatus.Declined).Select(p => p.Dietary))
+            .Select(d => d?.Trim()).Where(d => !string.IsNullOrEmpty(d) && !d.Equals("none", StringComparison.OrdinalIgnoreCase))
+            .GroupBy(d => d!, StringComparer.OrdinalIgnoreCase).Select(g => (g.First()!, g.Count())).OrderByDescending(x => x.Item2).ThenBy(x => x.Item1).ToList();
 
     // ── Details and status ──
     public bool CanEditDetails => Access.CanEdit(Me.Role) && (Rights.Full || Rights.CanEditEvent);
@@ -327,15 +390,17 @@ public class DetailModel(AppDb db, EventWriter writer, TaskService taskService, 
         return Redirect($"/events/{Event.Id}?tab=tasks&view=all");
     }
 
-    public async Task<IActionResult> OnPostTaskAsync(string taskId, bool done)
+    public async Task<IActionResult> OnPostTaskAsync(string taskId, bool done, string? back)
     {
         if (!await LoadAsync()) return NotFound();
-        var task = Tasks.FirstOrDefault(t => t.Id == taskId);
+        var task = Event.Tasks.FirstOrDefault(t => t.Id == taskId && (Rights.Sees("tasks") || t.Owners.Any(o => o.UserId == Me.Id)));
         if (task is null) return NotFound();
         if (!CanTick(task)) return StatusCode(StatusCodes.Status403Forbidden);
         // Conditional: a second click or a second person changes nothing and logs nothing
         await taskService.TickAsync(task, done, Me);
         Flash(done ? $"\"{task.Title}\" done." : $"\"{task.Title}\" opened again.");
+        // Ticked where the work is done (the task at the top of a tab): stay there
+        if (back is not null && back.StartsWith($"/events/{Event.Id}?")) return Redirect(back);
         return Redirect($"/events/{Event.Id}?tab=tasks&view={Uri.EscapeDataString(View ?? "open")}{(string.IsNullOrEmpty(Q) ? "" : "&q=" + Uri.EscapeDataString(Q))}#task-{task.Id}");
     }
 

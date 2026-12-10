@@ -9,16 +9,14 @@
 }
 @section HeroActions {
     <a class="btn-ghost" href="@back">← Back</a>
+    <button type="submit" class="btn" form="list-form" data-save>@(l is null ? "Make the list" : "Save changes")</button>
 }
 <section class="card record-form">
     @if (Model.Errors.Count > 0) { <div class="error-box" role="alert">Check the highlighted fields: @string.Join(" · ", Model.Errors.Values.Distinct())</div> }
-    <form method="post" novalidate data-record-form>
+    <form method="post" id="list-form" novalidate data-record-form>
         <input type="hidden" name="formId" value="@Model.FormId" />
         <partial name="~/Pages/Shared/_FieldGrid.cshtml" model="new FieldGrid(Model.Fields, Model.Fields.Select(f => f.Name).ToHashSet(), Model.Values, Model.Errors)" />
-        <div class="form-bar">
-            <button type="submit" class="btn" data-save>@(l is null ? "Make the list" : "Save changes")</button>
-            <a class="btn-ghost" href="@back">Cancel</a>
-        </div>
+        <div class="form-bar"></div>
     </form>
     @if (l is not null)
     {

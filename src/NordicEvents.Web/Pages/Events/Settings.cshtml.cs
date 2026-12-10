@@ -16,15 +16,20 @@ public class SettingsModel(AppDb db) : AppPage(db)
 {
     [BindProperty(SupportsGet = true)] public string Id { get; set; } = "";
     [BindProperty(SupportsGet = true)] public string? Back { get; set; }
+    [BindProperty(SupportsGet = true)] public string? Section { get; set; } // "venue" = only the venue booking (Venue tab)
 
     public Event Event { get; private set; } = null!;
     public bool FinanceOnly { get; private set; }
+    public bool VenueOnly { get; private set; }
     public List<Field> Fields { get; private set; } = [];
     public HashSet<string> EditableNames { get; private set; } = [];
     public Dictionary<string, string[]> Values { get; private set; } = [];
     public Dictionary<string, string> Errors { get; private set; } = [];
 
     // What finance may change (and the headings that keep them readable)
+    // The venue booking (Venue tab → Edit booking): also open to whoever edits the Venue area
+    private static readonly string[] VenueFields = ["venueRooms", "venueBookingRef", "venueBookedBy", "roomCapacity", "standCapacity", "delegatePackagesContracted",
+        "delegatePackagesOption", "delegatePackageRate", "staffPackageRate", "staffPackagesBooked", "venueQuoteMeetings", "venueQuoteRooms"];
     private static readonly string[] FinanceFields = ["vatRate", "ticketVatRate", "vatReclaimOn", "fxRatesAsOf", "fxRatesSource", "venueQuoteMeetings", "venueQuoteRooms"];
     // How each setting is named in the activity feed ("Updated delivery, VAT rate")
     private static readonly Dictionary<string, string> LogLabels = new()
@@ -57,8 +62,9 @@ public class SettingsModel(AppDb db) : AppPage(db)
         Id = e.Id;
         var r = await Access.ForEventAsync(Db, Me, e.Id);
         var all = Access.CanEdit(Me.Role) && (r.Full || r.CanEditEvent);
-        FinanceOnly = !all && Me.Role == Role.Finance && (!r.Custom || r.Edits("budget"));
-        if (!all && !FinanceOnly) return StatusCode(StatusCodes.Status403Forbidden);
+        VenueOnly = Section == "venue" && !e.IsVirtual && (all || (Access.CanEdit(Me.Role) && r.Edits("venue")));
+        FinanceOnly = !all && !VenueOnly && Me.Role == Role.Finance && (!r.Custom || r.Edits("budget"));
+        if (!all && !FinanceOnly && !VenueOnly) return StatusCode(StatusCodes.Status403Forbidden);
 
         var cur = e.Currency;
         var city = Tz.City(e.Timezone);
@@ -106,6 +112,12 @@ public class SettingsModel(AppDb db) : AppPage(db)
             new() { Name = "stockCountDate", Label = "Stock count date", Type = FieldType.Date },
             new() { Name = "stockPreviousEvent", Label = "Stock coming back from", Placeholder = "e.g. Frankfurt" },
         ];
+        if (VenueOnly)
+        {
+            var at = fields.FindIndex(f => f.Name == "venueQuoteMeetings");
+            fields.Insert(at, Field.H("The venue's own totals", "From the venue's booking confirmation. The Budget tab checks them against what we've budgeted."));
+            fields = fields.Where(f => VenueFields.Contains(f.Name) || (!f.IsInput && f.Label is "Venue" or "Venue packages" or "The venue's own totals")).ToList();
+        }
         if (FinanceOnly) fields = fields.Where(f => FinanceFields.Contains(f.Name) || f.Name.StartsWith("fx_") || f.Label == "VAT & exchange rates").ToList();
         if (!r.Money) fields = fields.Where(f => !f.IsMoney).ToList();
         Fields = fields;
@@ -164,7 +176,7 @@ public class SettingsModel(AppDb db) : AppPage(db)
         if (changed.Count == 0) { Flash("Nothing to change."); return Redirect(ReturnUrl); }
         Db.Activities.Add(new Activity { EventId = Event.Id, UserId = Me.Id, Action = "updated", Entity = "Event", EntityId = Event.Id, Summary = $"Updated {string.Join(", ", changed)}" });
         await Db.SaveChangesAsync();
-        Flash(FinanceOnly ? "VAT & exchange rates saved." : "Settings saved.");
+        Flash(FinanceOnly ? "VAT & exchange rates saved." : VenueOnly ? "Venue booking saved." : "Settings saved.");
         return Redirect(ReturnUrl);
     }
 }

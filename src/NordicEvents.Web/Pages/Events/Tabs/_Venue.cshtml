@@ -1,0 +1,186 @@
+@model NordicEvents.Web.Pages.Events.DetailModel
+@using NordicEvents.Web.Planning
+@using TaskStatus = NordicEvents.Web.Data.TaskStatus
+@*
+  Venue (Ryan, 10 Dec): where the event is, who to talk to there, the booking (rooms, packages, limits) and the
+  final numbers and dietary needs to send them. Tasks with the Area "Venue" open here (TaskWork).
+  Choosing the venue: those who change the event's details, or anyone who edits the Venue area (custom access or an
+  open Venue task). The booking itself is the venue part of Event settings (?section=venue).
+*@
+@{
+    var e = Model.Event;
+    var v = e.Venue;
+    var o = Model.Plan.Overview;
+    var canEdit = Model.CanEditVenue;
+    string M(decimal? x) => x is null ? "-" : Fmt.Money(x, e.Currency);
+    string Or(string? x) => string.IsNullOrWhiteSpace(x) ? "Not added yet" : x;
+    var venueTasks = Model.Tasks.Where(t => string.Equals(t.Category?.Trim(), "Venue", StringComparison.OrdinalIgnoreCase)).ToList();
+    var days = o.DaysTable;
+    var dietary = Model.Rights.Sees("attendees") || Model.Rights.Sees("staff") ? Model.DietaryNeeds() : [];
+    var today = AppPage.TodayUtc;
+    var back = $"/events/{e.Id}{Context.Request.QueryString}";
+}
+<div class="grid-2">
+    <section class="card" id="venue-details">
+        <div class="card-head"><h3>@(v?.Name ?? "Venue not chosen yet")</h3>
+            @if (v is not null)
+            {
+                <a class="btn-ghost small" href="/venues/@v.Id">Venue page</a>
+            }
+        </div>
+        @if (v is null)
+        {
+            <p class="muted">@(canEdit ? "Pick the venue from Suppliers & venues, or add a new one." : "The event lead adds it here once it is booked.")</p>
+        }
+        else
+        {
+            <dl class="dl">
+                <dt>Address</dt><dd>@string.Join(", ", new[] { v.Address, v.Postcode, v.City, v.Country }.Where(x => !string.IsNullOrWhiteSpace(x)))</dd>
+                <dt>Contact</dt><dd>@Or(v.ContactName)</dd>
+                @if (v.ContactPhone is not null) { <dt>Phone</dt><dd><a href="tel:@v.ContactPhone.Replace(" ", "")">@v.ContactPhone</a></dd> }
+                @if (v.ContactEmail is not null) { <dt>Email</dt><dd><a href="mailto:@v.ContactEmail">@v.ContactEmail</a></dd> }
+                @if (v.Website is not null) { <dt>Website</dt><dd><a href="@v.Website" target="_blank" rel="noopener">@v.Website</a></dd> }
+                <dt>Wi-fi</dt><dd>@Or(v.WifiInfo)</dd>
+                <dt>Deliveries</dt><dd>@Or(v.LoadingInfo)</dd>
+                @if (v.Capacity is not null) { <dt>Holds</dt><dd>@v.Capacity people</dd> }
+                @if (v.Notes is not null) { <dt>Notes</dt><dd>@v.Notes</dd> }
+            </dl>
+            <p class="muted small">Contact, wi-fi and delivery details are kept on the <a href="/venues/@v.Id">venue page</a> for every event there. <a href="/venues/@v.Id/getting-there?event=@e.Id">Getting there</a> fills in the delegate guide.</p>
+        }
+        @if (canEdit)
+        {
+            <details class="tab-extra venue-pick" open="@(v is null)">
+                <summary>@(v is null ? "Choose the venue" : "Change the venue")</summary>
+                <form method="post" asp-page-handler="Venue" class="form-grid" data-record-form>
+                    <input type="hidden" name="task" value="@Model.TaskId" />
+                    <label class="field wide"><span class="field-label">Venue</span>
+                        <select name="venueId">
+                            <option value="">Not decided yet</option>
+                            @foreach (var x in Model.Venues) { <option value="@x.Id" selected="@(x.Id == e.VenueId)">@x.Name · @x.City</option> }
+                            <option value="@NordicEvents.Web.Services.EventInput.NewVenue">+ Add a new venue</option>
+                        </select>
+                        <span class="field-hint">Picking a venue sets the event's city and country</span>
+                    </label>
+                    <div class="field-group wide form-grid" data-show-field="venueId" data-show-values="@NordicEvents.Web.Services.EventInput.NewVenue" hidden>
+                        <label class="field"><span class="field-label">Venue name<span class="req" aria-hidden="true"> *</span></span><input name="newName" maxlength="120" placeholder="e.g. Bella Center Copenhagen" /></label>
+                        <label class="field"><span class="field-label">Address</span><input name="newAddress" maxlength="200" placeholder="Street and number" /></label>
+                        <label class="field"><span class="field-label">City<span class="req" aria-hidden="true"> *</span></span><input name="newCity" maxlength="80" value="@e.City" /></label>
+                        <label class="field"><span class="field-label">Country<span class="req" aria-hidden="true"> *</span></span><input name="newCountry" maxlength="80" value="@e.Country" list="venue-countries" />
+                            <datalist id="venue-countries">@foreach (var c in EventOptions.Countries.Keys) { <option value="@c"></option> }</datalist>
+                        </label>
+                    </div>
+                    <div class="wide"><button type="submit" class="btn small">Save venue</button></div>
+                </form>
+            </details>
+        }
+    </section>
+
+    <section class="card" id="venue-booking">
+        <div class="card-head"><h3>Booking</h3>
+            @if (canEdit)
+            {
+                <a class="btn small" href="@Model.VenueBookingLink">Edit booking</a>
+            }
+        </div>
+        <dl class="dl">
+            <dt>Rooms we use</dt><dd>@Or(e.VenueRooms)</dd>
+            <dt>Booking ref</dt><dd>@Or(e.VenueBookingRef)</dd>
+            <dt>Booked by</dt><dd>@Or(e.VenueBookedBy)</dd>
+            <dt>Room holds</dt><dd>@(e.RoomCapacity is { } cap ? $"{cap} people" : "Not added yet")</dd>
+            <dt>Stands</dt><dd>@(e.StandCapacity is { } st ? $"{st} available" : "Not added yet")</dd>
+            <dt>Packages</dt><dd>@(e.DelegatePackagesContracted is { } dp ? $"{dp} delegate packages a day{(e.DelegatePackagesOption is { } op ? $" (option up to {op})" : "")}" : "Not added yet")@if (e.StaffPackagesBooked is { } sp) { <text> · @sp team packages</text> }</dd>
+            @if (Model.Rights.Money)
+            {
+                <dt>Package rate</dt><dd>@(e.DelegatePackageRate is null ? "Not added yet" : $"{M(e.DelegatePackageRate)} per person per day incl. VAT")</dd>
+                <dt>Venue's totals</dt><dd>@(e.VenueQuoteMeetings is null && e.VenueQuoteRooms is null ? "Not added yet" : $"Meetings {M(e.VenueQuoteMeetings)} · Rooms {M(e.VenueQuoteRooms)}")@if (Model.Tabs.Any(t => t.Key == "budget")) { <text> · </text><a href="?tab=budget">Check against the budget</a> }</dd>
+            }
+        </dl>
+    </section>
+</div>
+
+<section class="card" id="venue-numbers">
+    <div class="card-head"><h3>Final numbers for the venue</h3></div>
+    @if (days.Count == 0)
+    {
+        <p class="muted">The numbers per day show once the event has dates.</p>
+    }
+    else
+    {
+        <div class="table-wrap dense">
+            <table>
+                <thead><tr><th>Day</th><th class="num">Delegates</th><th class="num">Team & speakers</th><th class="num">In the room</th>@if (o.Contracted > 0) { <th class="num">Contracted</th> }</tr></thead>
+                <tbody>
+                    @foreach (var d in days)
+                    {
+                        var over = e.RoomCapacity is { } c && d.TotalConfirmed > c;
+                        <tr>
+                            <td>@PlanCalculator.DayName(d.Day)</td>
+                            <td class="num">@d.Delegates</td>
+                            <td class="num">@d.TeamYes@if (d.TeamTbc > 0) { <span class="muted small"> + @d.TeamTbc TBC</span> }</td>
+                            <td class="num strong @(over ? "text-red" : "")">@d.TotalConfirmed</td>
+                            @if (o.Contracted > 0) { <td class="num @(d.VsContract > 0 ? "text-red strong" : "")">@o.Contracted@(d.VsContract > 0 ? $" (+{d.VsContract} over)" : "")</td> }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (Model.Rights.Sees("attendees") || Model.Rights.Sees("staff"))
+    {
+        <h4>Dietary needs</h4>
+        @if (dietary.Count == 0)
+        {
+            <p class="muted small">None noted for the delegates and team coming.</p>
+        }
+        else
+        {
+            <ul class="chip-list">
+                @foreach (var (need, count) in dietary) { <li class="badge grey">@need · @count</li> }
+            </ul>
+        }
+    }
+    <p class="muted small">Delegates come from the VMS orders (<a href="?tab=attendees">Attendees</a>); team and speakers marked Yes on <a href="?tab=staff&view=days">Attendance & dinner</a>. Team marked TBC isn't counted.</p>
+</section>
+
+@if (venueTasks.Count > 0)
+{
+    <section class="card" id="venue-tasks">
+        <div class="card-head"><h3>Venue tasks · @venueTasks.Count(t => t.Status == TaskStatus.Done) of @venueTasks.Count done</h3></div>
+        <ul class="list task-list">
+            @foreach (var t in venueTasks)
+            {
+                var isDone = t.Status == TaskStatus.Done;
+                var late = !isDone && t.DueDate < today;
+                <li>
+                    <div class="row gap">
+                        @if (Model.CanTick(t))
+                        {
+                            <form method="post" asp-page-handler="Task" class="inline-form">
+                                <input type="hidden" name="taskId" value="@t.Id" />
+                                <input type="hidden" name="done" value="@((!isDone).ToString().ToLowerInvariant())" />
+                                <input type="hidden" name="back" value="@back" />
+                                <button type="submit" class="done-btn@(isDone ? " is-done" : "")" aria-label="@(isDone ? "Done. Click to open again" : "Mark done"): @t.Title">@(isDone ? "✓ Done" : "Mark done")</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span class="done-btn static@(isDone ? " is-done" : "")">@(isDone ? "✓ Done" : "Not done")</span>
+                        }
+                        @if (Model.CanOpen("tasks", t))
+                        {
+                            <a class="@(isDone ? "muted strike" : "strong")" href="/events/@e.Id/records/tasks/@t.Id?back=@Uri.EscapeDataString(back)">@t.Title</a>
+                        }
+                        else
+                        {
+                            <span class="@(isDone ? "muted strike" : "strong")">@t.Title</span>
+                        }
+                    </div>
+                    <span class="row gap wrap">
+                        <partial name="_Owners" model="(t.Owners, Model.Me.Id, 22)" />
+                        <span class="badge @(late ? "red" : isDone ? "green" : "grey")">@(isDone ? "Done" : t.DueDate is null ? "No due date" : (late ? "Overdue · " : "Due ") + Fmt.DayMonth(t.DueDate))</span>
+                    </span>
+                </li>
+            }
+        </ul>
+    </section>
+}

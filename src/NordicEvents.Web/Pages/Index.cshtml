@@ -169,7 +169,7 @@
                 {
                     <li>
                         <div>
-                            <a class="strong" href="/events/@t.EventId?tab=tasks#task-@t.Id">@t.Title</a>
+                            <a class="strong" href="@(Model.QueueWork.GetValueOrDefault(t.Id)?.Href ?? $"/events/{t.EventId}?tab=tasks#task-{t.Id}")">@t.Title</a>
                             <div class="muted small">@t.Event.Name</div>
                         </div>
                         <span class="row gap">

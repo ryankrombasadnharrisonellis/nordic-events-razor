@@ -105,9 +105,23 @@ public class RecordTests
         Assert.Equal(Rule.None, RecordService.RuleFor(Kinds.BudgetLines, Tom, hidden));
         // Viewers get nothing from tasks
         Assert.Empty(Access.From(Role.Viewer, null, taskAreas: ["Hotel"]).FromTasks);
-        // Areas with no tab of their own unlock nothing
-        Assert.Null(Access.TaskTab("Venue"));
+        // Areas with no tab of their own unlock nothing; Venue has its own tab since 10 Dec
+        Assert.Null(Access.TaskTab("Comms"));
+        Assert.Equal("venue", Access.TaskTab("Venue"));
         Assert.Equal("food", Access.TaskTab(" catering "));
+    }
+
+    [Fact] public void SetUpsSavedBeforeTheVenueTabGiveItTheStaffLevel()
+    {
+        Assert.Equal(Level.Hidden, Access.CleanAreas("{\"staff\":\"hidden\"}")["venue"]);
+        Assert.Equal(Level.Edit, Access.CleanAreas("{\"staff\":\"edit\"}")["venue"]);
+        Assert.Equal(Level.View, Access.CleanAreas("{\"staff\":\"edit\",\"venue\":\"view\"}")["venue"]);
+        // So a "Tasks only" or "Logistics" set-up saved without Venue is still recognised
+        foreach (var key in new[] { "tasks", "logistics", "team" })
+        {
+            var before = AccessPresets.Find(key)!.Areas.Where(a => a.Key != "venue").ToDictionary(a => a.Key, a => a.Value.ToString().ToLowerInvariant());
+            Assert.Equal(key, AccessPresets.Of(new EventAccess { Areas = System.Text.Json.JsonSerializer.Serialize(before) })?.Key);
+        }
     }
 
         [Fact] public void PresetsAreRecognisedAndSummarised()

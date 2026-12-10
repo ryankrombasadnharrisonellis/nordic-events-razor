@@ -71,7 +71,7 @@ async function fillVisible(page, n) {
       await fillVisible(page, n);
       const next = page.locator('form button:visible', { hasText: /^\s*Next/ });
       if (await next.count()) { await next.first().click(); await page.waitForTimeout(150); continue; }
-      const submit = page.locator('main form button[type="submit"]:visible, main form button:not([type]):visible').filter({ hasText: /Add|Save|Create|Send|Post|Upload|Make|Start/ });
+      const submit = page.locator('main form button[type="submit"]:visible, main form button:not([type]):visible, .hero-actions button[form][type="submit"]:visible').filter({ hasText: /Add|Save|Create|Send|Post|Upload|Make|Start/ });
       if (!(await submit.count())) { why = 'no submit button found'; break; }
       const resp = await Promise.all([page.waitForNavigation({ timeout: 15000 }).catch(() => null), submit.last().click()]).then((x) => x[0]);
       const msg = await page.locator('.field-error:visible, .validation-summary-errors:visible, .error:visible, [role="alert"]:visible').allInnerTexts().catch(() => []);

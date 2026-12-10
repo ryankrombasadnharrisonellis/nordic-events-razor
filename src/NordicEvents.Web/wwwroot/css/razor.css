@@ -763,3 +763,36 @@ th.check-col, td.check-col { width: 36px; }
 
 /* Guides page: the "Filled in for you" list under the two guide cards (9 Dec) */
 .guide-facts { margin-top: var(--space-4); }
+
+/* Add / Save sit in the hero of every step-by-step form (Ryan, 10 Dec): the bar under the form keeps Back / Next */
+.form-bar:empty { display: none; }
+
+/* The task a tab was opened from (TaskWork): what it asks and Mark done, above the tab */
+.task-focus { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3);
+  background: var(--c-primary-soft); border-left: 4px solid var(--c-primary); border-radius: var(--radius); padding: var(--space-3) var(--space-4); margin: 0 0 var(--space-4); }
+.task-focus.is-done { background: var(--c-green-soft); border-left-color: var(--c-green); }
+.task-focus-text { display: grid; gap: 4px; min-width: 0; }
+.task-focus-text p { margin: 0; color: var(--c-text-2); }
+.task-focus-label { font-family: var(--font-head); font-weight: 600; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em; color: var(--c-primary-deep); }
+.task-focus-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+
+/* Venue tab */
+.chip-list { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: var(--space-2) 0 var(--space-3); }
+.venue-pick { margin: var(--space-3) 0 0; }
+.venue-pick .form-grid .form-grid { margin: 0; }
+
+/* Calm scrollbars (Ryan, 10 Dec: scrolling sideways was glaring): thin, the soft border colour, no track.
+   The event tabs sit in two even rows on wide screens instead of scrolling. */
+body * { scrollbar-width: thin; scrollbar-color: var(--c-border) transparent; }
+body *:hover { scrollbar-color: var(--c-muted) transparent; }
+@media (min-width: 900px) {
+  .event-tabs { display: grid; grid-template-columns: repeat(4, minmax(max-content, 1fr)); overflow: visible; }
+  .event-tabs .tab { text-align: center; }
+}
+@media (min-width: 1180px) {
+  .event-tabs { grid-template-columns: repeat(6, minmax(max-content, 1fr)); }
+}
+@media (max-width: 899px) {
+  .event-tabs { scrollbar-width: none; }
+  .event-tabs::-webkit-scrollbar { display: none; }
+}
