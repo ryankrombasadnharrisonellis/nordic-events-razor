@@ -29,7 +29,7 @@
                 @if (s.Country is not null) { <span class="badge blue">@s.Country</span> }
                 @if (Model.ShowsFees && s.DefaultFee is { } fee && s.FeeCurrency is { } currency) { <span class="badge grey">@(fee == 0 ? "No fee" : Fmt.Money(fee, currency, 2))</span> }
             </div>
-            @if (s.Bio is not null) { <p class="small">@s.Bio</p> }
+            @if (s.Bio is not null) { <p class="small speaker-bio">@s.Bio</p> }
             @if (s.Topics is not null) { <div class="muted small">Topics: @s.Topics</div> }
             @if (s.Email is not null || s.Phone is not null) { <div class="muted small">@string.Join(" · ", new[] { s.Email, s.Phone }.Where(x => !string.IsNullOrEmpty(x)))</div> }
             <div class="chips">

@@ -767,3 +767,5 @@ body *:hover { scrollbar-color: var(--c-muted) transparent; }
   .event-tabs { scrollbar-width: none; }
   .event-tabs::-webkit-scrollbar { display: none; }
 }
+/* Speaker list: a short look at the bio; the full text is on the speaker's page */
+.speaker-bio { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
